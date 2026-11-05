@@ -12,6 +12,11 @@
  * run is developer guidance, a navy band is a title band, a yellow background is a
  * placeholder, a stopwatch figure opens a timeframe box — and emits the content schema.
  * The legacy (untagged) extractor targets THIS model too, so the mapper is shared.
+ *
+ * A Word source (read-docx.ts, decision 159) fills the same model. It has no pages: every
+ * `page` and `y` is 0, internal links name a bookmark (`anchor`), figures name the file
+ * they embed (`media`), and paragraphs and headings carry Word's paragraph id (`paraId`),
+ * which is their provenance.
  */
 
 export interface TextRun {
@@ -28,9 +33,10 @@ export interface TextRun {
 	colour: string
 	/** The fill drawn immediately behind this run (a highlight), when there is one. */
 	background: string | null
-	/** A hyperlink: an external URL, or an internal target page with the y (PDF space,
-	 *  bottom-left origin) the destination points at when it gives one. */
-	link: { url: string } | { page: number; y: number | null } | null
+	/** A hyperlink: an external URL; an internal target page with the y (PDF space,
+	 *  bottom-left origin) the destination points at when it gives one; or, from a Word
+	 *  source, the bookmark it points at. */
+	link: { url: string } | { page: number; y: number | null } | { anchor: string } | null
 	/** Index into the document's footnotes (the run is the marker). */
 	footnote: number | null
 	/** Index into the document's endnotes (the run is the marker). */
@@ -47,6 +53,10 @@ export interface Paragraph {
 	background: string | null
 	/** How the lines sit in their element: centred tiles and captions keep it. */
 	align: Alignment
+	/** Word's paragraph id (`w14:paraId`), from a Word source. */
+	paraId?: string
+	/** Bookmarks set in this paragraph, from a Word source (where internal links land). */
+	anchors?: string[]
 }
 
 export type ListMarker = 'bullet' | 'dash' | 'check' | 'cross' | 'number' | 'other'
@@ -89,8 +99,15 @@ export interface Figure {
 	kind: 'figure'
 	alt: string
 	page: number
-	/** Page-space box `[x0, y0, x1, y1]`. */
+	/** Page-space box `[x0, y0, x1, y1]`. From a Word source, `[0, 0, width, height]` in
+	 *  points. */
 	bbox: [number, number, number, number] | null
+	/** From a Word source: the package part the figure embeds ("word/media/image30.png";
+	 *  the SVG when the drawing carries one). */
+	media?: string
+	/** From a Word source: the paragraph the figure sits in, by order; figures sharing it
+	 *  are drawn on one line. */
+	line?: number
 }
 
 export type Block = Paragraph | List | Table | Figure
@@ -111,6 +128,10 @@ export interface Section {
 	icon: Figure | null
 	blocks: Block[]
 	children: Section[]
+	/** From a Word source: the heading paragraph's id, and every bookmark set in the
+	 *  section's own blocks (internal links resolve to the section holding their bookmark). */
+	paraId?: string
+	anchors?: string[]
 }
 
 export interface Footnote {

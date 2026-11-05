@@ -45,7 +45,8 @@ function runText(r: TextRun): string {
 	if (r.subscript) t = `~${t}~`
 	if (r.background) t = r.background === '#ffff00' ? `⟦${t}⟧` : `⟦${t}⟧${r.background}`
 	if (!BODY_COLOURS.has(r.colour)) t = `{${r.colour} ${t}}`
-	if (r.link) t = `[${t}](${'url' in r.link ? r.link.url : `→p.${r.link.page}`})`
+	if (r.link)
+		t = `[${t}](${'url' in r.link ? r.link.url : 'anchor' in r.link ? `#${r.link.anchor}` : `→p.${r.link.page}`})`
 	return t
 }
 const runs = (rs: TextRun[]) => rs.map(runText).join('')

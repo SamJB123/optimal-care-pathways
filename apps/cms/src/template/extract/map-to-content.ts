@@ -83,6 +83,9 @@ interface Grammar {
 	note: Set<string>
 	/** Where each section's heading sits, for resolving internal links to the nearest one. */
 	headings: { page: number; y: number; address: string }[]
+	/** A Word source's bookmarks, each to the address of the section that holds it: where
+	 *  an internal link naming it lands. */
+	anchors: Map<string, string>
 	referenceId: (number: number) => string
 	footnotes: ExtractedDocument['footnotes']
 	/** Where a rendered figure is served from, by page and per-page index. */
@@ -484,7 +487,7 @@ function inlineOf(
 				link = true
 				marks.push({ type: 'link', attrs: { href: r.link.url } })
 			} else {
-				const address = sectionAt(g, r.link.page, r.link.y)
+				const address = linkTarget(g, r.link)
 				if (address) marks.push({ type: 'sectionLink', attrs: { address } })
 			}
 		}
@@ -568,6 +571,15 @@ function sectionAt(g: Grammar, page: number, y: number | null): string | null {
 		(below[0] ?? [...onPage].sort((a, b) => Math.abs(a.y - y) - Math.abs(b.y - y))[0])?.address ??
 		null
 	)
+}
+
+/** The section an internal link lands on: by bookmark from a Word source, by page and
+ *  height from a PDF. */
+function linkTarget(
+	g: Grammar,
+	link: { page: number; y: number | null } | { anchor: string },
+): string | null {
+	return 'anchor' in link ? (g.anchors.get(link.anchor) ?? null) : sectionAt(g, link.page, link.y)
 }
 
 const isInstructionRun = (r: TextRun, g: Grammar) =>
@@ -884,7 +896,7 @@ const isGroupHeader = (r: ClassifiedRow, rows: ClassifiedRow[]): boolean => {
 const linkUrl = (g: Grammar, run: TextRun): string | null => {
 	if (!run.link) return null
 	if ('url' in run.link) return run.link.url
-	const address = sectionAt(g, run.link.page, run.link.y)
+	const address = linkTarget(g, run.link)
 	return address ? `#${address}` : ''
 }
 
@@ -1865,6 +1877,7 @@ export function createBlockMapper(
 		body: colours,
 		note: new Set(),
 		headings: options.headings ?? [],
+		anchors: new Map(),
 		referenceId: options.referenceId ?? ((n) => String(n)),
 		footnotes: model.footnotes,
 		figureUrl: options.figureUrl,
@@ -1888,6 +1901,9 @@ export function mapTemplate(input: MapInput): MappedTemplate {
 	const g: Grammar = {
 		...learned,
 		headings: placed.map((p) => ({ page: p.section.page, y: p.section.y, address: p.address })),
+		anchors: new Map(
+			placed.flatMap((p) => (p.section.anchors ?? []).map((a) => [a, p.address] as const)),
+		),
 		referenceId: (n) => id('reference', `${template.templateId}:${n}`),
 		footnotes: model.footnotes,
 		figureUrl: (page, index) => figureUrl(template.key, page, index),
