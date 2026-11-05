@@ -36,6 +36,7 @@ import {
 	type DerivedView,
 	emptyDerived,
 	type PathwayMapView,
+	sectionRefText,
 	type TimeframeRow,
 } from './derived.ts'
 import {
@@ -660,6 +661,34 @@ export function CitationInline(props: { referenceId: string; joined?: boolean })
 			data-number={number() ? String(number()) : '?'}
 			title={number() ? `Reference ${number()}` : 'Reference not in this document'}
 		/>
+	)
+}
+
+/** A cross-reference: its words are the target's number (and title) as the document
+ *  stands, from the page's derived view (`sectionRefText`). */
+export function SectionRefInline(props: {
+	sectionKey: string
+	address: string
+	form: 'number' | 'label'
+}) {
+	const derived = useContext(DerivedContext)
+	const ref = () =>
+		sectionRefText(derived().sections, {
+			key: props.sectionKey,
+			address: props.address,
+			form: props.form,
+		})
+	return (
+		<a
+			data-ocp="section-ref"
+			data-key={props.sectionKey}
+			data-address={ref().address}
+			data-form={props.form}
+			data-found={ref().found ? undefined : 'false'}
+			href={`#${ref().address}`}
+		>
+			{ref().text}
+		</a>
 	)
 }
 

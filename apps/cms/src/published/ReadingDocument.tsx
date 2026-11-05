@@ -13,7 +13,12 @@ import type { JSX } from '@solidjs/web'
 import { createMemo, For, Show, useContext } from 'solid-js'
 import type { NumberedReference } from '#/api/published.ts'
 import { CitationInline, DerivedContext } from '#/content/blocks.tsx'
-import { type DerivedView, stepNumberOfAddress, timeframeRows } from '#/content/derived.ts'
+import {
+	type DerivedView,
+	sectionLabels,
+	stepNumberOfAddress,
+	timeframeRows,
+} from '#/content/derived.ts'
 import { ReferenceList } from '#/content/references.tsx'
 import { RenderedBody } from '#/content/render.tsx'
 import type { JsonNode } from '#/content/schema.ts'
@@ -22,6 +27,8 @@ import { ReadingFrame } from './ReadingFrame.tsx'
 
 export interface ReadingSection {
 	address: string
+	/** The section's stable key, by which cross-references find it. */
+	key?: string | null
 	parentAddress: string | null
 	printedNumber: string | null
 	title: string | null
@@ -88,6 +95,7 @@ export function ReadingDocument(props: {
 				})),
 			),
 			map: null,
+			sections: sectionLabels(props.document.sections),
 		}),
 	)
 	const spine = createMemo((): DocsNavItem[] => [

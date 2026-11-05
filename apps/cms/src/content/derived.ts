@@ -59,6 +59,13 @@ export interface PathwayMapView {
 	caption: string
 }
 
+/** The document's sections as its cross-references (`sectionRef`) read them: a key finds
+ *  its section's address, an address its number and title as they stand now. */
+export interface SectionLabels {
+	byKey: Record<string, string>
+	byAddress: Record<string, { number: string | null; title: string | null }>
+}
+
 /** What a rendered body needs beyond its own JSON. */
 export interface DerivedView {
 	/** Reference id → number, in first-cited order. */
@@ -66,13 +73,63 @@ export interface DerivedView {
 	timeframes: TimeframeRow[]
 	/** The steps map, when the document's template declares one (decision 72). */
 	map: PathwayMapView | null
+	sections: SectionLabels
 }
 
 export const emptyDerived = (): DerivedView => ({
 	referenceNumbers: {},
 	timeframes: [],
 	map: null,
+	sections: { byKey: {}, byAddress: {} },
 })
+
+/** The labels of a document's sections, from its rows (live or as published). */
+export function sectionLabels(
+	rows: readonly {
+		key?: string | null
+		address: string
+		printedNumber: string | null
+		title: string | null
+	}[],
+): SectionLabels {
+	const labels: SectionLabels = { byKey: {}, byAddress: {} }
+	for (const r of rows) {
+		if (r.key) labels.byKey[r.key] = r.address
+		labels.byAddress[r.address] = { number: r.printedNumber, title: r.title }
+	}
+	return labels
+}
+
+/** A `sectionRef` node's attributes, read off its JSON. */
+export const sectionRefAttrs = (
+	node: JsonNode,
+): { key: string; address: string; form: 'number' | 'label' } => ({
+	key: typeof node.attrs?.key === 'string' ? node.attrs.key : '',
+	address: typeof node.attrs?.address === 'string' ? node.attrs.address : '',
+	form: node.attrs?.form === 'number' ? 'number' : 'label',
+})
+
+/**
+ * What a cross-reference prints and where it goes: its section found by key (else by the
+ * address it was written with), its number and title as they stand. "Step 7: End-of-life
+ * care" or "6.8 Advance care planning"; the number alone is "7" or "6.8". Unfound, it
+ * prints the address it was written with, as a citation without its reference prints '?'.
+ */
+export function sectionRefText(
+	labels: SectionLabels,
+	ref: { key: string; address: string; form: 'number' | 'label' },
+): { address: string; text: string; found: boolean } {
+	const address = (ref.key && labels.byKey[ref.key]) || ref.address
+	const section = labels.byAddress[address]
+	if (!section) return { address, text: ref.address, found: false }
+	const printed = section.number ?? ''
+	const step = /^Step\s+(\d+)$/i.exec(printed)
+	if (ref.form === 'number')
+		return { address, text: step?.[1] ?? (printed || address), found: true }
+	const title = section.title ?? ''
+	const text = step ? `${printed}: ${title}` : [printed, title].filter(Boolean).join(' ')
+	return { address, text: text || address, found: true }
+}
 
 /** Open items in a body (decision 24, 74): guidance not ticked done, placeholders left,
  *  and alternatives the template offered that no one has chosen between. */

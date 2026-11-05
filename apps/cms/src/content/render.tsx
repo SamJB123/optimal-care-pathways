@@ -27,6 +27,7 @@ import {
 	PathwayMapBlock,
 	ResourceBlock,
 	ResourceListBlock,
+	SectionRefInline,
 	TimeframeBlock,
 	TimeframeSnapshotBlock,
 	textAlignOf,
@@ -296,6 +297,13 @@ export function Inline(props: { nodes: JsonNode[] }) {
 						<CitationInline
 							referenceId={str(node.attrs?.referenceId)}
 							joined={props.nodes[i() - 1]?.type === 'citation'}
+						/>
+					</Match>
+					<Match when={node.type === 'sectionRef'}>
+						<SectionRefInline
+							sectionKey={str(node.attrs?.key)}
+							address={str(node.attrs?.address)}
+							form={node.attrs?.form === 'number' ? 'number' : 'label'}
 						/>
 					</Match>
 					<Match when={node.type === 'footnote'}>

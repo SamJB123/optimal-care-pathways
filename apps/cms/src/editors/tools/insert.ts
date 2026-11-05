@@ -104,8 +104,12 @@ export const citation = (referenceId: string): JsonNode[] => [
 	{ type: 'citation', attrs: { referenceId } },
 ]
 
-/** A cross-reference written in place: the section's own heading as the linked words,
- *  for when nothing is selected to link. */
-export const crossReference = (words: string, address: string): JsonNode[] => [
-	{ type: 'text', text: words, marks: [{ type: 'sectionLink', attrs: { address } }] },
+/** A cross-reference written in place, for when nothing is selected to link: the section's
+ *  number and title, derived at render from its key, so a renumbering moves it too. A
+ *  section without a key (one a pathway added) is found by its address. */
+export const crossReference = (section: { key: string | null; address: string }): JsonNode[] => [
+	{
+		type: 'sectionRef',
+		attrs: { key: section.key ?? '', address: section.address, form: 'label' },
+	},
 ]

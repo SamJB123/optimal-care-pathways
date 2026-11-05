@@ -9,7 +9,7 @@
  */
 
 import type { DerivedView } from './derived.ts'
-import { inlineText } from './derived.ts'
+import { inlineText, sectionRefAttrs, sectionRefText } from './derived.ts'
 import type { JsonMark, JsonNode } from './schema.ts'
 
 const escapeMd = (text: string): string => text.replace(/([\\`*_[\]<>])/g, '\\$1')
@@ -30,6 +30,9 @@ function inline(nodes: JsonNode[], derived: DerivedView): string {
 				out += n === undefined ? '' : `[^${n}]`
 				break
 			}
+			case 'sectionRef':
+				out += escapeMd(sectionRefText(derived.sections, sectionRefAttrs(node)).text)
+				break
 			case 'footnote':
 				out += ` (${typeof node.attrs?.text === 'string' ? node.attrs.text : ''})`
 				break

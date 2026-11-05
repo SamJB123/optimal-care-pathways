@@ -131,6 +131,7 @@ export function LinkPopover(props: {
 
 	const pickSection = (s: {
 		address: string
+		key?: string | null
 		printedNumber: string | null
 		title: string | null
 	}) => {
@@ -140,7 +141,7 @@ export function LinkPopover(props: {
 		}
 		const control = props.control
 		props.close()
-		control?.insert(crossReference(sectionLabel(s), s.address))
+		control?.insert(crossReference({ key: s.key ?? null, address: s.address }))
 	}
 
 	const webError = createMemo(() => (tried() ? webProblem(href()) : null))

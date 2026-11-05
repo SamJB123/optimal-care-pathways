@@ -10,7 +10,7 @@ import { type DocsNavItem, Notice } from '@aicolab/ui-solid'
 import { createFileRoute, Link } from '@tanstack/solid-router'
 import { createMemo, For, Show } from 'solid-js'
 import { Masthead } from '#/components/Masthead.tsx'
-import { citationNumbers, type DerivedView } from '#/content/derived.ts'
+import { citationNumbers, type DerivedView, emptyDerived } from '#/content/derived.ts'
 import { RenderedBody } from '#/content/render.tsx'
 import { libraryLink, publishedLink } from '#/lib/links.ts'
 import { CopyLink, ReadingFrame } from '#/published/ReadingFrame.tsx'
@@ -68,6 +68,8 @@ function LegacyReading(props: { legacy: Legacy }) {
 			referenceNumbers: citationNumbers(props.legacy.sections.map((s) => s.body)),
 			timeframes: [],
 			map: null,
+			// An edition as printed carries no derived cross-references.
+			sections: emptyDerived().sections,
 		}),
 	)
 	/** A section's anchor: its key as the print numbered it, else its id. */

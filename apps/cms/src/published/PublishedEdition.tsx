@@ -35,6 +35,7 @@ export interface PublishedEditionData {
 	}
 	sections: {
 		address: string
+		key?: string | null
 		parentAddress: string | null
 		printedNumber: string | null
 		title: string | null

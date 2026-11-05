@@ -86,6 +86,8 @@ export type SectionWireRow = {
 	documentId: string
 	parentId: string | null
 	address: string
+	/** The section's stable key (`sections.key`), by which cross-references find it. */
+	key: string | null
 	canonical: boolean
 	printedNumber: string | null
 	title: string | null
@@ -115,6 +117,7 @@ export function sectionWireRow(row: SectionRow): SectionWireRow {
 		documentId: row.documentId,
 		parentId: row.parentId,
 		address: row.address,
+		key: row.key,
 		canonical: row.canonical,
 		printedNumber: row.printedNumber,
 		title: row.title,

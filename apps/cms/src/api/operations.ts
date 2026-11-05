@@ -15,6 +15,7 @@ import {
 	citationNumbers,
 	citedBody,
 	type DerivedView,
+	sectionLabels,
 	stepNumberOfAddress,
 	timeframeRows,
 } from '#/content/derived.ts'
@@ -75,6 +76,12 @@ const documentSummary = z.object({
 
 const outlineEntry = z.object({
 	address: z.string(),
+	key: z
+		.string()
+		.nullable()
+		.describe(
+			'The section’s stable key, which outlives its number and title: the same in the core document and every pathway. Cross-references in the content name their section by it.',
+		),
 	parentAddress: z.string().nullable(),
 	title: z.string().nullable(),
 	titleCitations: z
@@ -184,6 +191,7 @@ const outlineOf = (
 	s: FrozenSection,
 ): z.output<typeof outlineEntry> => ({
 	address: s.address,
+	key: s.key ?? null,
 	parentAddress: s.parentAddress,
 	title: s.title,
 	titleCitations: s.titleCitations ?? [],
@@ -220,6 +228,7 @@ const derivedFor = (all: FrozenSection[]): DerivedView => ({
 		})),
 	),
 	map: null,
+	sections: sectionLabels(all),
 })
 
 /** The references a set of sections cites, numbered as the WHOLE document numbers them:

@@ -15,6 +15,7 @@ import {
 	citedBody,
 	type DerivedView,
 	pathwayMapView,
+	sectionLabels,
 	timeframeRows,
 } from '#/content/derived.ts'
 import { publishableHash } from '#/content/publish.ts'
@@ -272,6 +273,7 @@ async function derivedFor(
 		referenceNumbers: citationNumbers(cited),
 		timeframes: timeframeRows(ordered),
 		map,
+		sections: sectionLabels(rows),
 	}
 }
 
@@ -588,6 +590,8 @@ export const createPathway = createServerFn({ method: 'POST' })
 					documentId,
 					parentId: s.parentId ? (sectionIds.get(s.parentId) ?? null) : null,
 					address: s.address,
+					// The core section's key: a cross-reference in either finds this section.
+					key: s.key,
 					canonical: s.canonical,
 					printedNumber: s.printedNumber,
 					title: s.title,

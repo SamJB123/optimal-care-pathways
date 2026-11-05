@@ -5,7 +5,7 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import type { DerivedView } from './derived.ts'
+import { type DerivedView, emptyDerived, sectionLabels, sectionRefText } from './derived.ts'
 import { bodyToMarkdown } from './markdown.ts'
 import { renderBodyHtml } from './render-html.tsx'
 import type { JsonNode } from './schema.ts'
@@ -41,7 +41,85 @@ const body: JsonNode = {
 	],
 }
 
-const derived: DerivedView = { referenceNumbers: { 'ref-a': 1 }, timeframes: [], map: null }
+const derived: DerivedView = {
+	referenceNumbers: { 'ref-a': 1 },
+	timeframes: [],
+	map: null,
+	sections: { byKey: {}, byAddress: {} },
+}
+
+describe('cross-references (decision 174)', () => {
+	// "6.9 Advance Care Planning" as the October draft printed it, written as a reference to
+	// the section's key; and "Step 6: End-of-life care", to Step 7's.
+	const refs: JsonNode = {
+		type: 'doc',
+		content: [
+			{
+				type: 'paragraph',
+				content: [
+					{ type: 'text', text: 'See ' },
+					{ type: 'sectionRef', attrs: { key: 'ACP00001', address: '6.8', form: 'label' } },
+					{ type: 'text', text: ' (Pathway step) and ' },
+					{ type: 'sectionRef', attrs: { key: 'EOL00001', address: '7', form: 'label' } },
+					{ type: 'text', text: ', or section ' },
+					{ type: 'sectionRef', attrs: { key: 'ACP00001', address: '6.8', form: 'number' } },
+					{ type: 'text', text: '.' },
+				],
+			},
+		],
+	}
+	const labelled = (rows: { key: string; address: string; number: string; title: string }[]) => ({
+		...derived,
+		sections: sectionLabels(rows.map((r) => ({ ...r, printedNumber: r.number, title: r.title }))),
+	})
+	const october = labelled([
+		{ key: 'ACP00001', address: '6.8', number: '6.8', title: 'Advance care planning' },
+		{ key: 'EOL00001', address: '7', number: 'Step 7', title: 'End-of-life care' },
+	])
+
+	it('prints each target’s number and title as the document stands', () => {
+		const html = renderBodyHtml(refs, october)
+		expect(html).toMatch(
+			/<a[^>]*data-ocp="section-ref"[^>]*href="#6\.8"[^>]*>6\.8 Advance care planning<\/a>/,
+		)
+		expect(html).toMatch(/>Step 7: End-of-life care<\/a>/)
+		expect(bodyToMarkdown(refs, october)).toBe(
+			'See 6.8 Advance care planning (Pathway step) and Step 7: End-of-life care, or section 6.8.',
+		)
+	})
+
+	it('follows a renumbering: the key finds the section wherever its number went', () => {
+		const renumbered = labelled([
+			{ key: 'ACP00001', address: '6.9', number: '6.9', title: 'Advance care planning' },
+			{ key: 'NEW00001', address: '6.8', number: '6.8', title: 'Something new' },
+			{ key: 'EOL00001', address: '8', number: 'Step 8', title: 'End-of-life care' },
+		])
+		expect(bodyToMarkdown(refs, renumbered)).toBe(
+			'See 6.9 Advance care planning (Pathway step) and Step 8: End-of-life care, or section 6.9.',
+		)
+		expect(renderBodyHtml(refs, renumbered)).toMatch(
+			/href="#6\.9"[^>]*>6\.9 Advance care planning</,
+		)
+	})
+
+	it('without a section carrying the key, finds it by the address it was written with', () => {
+		const md = bodyToMarkdown(
+			refs,
+			labelled([
+				{ key: '', address: '6.8', number: '6.8', title: 'Advance care planning' },
+				{ key: '', address: '7', number: 'Step 7', title: 'End-of-life care' },
+			]),
+		)
+		expect(md).toContain('See 6.8 Advance care planning')
+		expect(
+			sectionRefText(emptyDerived().sections, { key: 'X', address: '6.8', form: 'label' }),
+		).toEqual({
+			address: '6.8',
+			text: '6.8',
+			found: false,
+		})
+	})
+})
 
 describe('renderBodyHtml', () => {
 	it('renders the body with the site’s components and numbered citations', () => {

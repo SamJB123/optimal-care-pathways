@@ -10,10 +10,15 @@
  *   the Principles document, a named pathway ("Optimal care pathway for older people with
  *   cancer") → a link to its published page (`/p/{slug}`);
  *   a step or a numbered section of a pathway ("Step 4 Treatment (Pathway step)",
- *   "(Pathway step 1)", "4.3 Treatment overview (Pathway step)", "section 6.5")
- *       → a typed `sectionLink` by address. A core section is read by every pathway that
- *         shares it, so the cross-reference resolves in whichever document shows it; a
- *         hard-coded url would point every pathway at one.
+ *   "(Pathway step 1)", "4.3 Treatment overview (Pathway step)", "section 6.5", "See
+ *   Step 2 for details")
+ *       → a `sectionRef` in place of the printed number (and title): it carries the
+ *         section's stable key and prints the number and title as the section stands,
+ *         so a renumbering moves every reference with it (decision 174). A core section
+ *         is read by every pathway that shares it, and each pathway's section carries the
+ *         same key, so the reference resolves in whichever document shows it. Where the
+ *         printed number names another section than the printed title, and the title
+ *         names exactly one, the title wins and the occurrence records the correction.
  *
  * Anything else stays exactly as printed, and the occurrence says why. A See also entry
  * whose only address was the note (the mapper leaves its url empty) takes the address its
@@ -21,7 +26,7 @@
  * (scripts/hyperlink-resolutions.ts) run the same code.
  */
 
-import type { JsonMark, JsonNode } from '#/content/schema.ts'
+import type { JsonMark, JsonNode, SectionRefForm } from '#/content/schema.ts'
 import type { TemplateKind } from '#/db/schema.ts'
 import { publishedHref } from '#/lib/hrefs.ts'
 import type { SeedResult } from '../rows.ts'
@@ -47,6 +52,8 @@ export const PRINCIPLES = [
 export interface TargetSection {
 	address: string
 	title: string | null
+	/** The section's stable key (`sections.key`), which a cross-reference carries. */
+	key?: string | null
 }
 
 /** What a note can point at beyond the document it sits in. */
@@ -65,7 +72,15 @@ export interface ShowingDocument {
 
 export type HyperlinkTarget =
 	| { kind: 'link'; href: string; name: string }
-	| { kind: 'section'; address: string; name: string }
+	| {
+			kind: 'section'
+			address: string
+			name: string
+			key?: string | null
+			/** Set where the printed number named another section than the printed title,
+			 *  and the title won: what was printed, and why the title's section. */
+			corrected?: string
+	  }
 
 export type HyperlinkRule = 'principle' | 'document' | 'pathway' | 'step' | 'section'
 
@@ -92,6 +107,25 @@ interface Rule {
 	 *  before); the `words` group is the span the link goes on. Needs the `d` flag. */
 	pattern: RegExp
 	target: (groups: Groups, context: Context) => HyperlinkTarget | { reason: string }
+	/** A cross-reference by number: the span of the words that a `sectionRef` replaces,
+	 *  printing the target's number (and title) as they stand, and which it prints. The
+	 *  rest of the words stay as printed ("(Pathway step)"). */
+	ref?: (match: RegExpExecArray) => { span: [number, number]; form: SectionRefForm } | null
+}
+
+/** "for details", "for further detail": what follows a bare number, not a title. */
+const FOR_DETAILS = /^\s*for\s+(?:further\s+)?details?\b\s*$/i
+
+/** A section rule's span: the number and the printed title when there is one ("6.9
+ *  Advance Care Planning"), else the number alone ("section 6.5"). */
+const numberedRef = (m: RegExpExecArray) => {
+	const number = m.indices?.groups?.number
+	const title = m.indices?.groups?.title
+	if (!number) return null
+	const printed = m.groups?.title ?? ''
+	return /\S/.test(printed) && !FOR_DETAILS.test(printed) && title
+		? { span: [number[0], title[1]] as [number, number], form: 'label' as const }
+		: { span: number, form: 'number' as const }
 }
 
 const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -144,22 +178,54 @@ function pathwayTarget(
 	}
 }
 
-/** A section of the showing document by address, when the title printed with it (if any)
- *  is the section's: every printed word is in the section's title. */
+/**
+ * A section of the showing document by address, when the title printed with it (if any)
+ * is the section's: every printed word is in the section's title.
+ *
+ * Where the number and the title disagree, the number is the drafts' slip when the title
+ * is, word for word, the title of exactly one section of the same kind: a numbering that
+ * moved under a reference written before it ("6.9 Advance Care Planning" once Key
+ * definitions became 6.1, "Step 6: End-of-life care"). The title wins, and the target
+ * says what was printed. Anything less certain is left as printed.
+ */
 function sectionTarget(
 	address: string | undefined,
-	printed: string | undefined,
+	printedWords: string | undefined,
 	{ doc }: Context,
 ): HyperlinkTarget | { reason: string } {
+	const step = !/\./.test(address ?? '')
+	const labelOf = (a: string) => (step ? `Step ${a}` : `Section ${a}`)
+	const label = labelOf(address ?? '')
+	const printed = FOR_DETAILS.test(printedWords ?? '') ? '' : (printedWords ?? '')
+	const words = wordsOf(printed)
 	const section = doc.sections.find((s) => s.address === address)
-	const label = /\./.test(address ?? '') ? `Section ${address ?? ''}` : `Step ${address ?? ''}`
+	const fits = (s: TargetSection) => {
+		const have = new Set(wordsOf(s.title ?? ''))
+		return words.every((w) => have.has(w))
+	}
+	const target = (s: TargetSection, corrected?: string): HyperlinkTarget => ({
+		kind: 'section',
+		address: s.address,
+		name: `${labelOf(s.address)}: ${s.title ?? ''}`,
+		key: s.key ?? null,
+		...(corrected ? { corrected } : {}),
+	})
+	if (section && fits(section)) return target(section)
+	if (words.length > 0) {
+		const sameKind = (a: string) => (step ? /^\d+$/.test(a) : /^\d+(?:\.\d+)+$/.test(a))
+		const same = (s: TargetSection) => wordsOf(s.title ?? '').join(' ') === words.join(' ')
+		const named = doc.sections.filter((s) => sameKind(s.address) && same(s))
+		const [only] = named
+		if (named.length === 1 && only)
+			return target(
+				only,
+				`printed as ${label}${section ? `, which is “${section.title ?? ''}”` : ''}; “${only.title ?? ''}” is ${labelOf(only.address)}`,
+			)
+	}
 	if (!section) return { reason: `This document has no ${label.toLowerCase()}.` }
-	const title = section.title ?? ''
-	const have = new Set(wordsOf(title))
-	const missing = wordsOf(printed ?? '').filter((w) => !have.has(w))
-	if (missing.length > 0)
-		return { reason: `${label} of this document is “${title}”; the words name something else.` }
-	return { kind: 'section', address: section.address, name: `${label}: ${title}` }
+	return {
+		reason: `${label} of this document is “${section.title ?? ''}”; the words name something else.`,
+	}
 }
 
 /** The rules, first match wins. A rule that matches but finds no target leaves the note
@@ -210,26 +276,53 @@ const RULES: readonly Rule[] = [
 	{
 		// A step by its number and title: "Step 6: Managing recurrent, residual or
 		// metastatic disease (Pathway step)". Step n of the showing document, when the title
-		// printed is step n's ("Step 6: End-of-life care" is not).
+		// printed is step n's; the step the title names when the number slipped ("Step 6:
+		// End-of-life care" is Step 7). The number and title print as the step stands.
 		rule: 'step',
 		pattern: /^\s*(?<words>Step\s+(?<number>\d+):?\s*(?<title>[^()<>]*?)\s*\(Pathway step\))\s*$/di,
 		target: (g, c) => sectionTarget(g.number, g.title, c),
+		ref: (m) => {
+			const words = m.indices?.groups?.words
+			const number = m.indices?.groups?.number
+			const title = m.indices?.groups?.title
+			if (!words || !number) return null
+			const end = title && /\S/.test(m.groups?.title ?? '') ? title[1] : number[1]
+			return { span: [words[0], end], form: 'label' }
+		},
 	},
 	{
 		// A topic with its step's number: "Communication about genetic risk (Pathway step 1)".
-		// Step n of the showing document.
+		// Step n of the showing document; the number prints as the step stands.
 		rule: 'step',
 		pattern: /^\s*(?<words>[^()<>]+?\s*\(Pathway step (?<number>\d+)\))\s*$/di,
 		target: (g, c) => sectionTarget(g.number, '', c),
+		ref: (m) => {
+			const number = m.indices?.groups?.number
+			return number ? { span: number, form: 'number' } : null
+		},
+	},
+	{
+		// A step by its number alone: "See Step 2 for details", "See Step 6 for further
+		// detail". The number prints as the step stands.
+		rule: 'step',
+		pattern: /(?<words>\bStep\s+(?<number>\d+))\s+for\s+(?:further\s+)?details?\.?\s*$/di,
+		target: (g, c) => sectionTarget(g.number, '', c),
+		ref: (m) => {
+			const number = m.indices?.groups?.number
+			return number ? { span: number, form: 'number' } : null
+		},
 	},
 	{
 		// A numbered section of a step: "3.2 Genetic or genomic testing (Pathway step)",
 		// "see Section 1.1.3 Genetic testing inherited (germline) cancer risk", "listed in
-		// section 6.5.". That section of the showing document, when the title agrees.
+		// section 6.5.", "See Section 4.2 for details". That section of the showing
+		// document, when the title agrees, or the one the title names when the number
+		// slipped; the number (and title) print as the section stands.
 		rule: 'section',
 		pattern:
 			/(?<words>\b(?:section\s+)?(?<number>\d+(?:\.\d+)+)(?<title>[^<>]*?)(?:\s*\(Pathway step\))?)\.?\s*$/di,
 		target: (g, c) => sectionTarget(g.number, g.title, c),
+		ref: numberedRef,
 	},
 ]
 
@@ -238,6 +331,8 @@ interface Matched {
 	/** The words' span within the text given, when resolved. */
 	start: number
 	end: number
+	/** A cross-reference: the span a `sectionRef` replaces, and the atom. */
+	ref?: { start: number; end: number; atom: JsonNode }
 }
 
 function match(before: string, context: Context): Matched {
@@ -255,10 +350,23 @@ function match(before: string, context: Context): Matched {
 		if ('reason' in target)
 			return { resolution: { outcome: 'left', reason: target.reason }, start: 0, end: 0 }
 		const [start, end] = span
+		const ref = target.kind === 'section' ? rule.ref?.(m) : null
 		return {
 			resolution: { outcome: 'resolved', rule: rule.rule, words: before.slice(start, end), target },
 			start,
 			end,
+			...(ref && target.kind === 'section'
+				? {
+						ref: {
+							start: ref.span[0],
+							end: ref.span[1],
+							atom: {
+								type: 'sectionRef',
+								attrs: { key: target.key ?? '', address: target.address, form: ref.form },
+							},
+						},
+					}
+				: {}),
 		}
 	}
 	return {
@@ -337,17 +445,21 @@ function resolveInline(
 	const notes = [...flat.matchAll(NOTE)]
 	if (notes.length === 0) return nodes
 	const marked: { start: number; end: number; mark: JsonMark }[] = []
+	const replaced: { start: number; end: number; atom: JsonNode }[] = []
 	const cut: { start: number; end: number }[] = []
 	let from = 0
 	for (const note of notes) {
 		const noteStart = note.index
 		const noteEnd = noteStart + note[0].length
 		const before = flat.slice(from, noteStart)
-		const { resolution, start, end } = match(before, context)
+		const { resolution, start, end, ref } = match(before, context)
 		found.push({ text: sentenceOf(flat, noteStart, noteEnd), resolution })
 		if (resolution.outcome === 'resolved') {
 			const wordsEnd = from + end
-			marked.push({ start: from + start, end: wordsEnd, mark: markOf(resolution.target) })
+			// A cross-reference's number (and title) become the derived atom; any other
+			// target marks the words.
+			if (ref) replaced.push({ start: from + ref.start, end: from + ref.end, atom: ref.atom })
+			else marked.push({ start: from + start, end: wordsEnd, mark: markOf(resolution.target) })
 			// The note goes with the space before it; so does a "<Link to Principle>" note
 			// between the words and it. Punctuation after the words stays ("Care. <…>").
 			const between = flat.slice(wordsEnd, noteStart)
@@ -360,6 +472,8 @@ function resolveInline(
 	}
 	const kept = items.flatMap((item, i): Item[] => {
 		if (cut.some((c) => i >= c.start && i < c.end)) return []
+		const ref = replaced.find((r) => i >= r.start && i < r.end)
+		if (ref) return i === ref.start ? [{ atom: ref.atom }] : []
 		if (!('char' in item)) return [item]
 		const add = marked.filter((m) => i >= m.start && i < m.end).map((m) => m.mark)
 		return [add.length > 0 ? { char: item.char, marks: [...item.marks, ...add] } : item]

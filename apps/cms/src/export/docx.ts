@@ -49,7 +49,7 @@ import {
 	TextRun,
 	WidthType,
 } from 'docx'
-import { type DerivedView, walkNodes } from '#/content/derived.ts'
+import { type DerivedView, sectionRefAttrs, sectionRefText, walkNodes } from '#/content/derived.ts'
 import { hrefOf, type ListedReference, printedAddress } from '#/content/references.tsx'
 import {
 	boxAttrsOf,
@@ -435,6 +435,15 @@ class Writer {
 					)
 					break
 				}
+				// A cross-reference reads as its target's number and title as they stand.
+				case 'sectionRef':
+					out.push(
+						new TextRun({
+							...style,
+							text: sectionRefText(this.derived.sections, sectionRefAttrs(node)).text,
+						}),
+					)
+					break
 				case 'footnote': {
 					const id = this.nextFootnote++
 					this.footnotes[String(id)] = {

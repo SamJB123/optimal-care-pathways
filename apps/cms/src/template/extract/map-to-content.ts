@@ -1974,6 +1974,7 @@ export function mapTemplate(input: MapInput): MappedTemplate {
 		sections: placed.map((p) => ({
 			address: p.address,
 			title: titleOf(p.section.headingText, p.section.number),
+			key: p.section.paraId ?? null,
 		})),
 	}
 	const hyperlinks: MappedTemplate['hyperlinks'] = []
@@ -2047,6 +2048,7 @@ export function mapTemplate(input: MapInput): MappedTemplate {
 			documentId,
 			parentId: p.parent ? sectionId(p.parent) : null,
 			address: p.address,
+			key: p.section.paraId ?? null,
 			canonical: p.canonical,
 			printedNumber: number,
 			title: titleOf(p.section.headingText, number),

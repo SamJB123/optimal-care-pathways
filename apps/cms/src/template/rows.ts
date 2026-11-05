@@ -34,6 +34,8 @@ export interface SectionRow {
 	documentId: string
 	parentId: string | null
 	address: string
+	/** The heading's Word paragraph id: the section's stable key (`sections.key`). */
+	key: string | null
 	canonical: boolean
 	printedNumber: string | null
 	title: string | null

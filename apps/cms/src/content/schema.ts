@@ -50,6 +50,9 @@
  *   instruction (mark)          a developer instruction INSIDE a core sentence ("<for
  *                               prostate cancer OCP only add: …>"), never published
  *   sectionLink (mark)          a typed cross-reference to another section, by address
+ *   sectionRef (inline atom)    a cross-reference that prints its target's number (and
+ *                               title): the section is found by its key, so its number
+ *                               is derived at render and follows any renumbering
  */
 
 import {
@@ -165,6 +168,20 @@ export interface FootnoteAttrs {
 
 export interface SectionLinkAttrs {
 	address: string
+}
+
+/** What a `sectionRef` prints: the number alone ("listed in section 6.5") or the number
+ *  and title ("6.8 Advance care planning", "Step 7: End-of-life care"). */
+export type SectionRefForm = 'number' | 'label'
+
+export interface SectionRefAttrs {
+	/** The target section's stable key (`sections.key`): the heading's Word paragraph id,
+	 *  the same in the core document and every pathway, and through renumbering. */
+	key: string
+	/** The target's address when the reference was written; used only when no section
+	 *  carries the key. */
+	address: string
+	form: SectionRefForm
 }
 
 const attr = (element: HTMLElement, name: string) => element.getAttribute(name) ?? ''
@@ -515,6 +532,44 @@ const defineCitation = () =>
 		],
 	})
 
+/** A cross-reference whose words are derived: the page's derived view gives its target's
+ *  number and title as they stand (content/derived.ts), as it gives a citation its
+ *  number. The DOM form carries only what finds the target. */
+const defineSectionRef = () =>
+	defineNodeSpec<'sectionRef', SectionRefAttrs>({
+		name: 'sectionRef',
+		inline: true,
+		group: 'inline',
+		atom: true,
+		selectable: true,
+		attrs: {
+			key: { default: '', validate: 'string' },
+			address: { validate: 'string' },
+			form: { default: 'label', validate: 'string' },
+		},
+		parseDOM: [
+			{
+				tag: 'a[data-ocp="section-ref"]',
+				getAttrs: (element) => ({
+					key: attr(element, 'data-key'),
+					address: attr(element, 'data-address'),
+					form: attr(element, 'data-form') === 'number' ? 'number' : 'label',
+				}),
+			},
+		],
+		toDOM: (node) => [
+			'a',
+			{
+				'data-ocp': 'section-ref',
+				'data-key': String(node.attrs.key),
+				'data-address': String(node.attrs.address),
+				'data-form': String(node.attrs.form),
+				href: `#${String(node.attrs.address)}`,
+			},
+			String(node.attrs.address),
+		],
+	})
+
 const defineFootnote = () =>
 	defineNodeSpec<'footnote', FootnoteAttrs>({
 		name: 'footnote',
@@ -726,6 +781,7 @@ export function defineContentSchema() {
 		defineResource(),
 		defineGuidance(),
 		defineCitation(),
+		defineSectionRef(),
 		defineFootnote(),
 		definePlaceholder(),
 		defineInstruction(),

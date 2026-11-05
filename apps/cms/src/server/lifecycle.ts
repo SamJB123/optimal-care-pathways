@@ -26,6 +26,7 @@ import {
 	type DerivedView,
 	openChoicesIn,
 	openItemsIn,
+	sectionLabels,
 	timeframeRows,
 } from '#/content/derived.ts'
 import { type AnnotatedBody, annotateChanges, bodyHash } from '#/content/diff.ts'
@@ -873,6 +874,8 @@ export async function publish(
 			})),
 		),
 		map: null,
+		// Cross-references print their sections' numbers as this edition publishes them.
+		sections: sectionLabels(publishedResolved.filter(live).map((s) => s.row)),
 	}
 	const coreVersionId = document.kind === 'pathway' ? await coreVersionFor(lc, resolved) : null
 	const addressOf = new Map(resolved.map((s) => [s.row.id, s.row.address]))
@@ -887,6 +890,7 @@ export async function publish(
 				sectionId: s.row.id,
 				parentAddress: s.row.parentId ? (addressOf.get(s.row.parentId) ?? null) : null,
 				address: s.row.address,
+				key: s.row.key,
 				title: s.row.title,
 				titleCitations: s.row.titleCitations ?? null,
 				printedNumber: s.row.printedNumber,

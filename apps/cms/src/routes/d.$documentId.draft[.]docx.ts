@@ -12,7 +12,13 @@
 import { createFileRoute } from '@tanstack/solid-router'
 import { desc, eq } from 'drizzle-orm'
 import { referencesFor } from '#/api/published.ts'
-import { citationNumbers, citedBody, type DerivedView, timeframeRows } from '#/content/derived.ts'
+import {
+	citationNumbers,
+	citedBody,
+	type DerivedView,
+	sectionLabels,
+	timeframeRows,
+} from '#/content/derived.ts'
 import { type Db, schema } from '#/db/index.ts'
 import { draftDocx } from '#/export/docx.ts'
 import { lifecycleOf } from '#/server/lifecycle-env.ts'
@@ -83,6 +89,7 @@ const serve = async ({
 			})),
 		),
 		map: null,
+		sections: sectionLabels(sections.map((s) => s.row)),
 	}
 	const [references, editionNo, user] = await Promise.all([
 		referencesFor(lc.d, cited),

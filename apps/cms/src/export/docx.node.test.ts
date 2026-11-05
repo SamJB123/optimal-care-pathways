@@ -187,6 +187,7 @@ const images: Record<string, Buffer> = {
 
 async function build(sections: DocxSection[]) {
 	const derived: DerivedView = {
+		sections: { byKey: {}, byAddress: {} },
 		referenceNumbers: citationNumbers(sections.map((s) => citedBody(s.titleCitations, s.body))),
 		timeframes: timeframeRows(
 			sections.map((s) => ({

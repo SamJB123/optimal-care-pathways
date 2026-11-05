@@ -897,11 +897,7 @@ function matchTitle(
 	for (const c of candidates) {
 		const score = titleScore(tokens, c.tokens)
 		if (score.containment < 0.6 || score.jaccard < 0.25) continue
-		if (
-			tokens.size === 1 &&
-			c.tokens.size > 2 &&
-			!(carrying.length === 1 && carrying[0] === c.row)
-		)
+		if (tokens.size === 1 && c.tokens.size > 2 && !(carrying.length === 1 && carrying[0] === c.row))
 			continue
 		// The closer title wins; between equals, the shorter (the more specific) one.
 		if (
@@ -1272,6 +1268,7 @@ export function mapLegacy(input: LegacyImportInput): LegacyImport {
 					? sectionId(coreRows.find((c) => c.id === s.parentId)?.address ?? '')
 					: null,
 				address: s.address,
+				key: s.key,
 				canonical: s.canonical,
 				printedNumber: s.printedNumber,
 				title: titleFor(s),
@@ -2350,6 +2347,7 @@ export function mapLegacy(input: LegacyImportInput): LegacyImport {
 			sectionId: d.row.id,
 			parentAddress: d.row.parentId ? (addressOfId.get(d.row.parentId) ?? null) : null,
 			address: d.row.address,
+			key: d.row.key ?? null,
 			title: d.row.title ?? null,
 			printedNumber: d.row.printedNumber ?? null,
 			orderIndex: d.row.orderIndex,

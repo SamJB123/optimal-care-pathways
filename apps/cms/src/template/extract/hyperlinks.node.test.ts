@@ -48,15 +48,21 @@ const cancer: ShowingDocument = {
 	sections: [
 		{ address: '1', title: 'Prevention, screening and early detection' },
 		{ address: '1.1.3', title: 'Genetic testing for inherited (germline) cancer risk' },
+		{ address: '2', title: 'Presentation, initial investigations and referral', key: 'S2' },
 		{ address: '3.2', title: 'Genetic or genomic testing' },
 		{ address: '4', title: 'Treatment' },
+		{ address: '4.2', title: 'Prehabilitation and optimising treatment', key: 'S42' },
 		{ address: '4.3', title: 'Treatment overview' },
-		{ address: '6', title: 'Managing residual, recurrent or metastatic disease' },
+		{ address: '6', title: 'Managing residual, recurrent or metastatic disease', key: 'S6' },
 		{
 			address: '6.5',
 			title: 'Supporting health and wellbeing for people with advanced (metastatic) cancer',
 		},
-		{ address: '7', title: 'End-of-life care' },
+		{ address: '6.8', title: 'Advance care planning', key: 'S68' },
+		{ address: '6.9', title: 'Involvement of the primary healthcare provider', key: 'S69' },
+		{ address: '7', title: 'End-of-life care', key: 'S7' },
+		// Find out more repeats step titles; a correction never lands here.
+		{ address: 'find-out-more/step-7-end-of-life-care', title: 'End-of-life care' },
 	],
 }
 
@@ -185,9 +191,50 @@ describe('rules', () => {
 		})
 	})
 
+	it('reads a bare number as the step or section it numbers ("See Section 4.2 for details")', () => {
+		expect(resolved('…outcomes. See Section 4.2 for details. ')).toMatchObject({
+			rule: 'section',
+			target: { address: '4.2', key: 'S42' },
+		})
+		expect(resolved('…at initial presentation. See Step 2 for details. ')).toMatchObject({
+			rule: 'step',
+			words: 'Step 2',
+			target: { address: '2', key: 'S2' },
+		})
+		expect(resolved('…supportive care needs. See Step 6 for further detail ')).toMatchObject({
+			target: { address: '6' },
+		})
+	})
+
+	it('corrects a slipped number when the title names exactly one section of its kind', () => {
+		// October's slips: Advance care planning is 6.8 since Key definitions became 6.1;
+		// end-of-life care is Step 7.
+		expect(resolved('6.9 Advance Care Planning (Pathway step) ')).toMatchObject({
+			rule: 'section',
+			target: {
+				address: '6.8',
+				key: 'S68',
+				corrected:
+					'printed as Section 6.9, which is “Involvement of the primary healthcare provider”; “Advance care planning” is Section 6.8',
+			},
+		})
+		expect(resolved('Step 6: End-of-life care (Pathway step) ')).toMatchObject({
+			rule: 'step',
+			target: { address: '7', key: 'S7', corrected: expect.stringMatching(/is Step 7$/) },
+		})
+		// The number and the title agree: nothing to correct.
+		expect(resolved('6.8 Advance care planning (Pathway step) ').target).not.toHaveProperty(
+			'corrected',
+		)
+	})
+
 	it('leaves what it cannot be sure of', () => {
-		// The number and the title disagree: step 6 is not end-of-life care.
-		expect(left('Step 6: End-of-life care (Pathway step) ')).toMatch(/Step 6 of this document/)
+		// The number and the title disagree, and the title names no step.
+		expect(left('Step 6: Voluntary assisted dying (Pathway step) ')).toMatch(
+			/Step 6 of this document/,
+		)
+		// Words that are only part of a title correct nothing: "care" is in many.
+		expect(left('Step 6: Care (Pathway step) ')).toMatch(/Step 6 of this document/)
 		// The Principles document has no steps.
 		expect(left('Advance care planning (Pathway step 6) ', principlesDoc)).toMatch(/no step 6/)
 		// A kind of pathway, not one; a topic with no page here.
@@ -301,19 +348,45 @@ describe('rewriting a body', () => {
 			targets,
 		)
 		expect(found.map((f) => f.resolution.outcome)).toEqual(['resolved', 'resolved'])
+		// Each step's number and title become a reference that prints them as the step
+		// stands; the rest of the printed words stay.
 		expect(body).toEqual(
 			doc(
 				paragraph(
-					text('Step 6: Managing recurrent, residual or metastatic disease (Pathway step)', [
-						{ type: 'sectionLink', attrs: { address: '6' } },
-					]),
-					text(' '),
-					text('Step 7: End-of-life care (Pathway step)', [
-						{ type: 'sectionLink', attrs: { address: '7' } },
-					]),
+					{ type: 'sectionRef', attrs: { key: 'S6', address: '6', form: 'label' } },
+					text(' (Pathway step) '),
+					{ type: 'sectionRef', attrs: { key: 'S7', address: '7', form: 'label' } },
+					text(' (Pathway step)'),
 				),
 			),
 		)
+	})
+
+	it('writes a corrected reference to the section the title names, and a bare number as a number', () => {
+		const { body, found } = resolveHyperlinks(
+			doc(
+				paragraph(
+					text(
+						'Explore goals of care (see 6.9 Advance Care Planning (Pathway step) <hyperlink to be added>). See Section 4.2 for details. <hyperlink to be added>',
+					),
+				),
+			),
+			cancer,
+			targets,
+		)
+		expect(found.map((f) => f.resolution.outcome)).toEqual(['resolved', 'resolved'])
+		expect(body).toEqual(
+			doc(
+				paragraph(
+					text('Explore goals of care (see '),
+					{ type: 'sectionRef', attrs: { key: 'S68', address: '6.8', form: 'label' } },
+					text(' (Pathway step)). See Section '),
+					{ type: 'sectionRef', attrs: { key: 'S42', address: '4.2', form: 'number' } },
+					text(' for details.'),
+				),
+			),
+		)
+		expect(() => parseBody(body)).not.toThrow()
 	})
 
 	it('leaves an uncertain note exactly as printed', () => {
@@ -366,13 +439,48 @@ describe('the October 2026 templates', () => {
 	)
 
 	it('finds every note, text and See also entry alike, and resolves all but the uncertain', () => {
-		// Principles, cancer template, population template. Among those left: the drafts' own
-		// slips, which the resolver refuses rather than guesses ("6.9 Advance Care Planning",
-		// which is 6.8 since Key definitions became 6.1; "Step 6: End-of-life care", Step 7).
+		// Principles, cancer template, population template.
 		expect(mapped.map((m) => m.hyperlinks.length)).toEqual([26, 96, 96])
 		expect(
 			mapped.map((m) => m.hyperlinks.filter((h) => h.resolution.outcome === 'resolved').length),
-		).toEqual([21, 76, 77])
+		).toEqual([21, 83, 84])
+	})
+
+	it('corrects the drafts’ numbering slips to the section the title names, by its key', () => {
+		// "6.9 Advance Care Planning" (3.5, 4.4.4, 6.4.2): 6.8 since Key definitions became
+		// 6.1. The population template's "Step 6: End-of-life care" (6.8): Step 7.
+		const corrected = mapped.map((m) =>
+			m.hyperlinks.flatMap((h) =>
+				h.resolution.outcome === 'resolved' &&
+				h.resolution.target.kind === 'section' &&
+				h.resolution.target.corrected
+					? [`${h.printedNumber ?? h.address} → ${h.resolution.target.address}`]
+					: [],
+			),
+		)
+		expect(corrected).toEqual([
+			[],
+			['3.5 → 6.8', '4.4.4 → 6.8', '6.4.2 → 6.8'],
+			['3.5 → 6.8', '4.4.4 → 6.8', '6.4.2 → 6.8', '6.8 → 7'],
+		])
+		// Each points at its section by the heading's Word paragraph id.
+		for (const [m, address] of [
+			[mapped[1], '6.8'],
+			[mapped[2], '7'],
+		] as const) {
+			const key = m?.sections.find((s) => s.address === address)?.key
+			expect(key).toMatch(/^[0-9A-F]{8}$/)
+			const refs = (m?.sections ?? []).flatMap((s) => {
+				const out: JsonNode[] = []
+				const visit = (n: JsonNode) => {
+					if (n.type === 'sectionRef' && n.attrs?.key === key) out.push(n)
+					for (const c of n.content ?? []) visit(c)
+				}
+				visit(s.bodyJson)
+				return out
+			})
+			expect(refs.length).toBeGreaterThan(0)
+		}
 	})
 
 	it('leaves in the text only the notes left as is, and every body stays valid', () => {
@@ -389,7 +497,7 @@ describe('the October 2026 templates', () => {
 				return n + count
 			}, 0),
 		)
-		expect(printed).toEqual([5, 18, 15])
+		expect(printed).toEqual([5, 11, 9])
 		for (const m of mapped)
 			for (const s of m.sections) expect(() => parseBody(s.bodyJson)).not.toThrow()
 	})

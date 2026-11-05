@@ -28,7 +28,11 @@ const builders: [string, () => JsonNode[]][] = [
 	['footnote', () => insert.footnote('  Adapted from the 2021 edition.  ')],
 	['image', () => insert.image('/files/images/doc-1/abc.png', 'A flow chart of referral.')],
 	['citation', () => insert.citation('ref-1')],
-	['cross-reference', () => insert.crossReference('4.2 Diagnosis', '4.2')],
+	['cross-reference', () => insert.crossReference({ key: '0A1B2C3D', address: '4.2' })],
+	[
+		'cross-reference to an added section',
+		() => insert.crossReference({ key: null, address: '4.2/x' }),
+	],
 ]
 
 describe('insert builders', () => {

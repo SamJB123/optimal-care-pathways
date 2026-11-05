@@ -14,6 +14,7 @@ import {
 	citationNumbers,
 	type DerivedView,
 	stepNumberOfAddress,
+	sectionLabels,
 	timeframeRows,
 } from '#/content/derived.ts'
 import { bodyToMarkdown } from '#/content/markdown.ts'
@@ -274,6 +275,7 @@ export const finaliseLegacyImports = createServerFn({ method: 'POST' }).handler(
 					})),
 				),
 				map: null,
+				sections: sectionLabels(rows),
 			}
 			const todo = rows.filter((r) => r.html === null && r.bodyJson)
 			for (let i = 0; i < todo.length; i += 20) {

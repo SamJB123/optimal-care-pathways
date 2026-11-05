@@ -33,6 +33,7 @@ import {
 	PathwayMapBlock,
 	ResourceBlock,
 	ResourceListBlock,
+	SectionRefInline,
 	type TextAlign,
 	TimeframeBlock,
 	TimeframeSnapshotBlock,
@@ -230,6 +231,23 @@ export function defineTemplateNodeViews(derived: () => DerivedView, guidance: Gu
 			hasContent: false,
 			readAttrs: asAttrs((a) => ({ referenceId: str(a.referenceId) })),
 			component: provide((props) => <CitationInline referenceId={props.attrs.referenceId} />),
+			as: 'span',
+		}),
+		defineSolidNodeView<{ key: string; address: string; form: 'number' | 'label' }>({
+			name: 'sectionRef',
+			hasContent: false,
+			readAttrs: asAttrs((a) => ({
+				key: str(a.key),
+				address: str(a.address),
+				form: a.form === 'number' ? 'number' : 'label',
+			})),
+			component: provide((props) => (
+				<SectionRefInline
+					sectionKey={props.attrs.key}
+					address={props.attrs.address}
+					form={props.attrs.form}
+				/>
+			)),
 			as: 'span',
 		}),
 		defineSolidNodeView<{ text: string }>({

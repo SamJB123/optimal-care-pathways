@@ -50,6 +50,7 @@ export const draftReading = createServerFn({ method: 'GET' })
 			editionNo: draft.versionNo,
 			sections: sections.map((s) => ({
 				address: s.row.address,
+				key: s.row.key,
 				parentAddress: s.row.parentId ? (addressOf.get(s.row.parentId) ?? null) : null,
 				printedNumber: s.row.printedNumber,
 				title: s.row.title,

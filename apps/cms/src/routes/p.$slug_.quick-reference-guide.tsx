@@ -12,7 +12,7 @@ import { createFileRoute, Link } from '@tanstack/solid-router'
 import { createMemo, For, Show } from 'solid-js'
 import { publishedGuide } from '#/api/server-fns.ts'
 import { Masthead } from '#/components/Masthead.tsx'
-import type { DerivedView } from '#/content/derived.ts'
+import { type DerivedView, sectionLabels } from '#/content/derived.ts'
 import { ReferenceList } from '#/content/references.tsx'
 import { RenderedBody } from '#/content/render.tsx'
 import { imprintDate, numberLabel } from '#/lib/labels.ts'
@@ -72,6 +72,7 @@ function GuideReading(props: { guide: Guide }) {
 			referenceNumbers: Object.fromEntries(props.guide.references.map((r) => [r.id, r.number])),
 			timeframes: [],
 			map: null,
+			sections: sectionLabels(props.guide.sections),
 		}),
 	)
 	/** The guide's sections in runs, one per step. */

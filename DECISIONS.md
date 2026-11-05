@@ -408,7 +408,7 @@ Formatting, accuracy and structure are "a really, really high priority"; visual 
   session-derived. The CMS's D1 presence mirror for the atlas is a deviation from
   room-service — an atlas-level presence room (hive pattern) is the likely replacement (open question).
 
-## Decisions 158–173: Word templates, block-level layering, pathway updates (2026-11-05)
+## Decisions 158–174: Word templates, block-level layering, pathway updates, derived cross-references (2026-11-05)
 
 Prompted by Cancer Australia's October 2026 template drafts (Word files, sent to NCEG for
 review; CAPS meets 18 November) and by two pathway redrafts its supplier made in Word on
@@ -500,6 +500,21 @@ PDFs. Where a decision below changes an earlier one, the earlier entry says so.
      publish.
 173. WORD AND PDF OUT: the Word export writes onto Cancer Australia's own template styles; a
      core document exports as its template; PDF stays as decided (13, 126).
+174. CROSS-REFERENCES ARE DERIVED, NOT TYPED (owner, 2026-11-05: "derived not hardcoded",
+     so that "if the numbering shifts again … everywhere automatically gets that
+     numbering"). A cross-reference to a step or numbered section is a `sectionRef` atom
+     that prints its target's number and title as they stand, as a citation prints its
+     number. It finds the target by the section's stable KEY: the template heading's Word
+     paragraph id, which Cancer Australia's own edits keep (the colorectal redraft kept
+     1,944 of October's ids, ~650 on changed text). The key is carried by the core section,
+     every pathway's section seeded from it, and each published version (F-2, first half).
+     Where a draft's printed number names a different section than its printed title, and the title
+     is word for word the title of exactly one section of that kind, the title wins and
+     the resolution list records the correction; October's two slips ("6.9 Advance Care
+     Planning" → 6.8, three times in each pathway template; population "Step 6:
+     End-of-life care" → Step 7) are corrected this way. Anything less certain stays as
+     printed. An author's Link tool inserts the same atom when nothing is selected. The
+     linked words an author selects stay their own words.
 - Process (owner, 2026-11-05): Cancer Australia responds to the implementation, not to a
   list of proposals.
 

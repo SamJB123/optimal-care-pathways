@@ -83,7 +83,7 @@ const outcomeCell = (o: Listed['occurrences'][number]): string => {
 	const where =
 		o.target.kind === 'link'
 			? `link <code>${escapeHtml(o.target.href)}</code>`
-			: `cross-reference <code>${escapeHtml(o.target.address)}</code> <span class="muted">(in the showing document)</span>`
+			: `cross-reference <code>${escapeHtml(o.target.address)}</code>${o.target.key ? ` key <code>${escapeHtml(o.target.key)}</code>` : ''} <span class="muted">(in the showing document)</span>${o.target.corrected ? `<br><strong>Corrected:</strong> ${escapeHtml(o.target.corrected)}` : ''}`
 	return `${escapeHtml(o.target.name)}<br>${where}<br><span class="muted">on “${escapeHtml(o.words)}”</span>`
 }
 

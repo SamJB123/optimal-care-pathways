@@ -141,6 +141,11 @@ export const sections = sqliteTable(
 		parentId: text('parent_id'),
 		/** THE CANONICAL ADDRESS within the document (see the file comment). */
 		address: text('address').notNull(),
+		/** The section's stable key, which outlives its number and title (decision 174):
+		 *  the template heading's Word paragraph id, carried by the core section and by
+		 *  every pathway's section seeded from it. Cross-references (`sectionRef`) find
+		 *  their section by it. Null on a section a pathway adds. */
+		key: text('key'),
 		/** True where the address is the template's printed number, and therefore
 		 *  immutable: cannot be renamed or reordered, only hidden. */
 		canonical: bool('canonical').notNull().default(false),
@@ -211,6 +216,7 @@ export const sections = sqliteTable(
 		index('sections_document').on(t.documentId),
 		index('sections_parent').on(t.parentId),
 		index('sections_core').on(t.coreSectionId),
+		index('sections_key').on(t.documentId, t.key),
 	],
 )
 
@@ -295,6 +301,8 @@ export const versionSections = sqliteTable(
 		sectionId: text('section_id').notNull(),
 		parentAddress: text('parent_address'),
 		address: text('address').notNull(),
+		/** The section's stable key as it was published (`sections.key`). */
+		key: text('key'),
 		title: text('title'),
 		/** The heading's own citation markers, as the section had them: numbered before
 		 *  the body's (`citedBody`). */
@@ -458,6 +466,7 @@ export const publishedSections = sqliteView('published_sections').as((qb) =>
 			sectionId: versionSections.sectionId,
 			parentAddress: versionSections.parentAddress,
 			address: versionSections.address,
+			key: versionSections.key,
 			title: versionSections.title,
 			titleCitations: versionSections.titleCitations,
 			printedNumber: versionSections.printedNumber,

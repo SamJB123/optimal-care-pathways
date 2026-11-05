@@ -134,6 +134,14 @@ describe('stage two from Word: the October drafts mapped to the content schema',
 		})
 	})
 
+	it('keys every section by its heading’s Word paragraph id, once per template', () => {
+		for (const m of [cancer, population, principles]) {
+			const keys = m.sections.map((s) => s.key)
+			expect(keys.every((k) => typeof k === 'string' && /^[0-9A-F]{8}$/.test(k))).toBe(true)
+			expect(new Set(keys).size).toBe(keys.length)
+		}
+	})
+
 	it('keeps the October spine: Key definitions, the research sections, the step children', () => {
 		expect(at(cancer, '6.1').title).toBe('Key definitions')
 		for (const n of ['1.3', '2.4', '3.7', '4.9', '5.5', '6.10', '7.4'])
