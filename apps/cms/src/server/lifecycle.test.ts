@@ -923,3 +923,58 @@ describe('answering suggestions, replies and mentions', () => {
 		expect(mentioned.flatMap((m) => m.to)).toEqual([`member@${PATHWAY_ORG}.test`])
 	})
 })
+
+describe('core changes reaching a published pathway (L-3)', () => {
+	const words = 'Multidisciplinary care improves outcomes for every person with cancer.'
+	const sharedText = async () =>
+		plain(
+			(await lc.resolveSections(lifecycle(), PATHWAY_ID)).find((s) => s.row.id === P_SHARED)
+				?.publishable ?? null,
+		)
+	const changedIds = async () =>
+		(await lc.changedSections(lifecycle(), PATHWAY_ID)).map((s) => s.row.id)
+
+	it('reads core’s latest published words, never its draft’s: a core draft changes nothing', async () => {
+		const published = await sharedText()
+		await db(env.DB)
+			.update(schema.sections)
+			.set({
+				bodyJson: doc({
+					...paragraph(text(words), { type: 'citation', attrs: { referenceId: REF } }),
+					attrs: { blockId: 'blk_mdt' },
+				}),
+				updatedAt: new Date(),
+			})
+			.where(eq(schema.sections.id, S_SHARED))
+		expect(await sharedText()).toBe(published)
+		expect(await changedIds()).not.toContain(P_SHARED)
+	})
+
+	it('once core publishes the change, the pathway reads it and has it to review and publish', async () => {
+		const review = await lc.requestReview(lifecycle(), {
+			documentId: CORE_ID,
+			userId: `member@${CENTRAL}`,
+			note: null,
+		})
+		await lc.decideSection(lifecycle(), {
+			reviewId: review.reviewId,
+			sectionId: S_SHARED,
+			decision: 'approved',
+			note: null,
+			userId: `admin@${CENTRAL}`,
+		})
+		await lc.publish(lifecycle(), {
+			documentId: CORE_ID,
+			userId: `owner@${CENTRAL}`,
+			label: null,
+			releaseNotes: 'Core wording.',
+		})
+		// Resolved against core's new edition: the body hash covers the resolved words, so the
+		// core change is a change of the pathway's, to review before it publishes.
+		expect(await sharedText()).toContain(words)
+		expect(await changedIds()).toContain(P_SHARED)
+		const state = await lc.documentState(lifecycle(), PATHWAY_ID, `member@${PATHWAY_ORG}`)
+		const change = state.changes.find((c) => c.sectionId === P_SHARED)
+		expect(change?.annotated.changed).toBe(true)
+	})
+})
