@@ -2,10 +2,10 @@
  * Stage three for the legacy pathways (decisions 129–140): one legacy document model →
  * everything that sets the pathway up in the CMS.
  *
- *   - the PATHWAY document, its DRAFT sections (the template kind's core spine, shared
- *     sections by reference, owned sections as the pathway's draft) with the legacy text
- *     placed into them, and the sections the template has no slot for appended under
- *     the step they came from and flagged (`migration_note`);
+ *   - the PATHWAY document, its DRAFT sections (the template kind's core spine, each held
+ *     block by block over core's, decisions 161 and 186) with the legacy text placed into
+ *     the ones the template hands the pathway to write, and the sections the template has
+ *     no slot for appended under the step they came from and flagged (`migration_note`);
  *   - version 2, the draft: the migration of the edition into the current template. No
  *     version is published: the printed edition is the record until the pathway
  *     publishes its next edition (decision 166), and version 1 is that print, read in
@@ -29,7 +29,6 @@
  * the contents page is derived and dropped.
  */
 
-import { walkNodes } from '#/content/derived.ts'
 import type { Layers } from '#/content/layers.ts'
 import type { JsonNode } from '#/content/schema.ts'
 import type * as schema from '#/db/schema.ts'
@@ -936,22 +935,6 @@ interface DraftSection {
 	pages: string[]
 }
 
-/**
- * A template section the pathway writes in, read from Word's metadata (decision 176): it
- * holds notes to the pathway's developers (the instruction styles), a placeholder (the
- * yellow highlight, the subject's included) or a developer box (the pen icon). The edition's
- * text for it is placed there, beside core's blocks.
- */
-function asksForText(section: CoreSectionRow): boolean {
-	if (section.notes.length > 0) return true
-	let found = false
-	walkNodes(section.bodyJson, (n) => {
-		if (n.marks?.some((m) => m.type === 'placeholder')) found = true
-		if (n.type === 'box' && n.attrs?.kind === 'developer') found = true
-	})
-	return found
-}
-
 const headingNode = (text: string, level: number): JsonNode => ({
 	type: 'heading',
 	attrs: { level },
@@ -1273,13 +1256,15 @@ export function mapLegacy(input: LegacyImportInput): LegacyImport {
 		if (/^X edition$/i.test(s.title ?? '')) return ledger.edition ?? 'Publication details'
 		return s.title
 	}
-	// Every template section is shared with core block by block (decision 161): core's
-	// blocks stand by reference, and the edition's text placed in a section is the pathway's,
-	// laid over them (its layers, made in the bodies step below).
+	// Every template section is held block by block over core's (decision 161): core's blocks
+	// stand by reference, and the edition's text placed in a section is the pathway's, laid
+	// over them (its layers, made in the bodies step below). The edition's text goes where the
+	// template hands the section to the pathway to write (decision 186); in shared core
+	// content the template's text stands and the edition's stays in the print.
 	for (const s of coreRows) {
 		drafts.set(s.address, {
 			core: s,
-			writable: asksForText(s),
+			writable: s.pathwayOwnership === 'owned',
 			contributions: [],
 			pages: [],
 			row: {
@@ -1298,6 +1283,8 @@ export function mapLegacy(input: LegacyImportInput): LegacyImport {
 				stepNumber: s.stepNumber,
 				ownership: 'shared',
 				coreSectionId: s.id,
+				// The template's rule for it, which the pathway's marks and editor read.
+				pathwayOwnership: s.pathwayOwnership,
 				pointOfCare: false,
 				bodyJson: null,
 				notesJson: null,

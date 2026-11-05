@@ -11,8 +11,11 @@
  * template's addressing: a numbered heading IS its number ('3', '3.1', '3.1.1'), which the
  * template declares immutable; an unnumbered section is addressed by parent plus its own
  * name ('3/supportive-care'). A section is OWNED — it holds this document's draft body as
- * ProseMirror JSON — or SHARED — it holds no body and renders the core document's section
- * it points at. Divergence is an ownership change (shared → owned, body copied) and back.
+ * ProseMirror JSON (a core section, a section a pathway added) — or SHARED — it holds no
+ * body and renders the core document's section it points at with this pathway's layers
+ * over it, block by block (decision 161). Whether a template section is shared core content
+ * or the pathway's to write is the template's rule, `pathway_ownership` (decision 186);
+ * taking an own copy, of a block or of the whole section, is a layer (Diverge, 162, 186).
  *
  * WHERE LIVE EDITING GOES. The section room (a Durable Object per document) hosts one yjs
  * body per section and folds it into `sections.body_json` on a short debounce. The DO holds
@@ -31,8 +34,8 @@
  * SHARED CONTENT IS STORED ONCE (decision 118). A shared section holds no body; a
  * citation names a reference row by id wherever that row lives, so a pathway's
  * references list is the union of the rows its resolved bodies cite. Nothing of the
- * core is copied into a pathway except the template scaffold of the sections the
- * template hands to the pathway to write.
+ * core is copied into a pathway: what a pathway writes, even in the sections the template
+ * hands it to write, is its layers over core's blocks (decision 161).
  *
  * Timestamps are epoch-ms integers. Ids are UUIDs. Every user reference is a better-auth
  * user id; membership and roles live in the auth worker, keyed by `documents.org_id`.
@@ -166,9 +169,13 @@ export const sections = sqliteTable(
 		ownership: text('ownership').$type<Ownership>().notNull().default('owned'),
 		/** For a shared section: the core document's section it renders. */
 		coreSectionId: text('core_section_id'),
-		/** Core documents only: the template's rule for this section — what a pathway
-		 *  seeded from it starts as. 'shared' renders the core body by reference; 'owned'
-		 *  copies the core body as the pathway's starting draft. Null on pathway sections. */
+		/** The template's rule for this section (decision 186), read from Word's metadata:
+		 *  'owned', the template hands it to each pathway to write (its notes, a slot, a
+		 *  developer box: ◑ in the template, ● in a pathway); 'shared', core content every
+		 *  pathway reads as written (○). Set on a core section by the seed and carried onto
+		 *  each pathway section made from it, which is held block by block over core's either
+		 *  way (decision 161); its marks and its editor follow it. Null on a section a pathway
+		 *  added. */
 		pathwayOwnership: text('pathway_ownership').$type<Ownership>(),
 		/** Template scaffolding a document never renders: the developer instructions,
 		 *  the cover banner, the contents page. */

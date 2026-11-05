@@ -38,6 +38,7 @@ import {
 	layeredBody,
 	layerReportOf,
 	parseLayers,
+	wholeCopy,
 } from '#/content/layers.ts'
 import { bodyToMarkdown } from '#/content/markdown.ts'
 import { parseNotes, parseTicks, type SectionNote, withTicks } from '#/content/notes.ts'
@@ -706,14 +707,13 @@ export async function publishReadiness(
 	const changes = text.length + removals.length
 	const items: GateItem[] = []
 
-	// The text that publishes as written: a pathway's own sections; in a template, the
-	// sections every pathway shares word for word. A template section a pathway writes for
-	// itself (pathwayOwnership 'owned') is a scaffold: its placeholders and guidance are
-	// for the pathway, and they gate the pathway's publish, not the template's.
+	// The text that publishes as written: every live section of a pathway, as it will read
+	// (core's with its layers over it, or its own); in a template, the sections every pathway
+	// shares word for word. A template section a pathway writes for itself (pathwayOwnership
+	// 'owned', decision 186) is a scaffold: its placeholders and guidance are for the pathway,
+	// and they gate the pathway's publish, not the template's.
 	const asWritten = (s: ResolvedSection): boolean =>
-		live(s) &&
-		s.row.ownership === 'owned' &&
-		(document.kind === 'pathway' || s.row.pathwayOwnership !== 'owned')
+		live(s) && (document.kind === 'pathway' || s.row.pathwayOwnership !== 'owned')
 	// Measured on the body as it would publish: a placeholder in drafting guidance (which a
 	// pathway publishes without) is not text readers would see.
 	const placeholders = resolved.filter(
@@ -1586,7 +1586,8 @@ export interface SuggestionWire {
 	resolvedAt: number | null
 	/** The core section it is about. */
 	coreSectionId: string | null
-	/** The pathway it came from, and its section there (for its own copy, if it has one). */
+	/** The pathway it came from, and its section there; `diverged` when the pathway holds its
+	 *  own copy of any of the section's blocks (decisions 162, 186). */
 	pathway: { documentId: string; title: string; sectionId: string; diverged: boolean }
 	replies: { id: string; body: string; authorName: string; createdAt: number }[]
 }
@@ -1608,6 +1609,7 @@ export async function suggestionsForCore(
 			comment: schema.comments,
 			coreSectionId: schema.sections.coreSectionId,
 			ownership: schema.sections.ownership,
+			layersJson: schema.sections.layersJson,
 			pathwayTitle: schema.documents.title,
 		})
 		.from(schema.comments)
@@ -1639,7 +1641,9 @@ export async function suggestionsForCore(
 			documentId: r.comment.documentId,
 			title: r.pathwayTitle,
 			sectionId: r.comment.sectionId,
-			diverged: r.ownership === 'owned',
+			// Its own copy of any of the section's blocks, or of the whole (decision 186).
+			diverged:
+				r.ownership === 'owned' || parseLayers(r.layersJson).copies.some((c) => c.kind === 'copy'),
 		},
 		replies: replies
 			.filter((reply) => reply.replyTo === r.comment.id)
@@ -1653,11 +1657,17 @@ export async function suggestionsForCore(
 }
 
 // ---------------------------------------------------------------------------
-// Diverge and revert (decision 26, 118)
+// Diverge and revert (decisions 26, 118, 162, 186)
 // ---------------------------------------------------------------------------
 
-/** A pathway takes a shared section as its own: the core body — as the pathway currently
- *  renders it — becomes the section's starting draft, citations intact. Revertable. */
+/**
+ * A pathway takes its own copy of a whole section of shared content (Diverge, decision 186):
+ * the same move as an own copy of one block, at the size of the section. Every block it reads
+ * as core's becomes its own copy in its layers, holding what it already did there and
+ * remembering core's words (164), so a later core change is shown, each block can return to
+ * core, and the review tells its changes from core's (L-4). The section stays tied to core;
+ * it reads exactly as before. Return to the shared version undoes it.
+ */
 export async function divergeSection(lc: Lifecycle, input: { sectionId: string; userId: string }) {
 	const row = (
 		await lc.d
@@ -1669,25 +1679,28 @@ export async function divergeSection(lc: Lifecycle, input: { sectionId: string; 
 	if (!row) refuse('Section not found.')
 	const document = await documentOf(lc, row.documentId)
 	await requireRole(lc, input.userId, document, 'member', 'diverge a section')
-	if (row.ownership !== 'shared' || !row.coreSectionId)
-		refuse('This section is already the pathway’s own.')
-	// The whole section becomes the pathway's as it reads now: core's body with what this
-	// pathway already did to it (decision 161), and core's notes with its ticks.
-	const body = row.coreSectionId
-		? layeredBody(await coreBodyOf(lc, row.coreSectionId), row.layersJson)
-		: null
-	const notes = row.coreSectionId
-		? withTicks(await coreNotesOf(lc, row.coreSectionId), parseTicks(row.ticksJson))
-		: []
+	const coreSectionId = row.coreSectionId
+	if (row.ownership !== 'shared' || !coreSectionId)
+		return refuse('This section is already the pathway’s own.')
+	if (row.pathwayOwnership === 'owned')
+		return refuse('The template hands this section to the pathway to write: write in it directly.')
+	const core = await coreBodyOf(lc, coreSectionId)
+	if (!core) return refuse('Core’s section cannot be read.')
+	// What the room holds live is folded first, so the copy takes what the drafter sees.
+	await foldRoom(lc, document.id)
+	const current = (
+		await lc.d.select().from(schema.sections).where(eq(schema.sections.id, row.id)).limit(1)
+	)[0]
+	const layers = wholeCopy(core, parseLayers(current?.layersJson ?? row.layersJson))
 	const updated = await lc.d
 		.update(schema.sections)
 		.set({
-			ownership: 'owned',
-			bodyJson: body,
-			notesJson: notes.length > 0 ? notes : null,
-			layersJson: null,
-			ticksJson: null,
-			draftHash: await publishableHash(body, document.subject, publishAsFor(document.kind)),
+			layersJson: hasLayers(layers) ? layers : null,
+			draftHash: await publishableHash(
+				layeredBody(core, layers),
+				document.subject,
+				publishAsFor(document.kind),
+			),
 			updatedAt: new Date(),
 			updatedBy: input.userId,
 		})
@@ -1701,8 +1714,12 @@ export async function divergeSection(lc: Lifecycle, input: { sectionId: string; 
 	return updated[0]
 }
 
-/** Back to the core's version: the pathway's own body is dropped, and the section reads
- *  core as it is, with no layers. */
+/**
+ * Back to the shared version: everything this pathway did to the section — its own copies,
+ * fills, additions and left-out blocks — is dropped, and it reads core as it is. Its ticks on
+ * core's notes stay. A section diverged before decision 186 (an owned copy of the body) is
+ * tied to core again the same way.
+ */
 export async function revertSection(lc: Lifecycle, input: { sectionId: string; userId: string }) {
 	const row = (
 		await lc.d
@@ -1715,8 +1732,7 @@ export async function revertSection(lc: Lifecycle, input: { sectionId: string; u
 	const document = await documentOf(lc, row.documentId)
 	await requireRole(lc, input.userId, document, 'member', 'revert a section')
 	const coreSectionId = row.coreSectionId
-	if (row.ownership !== 'owned' || !coreSectionId)
-		return refuse('This section has no shared version to return to.')
+	if (!coreSectionId) return refuse('This section has no shared version to return to.')
 	const core = await coreBodyOf(lc, coreSectionId)
 	const updated = await lc.d
 		.update(schema.sections)
@@ -1725,7 +1741,7 @@ export async function revertSection(lc: Lifecycle, input: { sectionId: string; u
 			bodyJson: null,
 			notesJson: null,
 			layersJson: null,
-			ticksJson: null,
+			...(row.ownership === 'owned' ? { ticksJson: null } : {}),
 			draftHash: await publishableHash(core, document.subject),
 			updatedAt: new Date(),
 			updatedBy: input.userId,

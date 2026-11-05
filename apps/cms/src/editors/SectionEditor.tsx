@@ -84,6 +84,9 @@ export default function SectionEditor(props: {
 	/** For a pathway's shared section, core's body before the pathway's layers: what
 	 *  "Back to core" restores a block from (decision 162). Null otherwise. */
 	core: JsonNode | null
+	/** A pathway's section the template hands it to write (decision 186): every core block
+	 *  takes the pathway's words. Otherwise, over core, core's words are locked. */
+	scaffold: boolean
 	/** The page's derived view (citation numbers, timeframes) the block views read. */
 	derived: DerivedView
 	guidance: GuidanceMode
@@ -98,13 +101,14 @@ export default function SectionEditor(props: {
 	// The slot upstream is keyed by (section, handle, room): a different section is a
 	// different mount, so these are constants of this instance, read once and untracked
 	// (a tracked top-level prop read is the STRICT_READ_UNTRACKED warning).
-	const { room, handle, sectionId, guidance, resting, core } = untrack(() => ({
+	const { room, handle, sectionId, guidance, resting, core, scaffold } = untrack(() => ({
 		room: props.room,
 		handle: props.handle,
 		sectionId: props.sectionId,
 		guidance: props.guidance,
 		resting: props.resting,
 		core: props.core,
+		scaffold: props.scaffold,
 	}))
 	const docKey = `doc:${sectionId}`
 	const open = handle.openBody()
@@ -130,6 +134,7 @@ export default function SectionEditor(props: {
 			createSectionExtension({
 				derived: () => props.derived,
 				guidance,
+				scaffold,
 				undoManager,
 				isEditable: editable,
 				onUpdate: (view, prevState) => {
@@ -278,8 +283,10 @@ export default function SectionEditor(props: {
 		),
 	]
 
-	// The moves of a pathway's shared section (decisions 161–163): on the toolbar while the
-	// caret is in a block they apply to, and only then.
+	// The moves of a pathway's section over core (decisions 161–163, 186): on the toolbar
+	// while the caret is in a block they apply to, and only then. An own copy is Diverge at
+	// the size of a block: shared content only, since in a scaffold every block is the
+	// pathway's to write already.
 	const target = () => moveTarget(editor.view.state)
 	const move = (make: (state: EditorState, t: MoveTarget) => Transaction | null) => (): void => {
 		const t = target()
@@ -318,14 +325,14 @@ export default function SectionEditor(props: {
 		),
 		layerMove(
 			'own-copy',
-			'Own copy',
-			'Take this pathway’s own copy of this core block, to change its words (shown against core in review)',
+			'Take own copy',
+			'Take this pathway’s own copy of this shared block, to change its words (shown against core in review; Return to core puts core’s back)',
 			move(takeCopy),
-			(t) => t.layer === 'core',
+			(t) => t.layer === 'core' && !scaffold,
 		),
 		layerMove(
 			'back-to-core',
-			'Back to core',
+			'Return to core',
 			'Replace this pathway’s words with core’s, as they are now',
 			move(backToCore),
 			(t) => (t.layer === 'copy' || t.layer === 'fill') && core !== null,
@@ -530,8 +537,10 @@ export default function SectionEditor(props: {
 			</Show>
 			<div
 				class="aic-prosekit-editor ocp-body"
-				// A pathway's shared section: its own blocks are told apart from core's.
+				// A pathway's section over core: its own blocks are told apart from core's, and a
+				// scaffold's core words read as the template's starting point (decision 186).
 				data-layered={core ? '' : undefined}
+				data-scaffold={core && scaffold ? '' : undefined}
 				data-guidance={guidance}
 				data-binding={!ready() ? '' : undefined}
 				aria-busy={!ready() ? 'true' : undefined}

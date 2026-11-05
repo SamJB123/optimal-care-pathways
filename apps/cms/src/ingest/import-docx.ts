@@ -12,7 +12,8 @@
  *   - SECTIONS. A redraft section is core's section with the same heading paragraph, or the
  *     one its corrections name. Each becomes core's section with the pathway's layers over it
  *     (`layersFromFull`): the same words (the subject filled) are references, changed words
- *     a copy or a fill, new blocks inserts, core blocks the redraft dropped omissions. A
+ *     a fill where the template hands the section to the pathway (186) or holds a slot, else
+ *     a copy; new blocks inserts, core blocks the redraft dropped omissions. A
  *     template section the redraft dropped is hidden, flagged to confirm; a section the
  *     redraft added is the pathway's own.
  *   - REFERENCES. A redraft endnote whose citation is core's word for word is core's
@@ -682,7 +683,11 @@ export function importDocx(input: DocxImportInput): DocxImport {
 			})
 			continue
 		}
-		const { layers } = layersFromFull(body, coreRow.bodyJson, subject)
+		// Where the template hands the section to the pathway to write, the redraft's words are
+		// its fills; in shared core content a changed block is its own copy (decision 186).
+		const { layers } = layersFromFull(body, coreRow.bodyJson, subject, {
+			scaffold: coreRow.pathwayOwnership === 'owned',
+		})
 		full.set(row.id, body)
 		// A core block found out of core's place is the pathway's own under a new id: what
 		// was anchored to it follows it.

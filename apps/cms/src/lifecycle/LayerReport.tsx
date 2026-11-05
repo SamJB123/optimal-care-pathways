@@ -10,6 +10,9 @@ import { For, Show } from 'solid-js'
 import type { StructureReport } from '#/server/lifecycle.ts'
 import './layer-report.css'
 
+const ownCopies = (s: StructureReport['layers'][number]): number =>
+	s.copies.filter((c) => c.kind === 'copy').length
+
 export function LayerReportList(props: { layers: StructureReport['layers'] }) {
 	return (
 		<Show when={props.layers.length > 0}>
@@ -24,7 +27,14 @@ export function LayerReportList(props: { layers: StructureReport['layers'] }) {
 									{' '}
 									{[
 										s.omitted.length > 0 ? `⊘ ${s.omitted.length} left out` : '',
-										s.copies.length > 0 ? `◐ ${s.copies.length} own copy or fill` : '',
+										// The marks as the spine counts them (decision 186): an own copy is
+										// a departure from shared content (◐), a fill the pathway's writing (●).
+										ownCopies(s) > 0
+											? `◐ ${ownCopies(s)} own ${ownCopies(s) === 1 ? 'copy' : 'copies'}`
+											: '',
+										s.copies.length - ownCopies(s) > 0
+											? `● ${s.copies.length - ownCopies(s)} filled`
+											: '',
 										s.inserts.length > 0 ? `● ${s.inserts.length} added` : '',
 									]
 										.filter(Boolean)

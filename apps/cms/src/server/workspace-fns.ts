@@ -7,6 +7,7 @@
 import { createServerFn } from '@tanstack/solid-start'
 import { and, eq } from 'drizzle-orm'
 import { z } from 'zod'
+import { parseLayers } from '#/content/layers.ts'
 import type { JsonNode } from '#/content/schema.ts'
 import { schema } from '#/db/index.ts'
 import { documentName } from '#/lib/labels.ts'
@@ -88,14 +89,16 @@ export const instructionsFor = createServerFn({ method: 'GET' })
 		},
 	)
 
-/** The pathways that took their own copy of a core section (for the core's margin). */
+/** The pathways that took their own copy of a core section, of the whole of it or of any of
+ *  its blocks (Diverge at either size, decisions 162 and 186), for the core's margin: each
+ *  with how many of the section's blocks it holds its own copy of. */
 export const divergedFrom = createServerFn({ method: 'GET' })
 	.inputValidator(z.object({ sectionId: idSchema }))
 	.handler(
 		async ({
 			data,
 			context,
-		}): Promise<{ documentId: string; name: string; sectionId: string }[]> => {
+		}): Promise<{ documentId: string; name: string; sectionId: string; blocks: number }[]> => {
 			const userId = requireUser(context.userId)
 			const { d } = await envOf()
 			const section = (
@@ -110,6 +113,8 @@ export const divergedFrom = createServerFn({ method: 'GET' })
 			const rows = await d
 				.select({
 					sectionId: schema.sections.id,
+					ownership: schema.sections.ownership,
+					layersJson: schema.sections.layersJson,
 					documentId: schema.documents.id,
 					kind: schema.documents.kind,
 					audience: schema.documents.audience,
@@ -117,14 +122,18 @@ export const divergedFrom = createServerFn({ method: 'GET' })
 				})
 				.from(schema.sections)
 				.innerJoin(schema.documents, eq(schema.documents.id, schema.sections.documentId))
-				.where(
-					and(
-						eq(schema.sections.coreSectionId, data.sectionId),
-						eq(schema.sections.ownership, 'owned'),
-					),
-				)
+				.where(eq(schema.sections.coreSectionId, data.sectionId))
 			return rows
-				.map((r) => ({ documentId: r.documentId, sectionId: r.sectionId, name: documentName(r) }))
+				.flatMap((r) => {
+					// A section diverged before decision 186 holds the whole body as its own.
+					const blocks =
+						r.ownership === 'owned'
+							? -1
+							: parseLayers(r.layersJson).copies.filter((c) => c.kind === 'copy').length
+					return blocks === 0
+						? []
+						: [{ documentId: r.documentId, sectionId: r.sectionId, name: documentName(r), blocks }]
+				})
 				.sort((a, b) => a.name.localeCompare(b.name))
 		},
 	)

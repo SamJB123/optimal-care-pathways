@@ -6,6 +6,7 @@
 import { describe, expect, it } from 'vitest'
 import {
 	acknowledged,
+	asksPathway,
 	driftOf,
 	type Layers,
 	layerCounts,
@@ -14,6 +15,7 @@ import {
 	layersOf,
 	noLayers,
 	overlay,
+	wholeCopy,
 } from './layers.ts'
 import { type JsonNode, parseBody } from './schema.ts'
 
@@ -336,6 +338,79 @@ describe('a body made outside the editor, as layers over core', () => {
 		expect(moved).toBe(1)
 		expect(layers.omitted).toEqual(['blk_intro'])
 		expect(JSON.stringify(layers.inserts[0]?.nodes)).toContain('blk_intro_moved')
+	})
+})
+
+describe('shared core content and the pathway’s own (decision 186)', () => {
+	it('a section is the pathway’s to write where the template asks it: notes, a slot, a developer box', () => {
+		const plain = doc(p('blk_x', text('Every pathway reads this.')))
+		expect(asksPathway(plain, [])).toBe(false)
+		// The subject fills itself: it asks the pathway nothing.
+		expect(asksPathway(doc(p('blk_y', slot('[cancer type]'))), [])).toBe(false)
+		expect(asksPathway(doc(p('blk_z', slot('x%'))), [])).toBe(true)
+		expect(asksPathway(plain, [{ id: 'note_1' }])).toBe(true)
+		const developer: JsonNode = {
+			type: 'box',
+			attrs: { blockId: 'blk_d', kind: 'developer', icon: 'pen', family: '', variant: 'soft' },
+			content: [p('blk_d1', text('Local services.'))],
+		}
+		expect(asksPathway(doc(developer), [])).toBe(true)
+	})
+
+	it('an own copy of the whole section copies every block, reading exactly as before', () => {
+		const layers: Layers = {
+			omitted: ['blk_b'],
+			copies: [],
+			inserts: [
+				{
+					parent: 'blk_box',
+					after: 'blk_a',
+					nodes: [item('blk_new', 'rectal bleeding')],
+					base: { after: 'blk_a', node: item('blk_a', 'positive iFOBT') },
+				},
+				{
+					parent: null,
+					after: 'blk_intro',
+					nodes: [p('blk_own', text('Our own line.'))],
+					base: { after: 'blk_intro', node: core.content?.[0] ?? null },
+				},
+			],
+		}
+		const whole = wholeCopy(core, layers)
+		expect(whole.copies.map((c) => [c.of, c.kind])).toEqual([
+			['blk_intro', 'copy'],
+			['blk_box', 'copy'],
+			['blk_rate', 'copy'],
+		])
+		// What was inside the box (the left-out item, the added one) is the box's copy now.
+		expect(whole.omitted).toEqual([])
+		expect(whole.inserts.map((i) => [i.parent, i.after])).toEqual([[null, 'blk_intro']])
+		expect(shape(overlay(core, whole, 'read').body)).toEqual(
+			shape(overlay(core, layers, 'read').body),
+		)
+		// Each copy remembers core's block: a later core change under it is shown (164), as
+		// under the line of its own that follows it.
+		const changed = doc(
+			p('blk_intro', text('Investigate the following:')),
+			core.content?.[1] ?? p('x'),
+			core.content?.[2] ?? p('x'),
+		)
+		expect(driftOf(changed, whole, 'colorectal cancer').map((d) => d.blockId)).toEqual([
+			'blk_intro',
+			'blk_own',
+		])
+	})
+
+	it('in a section the pathway writes, a body made outside the editor fills, never copies', () => {
+		const migrated = doc(
+			p('blk_intro', text('These should be investigated promptly:')),
+			core.content?.[1] ?? p('x'),
+			core.content?.[2] ?? p('x'),
+		)
+		const shared = layersFromFull(migrated, core, 'colorectal cancer').layers
+		expect(shared.copies.map((c) => c.kind)).toEqual(['copy'])
+		const own = layersFromFull(migrated, core, 'colorectal cancer', { scaffold: true }).layers
+		expect(own.copies.map((c) => c.kind)).toEqual(['fill'])
 	})
 })
 

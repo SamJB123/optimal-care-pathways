@@ -31,6 +31,7 @@
  * step number for a step, a slug path under the parent otherwise.
  */
 
+import { asksPathway } from '#/content/layers.ts'
 import { extractNotes } from '#/content/notes.ts'
 import { isSubjectPlaceholder } from '#/content/publish.ts'
 import {
@@ -2550,10 +2551,10 @@ export function mapTemplate(input: MapInput): MappedTemplate {
 			orderIndex: p.orderIndex,
 			stepNumber: p.stepNumber,
 			ownership: 'owned',
-			// Every template section is shared with its pathways block by block (decision
-			// 161): a prompt, a slot or a developer box marks the block it sits at, never the
-			// section. What a pathway does to it is its layers.
-			pathwayOwnership: 'shared',
+			// The template's rule for the section (decision 186), from Word's metadata: the
+			// pathway's to write where the template asks it to (its notes, a slot, a developer
+			// box), else shared core content. Either way a pathway holds it block by block (161).
+			pathwayOwnership: asksPathway(bodyJson, extracted.notes) ? 'owned' : 'shared',
 			apparatus,
 			instructions: INSTRUCTIONS_SUBTREE.test(p.address),
 			bodyJson,

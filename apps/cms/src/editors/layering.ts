@@ -3,12 +3,14 @@
  * opens as core's body with the pathway's layers over it, each block marked with its layer
  * (content/layers.ts). Here:
  *
- *   - THE LOCK: core's words cannot be typed over, deleted, split or reformatted. A core
- *     container still takes the pathway's own blocks between its blocks (an insert, 163).
- *     A block left out is locked with everything in it until it is restored.
+ *   - THE LOCK: in shared core content, core's words cannot be typed over, deleted, split or
+ *     reformatted. A core container still takes the pathway's own blocks between its blocks
+ *     (an insert, 163). A block left out is locked with everything in it until restored.
  *   - FILLS: a core block holding a slot (a placeholder that is not the subject's), or
  *     standing in a developer box, is the pathway's to write: typing in it is allowed, and
- *     the block becomes the pathway's fill of it (179).
+ *     the block becomes the pathway's fill of it (179). In a section the template hands the
+ *     pathway to write (`scaffold`, decision 186) every core block is: the template's words
+ *     there are a starting point, and what the pathway types is its own.
  *   - THE MOVES: leave a core block out (and restore it), take an own copy of it (162),
  *     return a copy or fill to core's words, and add a block of the pathway's own after it.
  *
@@ -57,9 +59,13 @@ const ownAttrs = (node: PmNode): string => JSON.stringify(node.attrs)
  * What must not change, by block id: a locked block's own attributes and, for a textblock,
  * its words; for a container, which core blocks it holds, in order (the pathway's own blocks
  * among them aside). `present`: every core block that must still be there, the fillable
- * ones included (leaving a block out is a move, never a deletion).
+ * ones included (leaving a block out is a move, never a deletion). In a scaffold every core
+ * textblock is fillable.
  */
-function lockedState(doc: PmNode): { signatures: Map<string, string>; present: Set<string> } {
+function lockedState(
+	doc: PmNode,
+	scaffold: boolean,
+): { signatures: Map<string, string>; present: Set<string> } {
 	const signatures = new Map<string, string>()
 	const present = new Set<string>()
 	const visit = (node: PmNode, omittedAbove: boolean, developerAbove: boolean) => {
@@ -72,7 +78,10 @@ function lockedState(doc: PmNode): { signatures: Map<string, string>; present: S
 			if (id && (coreHere || omittedAbove)) {
 				present.add(id)
 				const fillable =
-					layer === 'core' && !leftOut && child.isTextblock && (developerAbove || holdsSlot(child))
+					layer === 'core' &&
+					!leftOut &&
+					child.isTextblock &&
+					(scaffold || developerAbove || holdsSlot(child))
 				if (!fillable) signatures.set(id, signatureOf(child, leftOut))
 			}
 			if (!child.isTextblock && (coreHere || omittedAbove)) visit(child, leftOut, developer)
@@ -95,10 +104,10 @@ function signatureOf(node: PmNode, leftOut: boolean): string {
 }
 
 /** Whether a transaction leaves every locked block as it was. */
-function keepsCore(before: PmNode, after: PmNode): boolean {
-	const was = lockedState(before)
+function keepsCore(before: PmNode, after: PmNode, scaffold: boolean): boolean {
+	const was = lockedState(before, scaffold)
 	if (was.signatures.size === 0 && was.present.size === 0) return true
-	const now = lockedState(after)
+	const now = lockedState(after, scaffold)
 	for (const id of was.present) if (!now.present.has(id)) return false
 	for (const [id, signature] of was.signatures)
 		if (now.signatures.get(id) !== signature) return false
@@ -126,16 +135,21 @@ function newlyFilled(before: PmNode, after: PmNode): number[] {
 	return out
 }
 
-export function defineCoreLock() {
-	return definePlugin(coreLockPlugin())
+/** `scaffold`: the section is the pathway's to write (decision 186), not shared core content. */
+export interface CoreLockOptions {
+	scaffold?: boolean
+}
+
+export function defineCoreLock(options: CoreLockOptions = {}) {
+	return definePlugin(coreLockPlugin(options))
 }
 
 /** The lock as a ProseMirror plugin (what `defineCoreLock` adds to the editor). */
-export function coreLockPlugin(): Plugin {
+export function coreLockPlugin({ scaffold = false }: CoreLockOptions = {}): Plugin {
 	return new Plugin({
 		filterTransaction(tr: Transaction, state: EditorState) {
 			if (!tr.docChanged || tr.getMeta(LAYERING_META) || tr.getMeta(Y_SYNC)) return true
-			return keepsCore(state.doc, tr.doc)
+			return keepsCore(state.doc, tr.doc, scaffold)
 		},
 		appendTransaction(transactions, oldState, newState) {
 			const own = transactions.some(

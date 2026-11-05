@@ -41,12 +41,14 @@ const text = (t: string, marks?: JsonNode['marks']): JsonNode => ({
 const paragraph = (...content: JsonNode[]): JsonNode => ({ type: 'paragraph', content })
 const doc = (...content: JsonNode[]): JsonNode => ({ type: 'doc', content })
 
-const sharedBody = doc(
-	paragraph(text('Multidisciplinary care improves outcomes.'), {
+// Every seeded block has its id (F-1): what a pathway's own copy keeps (decision 186).
+const sharedBody = doc({
+	...paragraph(text('Multidisciplinary care improves outcomes.'), {
 		type: 'citation',
 		attrs: { referenceId: REF },
 	}),
-)
+	attrs: { blockId: 'blk_mdt' },
+})
 const ownedBody = doc(
 	{ type: 'guidance', content: [paragraph(text('Complete the box below.'))] },
 	paragraph(
@@ -521,16 +523,21 @@ describe('the pathway', () => {
 		expect(resolved.resolvedBy).toBe(`member@${PATHWAY_ORG}`)
 	})
 
-	it('diverges the shared section into an owned copy of the published core body, and reverts', async () => {
+	it('takes its own copy of the shared section block by block over the published core body, and reverts', async () => {
 		const diverged = await lc.divergeSection(lifecycle(), {
 			sectionId: P_SHARED,
 			userId: `member@${PATHWAY_ORG}`,
 		})
-		expect(diverged?.ownership).toBe('owned')
+		// Diverge at the size of a section (decision 186): every block its own copy, tied to core.
+		expect(diverged?.ownership).toBe('shared')
 		expect(diverged?.coreSectionId).toBe(S_SHARED)
-		expect(plain(diverged?.bodyJson ?? null)).toBe('Multidisciplinary care improves outcomes.')
+		expect(diverged?.layersJson?.copies.length).toBeGreaterThan(0)
+		const resolved = await lc.resolveSections(lifecycle(), PATHWAY_ID)
+		expect(plain(resolved.find((s) => s.row.id === P_SHARED)?.body ?? null)).toBe(
+			'Multidisciplinary care improves outcomes.',
+		)
 		await expect(
-			lc.divergeSection(lifecycle(), { sectionId: P_SHARED, userId: `member@${PATHWAY_ORG}` }),
+			lc.divergeSection(lifecycle(), { sectionId: P_OWNED, userId: `member@${PATHWAY_ORG}` }),
 		).rejects.toThrow(/already/)
 		const reverted = await lc.revertSection(lifecycle(), {
 			sectionId: P_SHARED,
@@ -538,6 +545,7 @@ describe('the pathway', () => {
 		})
 		expect(reverted?.ownership).toBe('shared')
 		expect(reverted?.bodyJson).toBeNull()
+		expect(reverted?.layersJson).toBeNull()
 	})
 
 	it('ticks a note of the template done in the section’s notes, never in its body (decision 177)', async () => {

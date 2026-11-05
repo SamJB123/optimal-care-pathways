@@ -89,6 +89,20 @@ describe('the lock', () => {
 		expect(layers.copies.map((c) => [c.of, c.kind])).toEqual([['blk_rate', 'fill']])
 	})
 
+	it('in a section the template hands the pathway (decision 186), every core block takes its words', () => {
+		const state = EditorState.create({
+			doc: contentSchema.nodeFromJSON(overlay(core, noLayers(), 'edit').body),
+			plugins: [coreLockPlugin({ scaffold: true })],
+		})
+		const next = state.apply(state.tr.insertText('For bowel cancer, ', inside(state, 'blk_lead')))
+		expect(words(next)[0]).toBe('fill:For bowel cancer, Everyone should be offered screening.')
+		const layers = layersOf(jsonOf(next.doc), core, noLayers())
+		expect(layers.copies.map((c) => [c.of, c.kind])).toEqual([['blk_lead', 'fill']])
+		// Leaving a block out is still a move, never a deletion.
+		const lead = state.doc.child(0)
+		expect(words(state.apply(state.tr.delete(0, lead.nodeSize)))).toEqual(words(state))
+	})
+
 	it('never refuses a change that arrives from the shared document', () => {
 		const state = opened()
 		const tr = state.tr.insertText('Remote ', inside(state, 'blk_lead')).setMeta('y-sync$', {})

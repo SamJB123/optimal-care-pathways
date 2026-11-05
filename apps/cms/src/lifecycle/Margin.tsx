@@ -3,15 +3,18 @@
  * phone, the drawer that rises from the bottom (ui-solid's ResponsiveInspector) — about
  * the section at the reading line, or the one the reader clicked into. In order:
  *
- *   - what the section is: its mark and number, shared / own copy / written here / added;
+ *   - what the section is (decision 186): its mark and number — shared core content, shared
+ *     content this pathway changed, the pathway's own to write, or added by the team;
  *   - in a pathway, the template's notes for it: each guidance note in the template's
  *     words with one control, Done, which folds it to "Done · name · date" (openable, for
  *     the reviewer); undoing restores it. The note's mark in the text's gutter lights
  *     while the note is under the pointer;
  *   - what can be done to the section: hide or show it; add a subsection; rename or
  *     delete one the team added; put it in the quick reference guide; for shared
- *     content, suggest a change or take an own copy; for an own copy, return to the
- *     shared version (each asks once, in place);
+ *     content, suggest a change or take an own copy of the whole section (Diverge; a
+ *     block's own copy is on the toolbar); for shared content changed here, return to the
+ *     shared version; for the pathway's own, start again from the template's words (each
+ *     asks once, in place);
  *   - its review decision, its comments, and what the previous edition said.
  *
  * With nothing at the reading line (the top of a part, the overview) a pathway's margin
@@ -72,6 +75,7 @@ import {
 	layerWords,
 	MARK_GLYPH,
 	MARK_WORDS,
+	MARKS_OF,
 	markOf,
 	sectionLabel,
 } from './workspace.ts'
@@ -132,7 +136,7 @@ function WholeDocument() {
 						Scroll to a section, or click into one, and its actions and comments appear here. The
 						marks in the spine say what each pathway gets:
 					</p>
-					<MarkKey />
+					<MarkKey kind="core" />
 				</section>
 			}
 		>
@@ -140,6 +144,8 @@ function WholeDocument() {
 				<p class="ocp-margin-kicker" id="ocp-margin-whole">
 					For the whole document
 				</p>
+				<p class="ocp-muted">The marks in the spine say which content is whose:</p>
+				<MarkKey kind={workspace.document.kind} />
 				<Loading fallback={<p class="ocp-muted">Reading the template’s instructions…</p>}>
 					<Show
 						when={instructions().sections.length > 0}
@@ -179,10 +185,10 @@ function changeLine(c: SectionChange, added: boolean, published: boolean): strin
 	return `Changed since the published edition: ${c.annotated.inserted} characters added, ${c.annotated.deleted} removed`
 }
 
-function MarkKey() {
+function MarkKey(props: { kind: 'core' | 'pathway' }) {
 	return (
 		<dl class="ocp-margin-marks">
-			<For each={['shared', 'instructions'] as const}>
+			<For each={MARKS_OF[props.kind]}>
 				{(m) => (
 					<div>
 						<dt data-mark={m}>{MARK_GLYPH[m]}</dt>
@@ -269,10 +275,12 @@ function SectionMargin(props: { sectionId: string }) {
 				<div class="ocp-margin-section">
 					<header class="ocp-margin-head">
 						<p class="ocp-margin-kicker">
-							<span class="ocp-margin-mark" data-mark={markOf(row())}>
-								{MARK_GLYPH[markOf(row())]}
+							<span class="ocp-margin-mark" data-mark={markOf(row(), workspace.document.kind)}>
+								{MARK_GLYPH[markOf(row(), workspace.document.kind)]}
 							</span>
-							{row().added ? 'Added by this document’s team' : MARK_WORDS[markOf(row())]}
+							{row().added
+								? 'Added by this document’s team'
+								: MARK_WORDS[markOf(row(), workspace.document.kind)]}
 							<Show when={row().hidden}> · hidden</Show>
 						</p>
 						<Show when={layerWords(row())}>
@@ -479,13 +487,56 @@ function SectionMargin(props: { sectionId: string }) {
 						</ToolPanelSection>
 					</Show>
 
-					<Show when={row().ownership === 'shared' && canEdit() && workspace.mode() === 'edit'}>
+					<Show
+						when={
+							workspace.document.kind === 'pathway' &&
+							row().ownership === 'shared' &&
+							row().pathwayOwnership === 'owned' &&
+							canEdit() &&
+							workspace.mode() === 'edit'
+						}
+					>
+						<ToolPanelSection title="This pathway’s to write">
+							<p class="ocp-muted">
+								The template hands this section to the pathway: write in it directly. What the
+								template wrote here is a starting point, and every word you change is this pathway’s
+								own. Its notes are above; the toolbar leaves a block out or adds one after it.
+							</p>
+							<Show when={row().layers}>
+								<Confirming
+									label="Start again from the template’s words"
+									question="Start again from the template’s words? Everything this pathway wrote in the section is discarded."
+									confirm="Start again"
+									danger
+									busy={busy()}
+									onGo={() =>
+										run(async () => {
+											await revertSection({ data: { sectionId: row().id } })
+											workspace.bodies.forget(row().id)
+											await workspace.refreshState()
+										})
+									}
+								/>
+							</Show>
+						</ToolPanelSection>
+					</Show>
+
+					<Show
+						when={
+							row().ownership === 'shared' &&
+							row().pathwayOwnership !== 'owned' &&
+							canEdit() &&
+							workspace.mode() === 'edit'
+						}
+					>
 						<ToolPanelSection title="Shared content">
 							<p class="ocp-muted">
-								Core’s words are locked here, and every pathway reads them as written. With the
-								caret in a block, the toolbar leaves it out, takes this pathway’s own copy of it, or
-								adds a block of your own after it; write in the template’s slots directly. Suggest a
-								change to core to the central team, or take your own copy of the whole section.
+								Core’s words, which every pathway reads as written, are locked here. To change them
+								for this pathway, take your own copy: of one block (Take own copy, on the toolbar,
+								with the caret in it) or of the whole section. Each copy remembers core’s words, so
+								a later change to core is shown, and Return to core puts core’s back. The toolbar
+								also leaves a block out or adds one of your own after it. Or suggest the change to
+								core itself, to the central team.
 							</p>
 							<Composer
 								label="Suggest a change"
@@ -507,8 +558,8 @@ function SectionMargin(props: { sectionId: string }) {
 								// A suggestion goes to the central team as a whole: it names no one.
 							/>
 							<Confirming
-								label="Take your own copy"
-								question="Take your own copy? The shared text becomes this pathway’s draft and stops following the core template."
+								label="Take your own copy of the whole section"
+								question="Take your own copy of the whole section? Every block becomes this pathway’s to change. Each remembers core’s words: a later change to core is shown, and Return to the shared version puts core’s back."
 								confirm="Take the copy"
 								busy={busy()}
 								onGo={() =>
@@ -524,16 +575,18 @@ function SectionMargin(props: { sectionId: string }) {
 
 					<Show
 						when={
-							row().ownership === 'owned' &&
-							row().coreSectionId &&
+							((row().ownership === 'owned' && row().coreSectionId) ||
+								(row().ownership === 'shared' &&
+									row().pathwayOwnership !== 'owned' &&
+									row().layers)) &&
 							canEdit() &&
 							workspace.mode() === 'edit'
 						}
 					>
-						<ToolPanelSection title="Your own copy of a shared section">
+						<ToolPanelSection title="This pathway’s changes to shared content">
 							<Confirming
 								label="Return to the shared version"
-								question="Return to the shared version? This pathway’s own text for the section is discarded."
+								question="Return to the shared version? This pathway’s own copies, additions and left-out blocks in the section are discarded; it reads core as written."
 								confirm="Return to it"
 								danger
 								busy={busy()}
@@ -558,6 +611,12 @@ function SectionMargin(props: { sectionId: string }) {
 												{(p) => (
 													<li>
 														<Link {...workspaceLink(p.documentId)}>{p.name}</Link>
+														<span class="ocp-muted">
+															{' · '}
+															{p.blocks < 0
+																? 'the whole section'
+																: `${p.blocks} block${p.blocks === 1 ? '' : 's'}`}
+														</span>
 													</li>
 												)}
 											</For>
@@ -639,7 +698,7 @@ const CHANGE_WORDS: Record<AuthoredChange['kind'], string> = {
 	restored: 'Restored',
 	'own copy': 'Own copy taken',
 	filled: 'Filled',
-	'back to core': 'Back to core',
+	'back to core': 'Returned to core',
 }
 
 /** In a pathway's section shared with core, its changes since the published edition by who
@@ -715,8 +774,9 @@ function NoteView(props: {
 				>
 					<p>{props.note.kind === 'instruction' ? props.note.text : ''}</p>
 					<p class="ocp-muted ocp-note-sub">
-						Written into core’s sentence: to keep or leave out the words it names, take this
-						pathway’s own copy of the sentence (Own copy, on the toolbar).
+						Written into core’s sentence: to keep or leave out the words it names, change the
+						sentence (in shared content, take this pathway’s own copy of it first: Take own copy, on
+						the toolbar).
 					</p>
 				</div>
 			}

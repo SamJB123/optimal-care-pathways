@@ -3,8 +3,9 @@
  * orders it — the overview, the front matter, Steps 1–7, the back matter, the references
  * — on ui-solid's WorkspaceNavigation (on a phone the organism hides it and the jump and
  * the drawer carry the reader). The part being read opens beneath into its sections, each
- * with its mark (○ shared, ◐ own copy, ● written here), when it last changed, and who is
- * in it now. A subsection the team added can be dragged to a new place, or moved with
+ * with its mark (decision 186: in a pathway ○ shared, ◐ shared and changed here, ● the
+ * pathway's own; in a template ○ shared, ◑ a scaffold each pathway writes), when it last
+ * changed, and who is in it now. A subsection the team added can be dragged to a new place, or moved with
  * Alt+↑/↓; the template's own sections never move. Hidden sections stay out of the spine
  * unless the reader asks to see them, struck through. Below: where the document stands,
  * and the doors to review, publish, the editions, the preview and the published page.
@@ -27,6 +28,7 @@ import {
 	type ChangeEntry,
 	DocumentContext,
 	MARK_GLYPH,
+	MARK_WORDS,
 	markOf,
 	partsOf,
 } from './workspace.ts'
@@ -385,7 +387,7 @@ function PartSections(props: { root: SectionWireRow }) {
 						<li
 							class="ocp-spine-section"
 							data-depth={row.depth}
-							data-mark={markOf(row.section)}
+							data-mark={markOf(row.section, workspace.document.kind)}
 							data-hidden={row.section.hidden ? '' : undefined}
 							data-current={workspace.focused() === row.section.id ? '' : undefined}
 							data-decision={decisionOf(
@@ -431,8 +433,12 @@ function PartSections(props: { root: SectionWireRow }) {
 										: undefined
 								}
 							>
-								<span class="ocp-spine-mark" aria-hidden="true">
-									{MARK_GLYPH[markOf(row.section)]}
+								<span
+									class="ocp-spine-mark"
+									title={MARK_WORDS[markOf(row.section, workspace.document.kind)]}
+									aria-hidden="true"
+								>
+									{MARK_GLYPH[markOf(row.section, workspace.document.kind)]}
 								</span>
 								<span class="ocp-spine-section-label">
 									<Show when={row.section.printedNumber}>

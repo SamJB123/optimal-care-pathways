@@ -417,6 +417,47 @@ function developerBlocks(core: JsonNode): Set<string> {
 	return out
 }
 
+/**
+ * Whether the template hands a section to each pathway to write (decision 186): it holds the
+ * template's notes to the pathway's developers (177), a slot that is not the subject's (179), a
+ * resource whose address the pathway supplies (178), or a developer box. Word's metadata as the
+ * mapper read it (176), never colour or position. Every other section is shared core content.
+ */
+export function asksPathway(body: JsonNode | null | undefined, notes: readonly unknown[]): boolean {
+	if (notes.length > 0) return true
+	if (!body) return false
+	let found = false
+	walkNodes(body, (n) => {
+		if (n.type === 'box' && n.attrs?.kind === 'developer') found = true
+		if (n.type === 'resource' && n.attrs?.urlSlot === true) found = true
+	})
+	return found || holdsSlot(body)
+}
+
+/** A subtree without the blocks the pathway left out of it, its containers repaired. */
+function withoutOmitted(node: JsonNode): JsonNode[] {
+	if (node.attrs?.layer === 'omitted') return []
+	if (!node.content || isTextblock(node)) return [node]
+	return repaired(node, node.content.flatMap(withoutOmitted))
+}
+
+/**
+ * The whole section as this pathway's own copy (decision 186: Diverge at the size of a
+ * section). Each top-level block it reads as core's becomes its own copy, holding what the
+ * pathway already did inside it and remembering core's block as it is now (164). What it left
+ * out stays left out, its fills and copies stay, and its own blocks between core's stay where
+ * they are: the section reads exactly as before, and every block of it is now the pathway's.
+ */
+export function wholeCopy(core: JsonNode, layers: Layers): Layers {
+	const edit = overlay(core, layers, 'edit').body
+	const content = (edit.content ?? []).flatMap((child): JsonNode[] => {
+		if (child.attrs?.layer !== 'core') return [child]
+		const [kept] = withoutOmitted(child)
+		return [kept ? withLayer(unlayered(kept), 'copy') : withLayer(child, 'omitted')]
+	})
+	return layersOf({ ...edit, content }, core, layers)
+}
+
 export interface FullLayers {
 	layers: Layers
 	/** Blocks of `full` that kept a core block's id inside a block of the pathway's own:
@@ -430,9 +471,16 @@ export interface FullLayers {
  * filled) are a reference; a container whose own attributes match is core's, with its
  * contents compared in turn; any other difference is the pathway's fill (of a block holding
  * a slot, or inside a developer box) or own copy. A block with no core id is an insert.
- * A core block `full` does not have is omitted.
+ * A core block `full` does not have is omitted. In a section the template hands the pathway
+ * to write (`scaffold`, decision 186) every changed block is the pathway's fill, never a
+ * departure from shared content.
  */
-export function layersFromFull(full: JsonNode, core: JsonNode, subject: string): FullLayers {
+export function layersFromFull(
+	full: JsonNode,
+	core: JsonNode,
+	subject: string,
+	options: { scaffold?: boolean } = {},
+): FullLayers {
 	const coreById = byId(core)
 	const developer = developerBlocks(core)
 	// Each core block's container (null at the top), and every id the body holds.
@@ -502,7 +550,7 @@ export function layersFromFull(full: JsonNode, core: JsonNode, subject: string):
 		if (node.content && !isTextblock(node) && sameShell(node, coreNode))
 			return { ...withLayer(node, 'core'), content: node.content.map((c) => mark(c, id)) }
 		holdsAll()
-		const kind = holdsSlot(coreNode) || developer.has(id) ? 'fill' : 'copy'
+		const kind = options.scaffold || holdsSlot(coreNode) || developer.has(id) ? 'fill' : 'copy'
 		return withLayer(node, kind)
 	}
 	const layers = layersOf(mark(full, null), core, noLayers())
@@ -645,8 +693,8 @@ export function acknowledged(core: JsonNode, layers: Layers, blockId: string): L
 	}
 }
 
-/** A section's layers in counts, for its mark (L-5): ○ core blocks referenced, ● blocks
- *  the pathway wrote (inserts and fills), ◐ own copies, ⊘ omissions. */
+/** A section's layers in counts, beside its mark (L-5, decision 186): core blocks
+ *  referenced, ● blocks the pathway wrote (inserts and fills), ◐ own copies, ⊘ omissions. */
 export interface LayerCounts {
 	core: number
 	written: number

@@ -731,6 +731,38 @@ PDFs. Where a decision below changes an earlier one, the earlier entry says so.
        evidence, in the correction list (owner, 2026-11-06: "We are the developers").
      - A document prints every citation in one style: numbered now, as the October templates
        do; author-date when Cancer Australia switches, as a setting, not a rewrite.
+186. SHARED AND THE PATHWAY'S OWN, BY SECTION AGAIN; ONE DIVERGE AT TWO SIZES (owner,
+     2026-11-06; amends 161, 162, 164). Owner: "before ... the template and the sections of
+     things recognized that some were owned and some were shared content. Now literally
+     everything ever seems to just say 'shared with some bits that are owned', making the
+     delineation just blurred everywhere"; and "why ... was all this machinery created
+     completely separate from [Diverge], instead of considering how the diverge button could
+     be made to actually kind of maybe work with block level changes too".
+     - What 161 left: every template section 'shared' by a constant; the template's ◑
+       ("a scaffold: each pathway writes its own") deleted; 1,129 of the 1,403 migrated
+       sections with layers leave out every core block yet read ◔ "core's words, with this
+       pathway's own among them"; the publish gate checked only 'owned' rows, so no
+       template section of a pathway was gated (312 untouched sections, ~3,000 open slots).
+     - THE RULE, BY SECTION, FROM WORD'S METADATA (176). A template section is the
+       pathway's to write (◑ in the template, ● in a pathway) when it holds the template's
+       notes to developers (its instruction styles, 177), a slot that is not the subject's
+       (Word's yellow highlight), a resource whose address the pathway supplies (178), or a
+       developer box (the pen, by its Office name). Every other section is shared core
+       content (○). Never colour or position. October: cancer 76 of 154, population 90 of
+       157, Principles 12 of 60; no section has the subject's placeholder alone.
+     - STORAGE STAYS BLOCK-LAYERED (161): a pathway section is core's with its layers over
+       it, so core's prompts, boxes and later changes still reach it. In a section that is
+       the pathway's to write, every core block takes the pathway's words directly (a fill,
+       179); in shared content core's words are locked and changing them is Diverge.
+     - DIVERGE IS ONE MECHANISM AT TWO SIZES (162). "Take your own copy" of a block or of
+       the whole section writes the same thing: an own copy of each block, remembering
+       core's words, so drift (164), Return to core per block, the review's authors (L-4),
+       Suggest and the central "Pathways with their own copy" list work alike at both sizes.
+       "Return to the shared version" drops the pathway's changes to the section.
+     - THE MARKS, three states (U9, U13): ○ shared core content, read as written; ◐ shared
+       content this pathway changed (its own copies, additions, blocks left out); ● the
+       pathway's own (the template hands it over, or the team added it). ◔ is gone.
+     - The publish gate reads every live section of a pathway as it will publish.
 - Process (owner, 2026-11-05): Cancer Australia responds to the implementation, not to a
   list of proposals.
 

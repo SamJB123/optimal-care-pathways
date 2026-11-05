@@ -569,9 +569,9 @@ const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 
 /**
  * A new pathway from the template kind's core document: its own organisation (the
- * caller becomes its lead), the core spine copied section for section — shared
- * sections by reference, owned sections with the core body as the starting draft —
- * and the core references copied so citations keep pointing at something.
+ * caller becomes its lead) and the core spine section for section, every section held
+ * block by block over core's (decisions 161, 186), carrying the template's rule for it:
+ * shared core content, or the pathway's to write. Nothing of core is copied.
  */
 export const createPathway = createServerFn({ method: 'POST' })
 	.inputValidator(
@@ -609,8 +609,7 @@ export const createPathway = createServerFn({ method: 'POST' })
 		const documentId = crypto.randomUUID()
 
 		// Shared content is stored once (decision 118): the pathway copies NO references —
-		// its bodies cite the core's rows by id — and no shared body. The only copy is the
-		// template scaffold of the sections the template hands the pathway to write.
+		// its bodies cite the core's rows by id — and no body. What it writes is its layers.
 		const coreSections = (
 			await d.select().from(schema.sections).where(eq(schema.sections.documentId, core.id))
 		).filter((s) => !s.apparatus && !s.instructions)
@@ -630,11 +629,8 @@ export const createPathway = createServerFn({ method: 'POST' })
 		)
 		const rows = await Promise.all(
 			coreSections.map(async (s) => {
-				const shared = s.pathwayOwnership === 'shared'
-				const renders = shared
-					? corePublished.has(s.id)
-						? (corePublished.get(s.id) ?? null)
-						: (s.bodyJson ?? null)
+				const renders = corePublished.has(s.id)
+					? (corePublished.get(s.id) ?? null)
 					: (s.bodyJson ?? null)
 				return {
 					id: sectionIds.get(s.id) ?? s.id,
@@ -649,21 +645,15 @@ export const createPathway = createServerFn({ method: 'POST' })
 					headingLevel: s.headingLevel,
 					orderIndex: s.orderIndex,
 					stepNumber: s.stepNumber,
-					ownership: shared ? ('shared' as const) : ('owned' as const),
-					coreSectionId: shared ? s.id : null,
+					ownership: 'shared' as const,
+					coreSectionId: s.id,
+					// The template's rule for it (decision 186): its marks and its editor follow it.
+					pathwayOwnership: s.pathwayOwnership,
 					pointOfCare: s.pointOfCare,
-					bodyJson: shared ? null : (s.bodyJson ?? null),
-					// The template's notes come with the scaffold it hands over (decision 177),
-					// ticks cleared: this pathway's to work through. A shared section reads the
-					// core's.
-					notesJson: shared
-						? null
-						: (() => {
-								const notes = parseNotes(s.notesJson).map(
-									({ done: _d, doneBy: _b, doneAt: _a, ...n }) => n,
-								)
-								return notes.length > 0 ? notes : null
-							})(),
+					bodyJson: null,
+					// Core's notes are read where they stand, this pathway's ticks kept beside its
+					// layers (decision 177).
+					notesJson: null,
 					draftHash: await publishableHash(renders, data.subject),
 				}
 			}),

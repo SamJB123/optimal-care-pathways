@@ -63,22 +63,27 @@ describe.skipIf(!existsSync(join(appDir, modelPath)))(
 			for (const s of result.legacySections) parseBody(s.bodyJson)
 		})
 
-		it('scaffolds the pathway from the template spine and keeps shared sections shared', () => {
+		it('scaffolds the pathway from the template spine, each section carrying the template’s rule', () => {
 			const addresses = new Set(result.sections.map((s) => s.address))
 			for (const c of core.sections.filter((s) => !s.apparatus && !s.instructions))
 				expect(addresses.has(c.address)).toBe(true)
 			for (const c of core.sections.filter((s) => s.instructions))
 				expect(addresses.has(c.address)).toBe(false)
-			const shared = result.sections.filter((s) => s.ownership === 'shared')
-			expect(shared.length).toBe(
-				core.sections.filter(
-					(s) => !s.apparatus && !s.instructions && s.pathwayOwnership === 'shared',
-				).length,
+			// Every template section is held block by block over core's (161), and carries
+			// whether it is shared core content or the pathway's to write (186).
+			const overCore = result.sections.filter((s) => s.ownership === 'shared')
+			expect(overCore.length).toBe(
+				core.sections.filter((s) => !s.apparatus && !s.instructions).length,
 			)
-			for (const s of shared) {
+			for (const s of overCore) {
 				expect(s.bodyJson).toBeNull()
-				expect(s.coreSectionId).toBeTruthy()
+				const c = core.sections.find((r) => r.id === s.coreSectionId)
+				expect(c).toBeDefined()
+				expect(s.pathwayOwnership).toBe(c?.pathwayOwnership)
 			}
+			// The edition's text is placed only where the template hands the section over.
+			for (const s of overCore)
+				if (s.layersJson?.inserts.length) expect(s.pathwayOwnership).toBe('owned')
 			expect(new Set(result.sections.map((s) => s.address)).size).toBe(result.sections.length)
 			expect(new Set(result.sections.map((s) => s.id)).size).toBe(result.sections.length)
 			for (const s of result.sections)

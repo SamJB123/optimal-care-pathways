@@ -1,8 +1,8 @@
 /**
- * One section on a part page: its heading — the spine's mark (○ shared, ◐ diverged,
- * ● owned) in the document's colour before its number — then either the live editor (an
- * owned section, once the room is up), the read-only rendering of the body it renders (a
- * shared section: the core document's), or, in review mode (decision 108), the body
+ * One section on a part page: its heading — the spine's mark (workspace.ts `markOf`,
+ * decision 186) in the document's colour before its number — then either the live editor (a
+ * section the document holds, or a pathway's section over core, once the room is up), the
+ * read-only rendering of the body it renders, or, in review mode (decision 108), the body
  * annotated against the published version — for a section hidden since, the text readers
  * lose, struck through. A hidden section collapses to its struck heading with "Show
  * again". In a pathway the template's guidance never enters the text: the margin carries
@@ -44,7 +44,7 @@ export function SectionView(props: { section: SectionWireRow; depth: number }) {
 	)
 	const focused = () => workspace.focused() === props.section.id
 	const reviewing = () => workspace.mode() === 'review'
-	const mark = () => markOf(props.section)
+	const mark = () => markOf(props.section, workspace.document.kind)
 	const [busy, setBusy] = createSignal(false)
 	const showAgain = async () => {
 		setBusy(true)
@@ -163,7 +163,13 @@ export function SectionView(props: { section: SectionWireRow; depth: number }) {
 							}
 							fallback={<SharedBody sectionId={props.section.id} />}
 						>
-							<OwnedBody sectionId={props.section.id} />
+							<OwnedBody
+								sectionId={props.section.id}
+								scaffold={
+									workspace.document.kind === 'pathway' &&
+									props.section.pathwayOwnership === 'owned'
+								}
+							/>
 						</Show>
 					</Show>
 				}
@@ -240,7 +246,7 @@ export const setSlashOpener = (opener: SlashOpener) => {
 	openSlash = opener
 }
 
-function OwnedBody(props: { sectionId: string }) {
+function OwnedBody(props: { sectionId: string; scaffold: boolean }) {
 	const workspace = useContext(DocumentContext)
 	const [opened, setOpened] = createSignal<EditorSlot | null>(null)
 	// Once per mount, untracked (see the module doc): the page-lifetime client for this
@@ -261,6 +267,7 @@ function OwnedBody(props: { sectionId: string }) {
 					sectionId={id}
 					resting={workspace.bodies.get(id)?.body ?? null}
 					core={workspace.bodies.get(id)?.core ?? null}
+					scaffold={props.scaffold}
 					derived={workspace.derived}
 					guidance={workspace.guidance}
 					register={workspace.editors.register}

@@ -216,7 +216,12 @@ function defineCellFloor() {
 /** Schema + behaviour. `defineTable()` also carries the table specs; ProseKit merges
  *  same-named specs, so the schema stays the one in content/schema.ts. `derived` is the
  *  page's derived view (citation numbers, timeframes) the node views read. */
-export function defineSectionSchema(derived: () => DerivedView, guidance: GuidanceMode = 'inline') {
+export function defineSectionSchema(
+	derived: () => DerivedView,
+	guidance: GuidanceMode = 'inline',
+	/** The section is the pathway's to write (decision 186): every core block takes its words. */
+	scaffold = false,
+) {
 	return union(
 		defineContentSchema(),
 		defineTemplateNodeViews(derived, guidance),
@@ -239,8 +244,9 @@ export function defineSectionSchema(derived: () => DerivedView, guidance: Guidan
 		defineImageCommands(),
 		defineTable(),
 		defineCellFloor(),
-		// A pathway's shared section: core's words locked, slots filled, the moves (L-2).
-		defineCoreLock(),
+		// A pathway's section over core: core's words locked in shared content, the pathway's
+		// to write in a scaffold, slots filled, the moves (L-2, decision 186).
+		defineCoreLock({ scaffold }),
 		defineListCommands(),
 		defineListKeymap(),
 		defineListInputRules(),
@@ -272,12 +278,12 @@ export function createSectionExtension(
 	opts: Omit<
 		CollaborativeExtensionOptions<SectionSchemaExtension>,
 		'schema' | 'blockIdentityTypes'
-	> & { derived: () => DerivedView; guidance: GuidanceMode },
+	> & { derived: () => DerivedView; guidance: GuidanceMode; scaffold?: boolean },
 ) {
-	const { derived, guidance, ...rest } = opts
+	const { derived, guidance, scaffold = false, ...rest } = opts
 	return createCollaborativeExtension({
 		...rest,
-		schema: defineSectionSchema(derived, guidance),
+		schema: defineSectionSchema(derived, guidance, scaffold),
 		blockIdentityTypes: BLOCK_NODE_NAMES,
 	})
 }
