@@ -416,7 +416,7 @@ Formatting, accuracy and structure are "a really, really high priority"; visual 
   session-derived. The CMS's D1 presence mirror for the atlas is a deviation from
   room-service — an atlas-level presence room (hive pattern) is the likely replacement (open question).
 
-## Decisions 158–183: Word templates, block-level layering, pathway updates, derived cross-references, block ids, metadata-first classification, instructions as metadata, every link note resolved, slot fills own their block, the Word export's template file and direct formatting, imported comments' audiences and references (2026-11-05)
+## Decisions 158–184: Word templates, block-level layering, pathway updates, derived cross-references, block ids, metadata-first classification, instructions as metadata, every link note resolved, slot fills own their block, the Word export's template file and direct formatting, imported comments' audiences and references, an import that guesses nothing and corrects through a list (2026-11-05/06)
 
 Prompted by Cancer Australia's October 2026 template drafts (Word files, sent to NCEG for
 review; CAPS meets 18 November) and by two pathway redrafts its supplier made in Word on
@@ -568,7 +568,10 @@ PDFs. Where a decision below changes an earlier one, the earlier entry says so.
      covers the need, never a particular rule: a rule that misreads anything gets fixed.
      The three places:
      - instruction text outside the instruction styles: the colour the template's own
-       instruction styles print in, which the legend declares;
+       instruction styles print in, which the legend declares (a redraft is read in its
+       template's colour: its own text is drafted and cannot declare one; read from the
+       redraft, one resource entry left in an instruction style made link blue the
+       "instruction colour" and every linked word left its sentence; 184);
      - sub-headings inside boxes;
      - resource-entry titles.
 
@@ -663,10 +666,52 @@ PDFs. Where a decision below changes an earlier one, the earlier entry says so.
 183. REFERENCES IN COMMENTS ARE MATCHED, NOT GUESSED (owner, 2026-11-05; V-4). The legends say
      references for added or changed text sit in comments, drawn from the current OCP. An
      uncoloured comment whose words match an entry of the pathway's published-edition
-     reference list becomes that reference, cited where the comment is anchored. Every other
-     comment stays a comment. Those that may be new references are queued for the team to
-     confirm, never made references by the CMS; the rule that picks them is put to the owner
-     with the first queue.
+     reference list becomes that reference, cited where the comment is anchored. Every
+     comment stays a comment.
+     AMENDED (owner, 2026-11-06; 184): there is no queue and no back-and-forth; the import
+     acts on every comment. A comment whose words are a published reference's (exactly, or
+     the same letters and digits in order: the comments were copied from the PDF, with its
+     line breaks and lost hyphens) cites it. Every other uncoloured comment is decided in
+     the redraft's correction list, by comment id: the published references it names, a
+     reference the published edition does not have (added as the comment gives it, its PDF
+     breaks undone), or a note. An unlisted one stops the import. A reply cites only where
+     its words are a published reference's. Each citation stands where Word's comment range
+     ends.
+184. THE IMPORT GUESSES NOTHING, LOSES NOTHING, AND CORRECTS THROUGH A LIST (owner,
+     2026-11-06; I-1, I-2, T-6). "Matching by position is a heuristic I never agreed to";
+     "the imports must be accurate"; "the import correction list becomes the functional way
+     to make sure what we're importing is accurate … and documentation through code of the
+     things that need fixing."
+     - NO GUESSING. A redraft block is core's only where its Word paragraph id is a core
+       block's: a container by the Word id it begins with; a matched row's cells and a
+       matched timeframe's one care point are its fixed structure. A section joins core's
+       by its heading's Word id. Nothing is matched by position, by its words or by its
+       name or number; whatever kept no template id is the pathway's own, where Word has
+       it. (Removed: a positional pairing that shifted one checklist's ids by one and lost
+       four bullets, and a fallback that joined sections by address.)
+     - LOSSLESS. Every drafted word of each redraft reads in the CMS as Word has it,
+       proved word for word by test for both redrafts. Layering never leaves out a
+       container something inside it survived, reads a core block found outside core's
+       place as the pathway's own there, and leaves nothing out inside a block that reads
+       as core's. The only words not read as typed are what a decision derives (the
+       snapshot, 50) or what the correction list corrects.
+     - CORRECTED, NOT JUST REPORTED. What a Word file carries wrongly is corrected by the
+       import through the correction list: the template's (template/extract/leftovers.ts,
+       applied to every redraft written in it) and each redraft's own
+       (ingest/corrections.ts), each entry by paragraph or comment id with its reason. A
+       file that no longer fits an entry stops the import. The list is also the record for
+       Cancer Australia (C-1). Added 2026-11-06:
+       - 13 checklists (5 cancer, 5 population, 3 Principles) whose bullets Word has as
+         items at the checklist's own level, indented by hand: nested under their check
+         item. The mapper's colon rule that half-nested them is gone for Word sources
+         (kept for the published editions' PDFs, which have no numbering).
+       - COG-IMPACT (all three templates) and VCCC Cancer Survivorship (both OCP
+         templates): the title's link was dead (404); the typed address, checked live,
+         serves the resource. The links now go there.
+       - eviQ Haematology Protocols, a resource entry set in an instruction style: content.
+       - Older people: the retyped 3.2.3 Pharmacogenetics heading is core's section.
+       - The comments (183 as amended): colorectal 6 new references, 1 naming two
+         published ones, 3 notes; older people 1 naming a published one, 15 notes.
 - Process (owner, 2026-11-05): Cancer Australia responds to the implementation, not to a
   list of proposals.
 
