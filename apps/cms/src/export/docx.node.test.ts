@@ -1,17 +1,25 @@
 /**
  * The draft as a Word file, built from bodies that hold every block and mark of the
- * content schema and read back out of the zip: headings by outline depth, Word tables,
- * numbered lists with the tick and cross glyphs, citation superscripts numbered as the
- * page numbers them, boxes and the template's guidance box, footnotes, embedded images,
- * the references and the draft header.
+ * content schema, written onto the October cancer template (decision 173) and read back
+ * out of the zip: the template's own style sheet and numbering in the package, headings in
+ * its heading styles, a band in White bold header, guidance in the instruction style, a
+ * care point in Body, header cells in Table col head, lists in its list styles, citations
+ * as Word endnotes in its endnote styles, footnotes, boxes as tables with their icons drawn
+ * as the template draws them, embedded images, and the draft header. A block read from the
+ * template keeps its paragraph's properties and Word id (round-trip.node.test.ts holds the
+ * whole template to that).
  */
 
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { inflateRawSync } from 'node:zlib'
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { citationNumbers, citedBody, type DerivedView, timeframeRows } from '#/content/derived.ts'
 import { publishBody } from '#/content/publish.ts'
 import { type JsonMark, type JsonNode, parseBody } from '#/content/schema.ts'
+import { mediaUrl, TEMPLATE_ISSUE, templateByKey } from '#/template/templates.ts'
 import { type DocxSection, draftDocx, pictureOf } from './docx.ts'
+import { openTemplate, type TemplateBase } from './template-base.ts'
 
 /** A 1×1 PNG. */
 const PNG = Buffer.from(
@@ -20,7 +28,23 @@ const PNG = Buffer.from(
 )
 const SVG = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>')
 
-/** The zip's entries by name (stored or deflated, as docx writes them). */
+const TEMPLATE = 'cancer-template'
+const templateFile = join(
+	import.meta.dirname,
+	'..',
+	'..',
+	'template',
+	TEMPLATE_ISSUE,
+	'source',
+	templateByKey(TEMPLATE).sourceFile,
+)
+
+let template: TemplateBase
+beforeAll(async () => {
+	template = await openTemplate(new Uint8Array(readFileSync(templateFile)))
+}, 60_000)
+
+/** The zip's entries by name (stored or deflated). */
 function unzip(data: Uint8Array): Map<string, Buffer> {
 	const zip = Buffer.from(data)
 	const files = new Map<string, Buffer>()
@@ -217,18 +241,31 @@ async function build(sections: DocxSection[]) {
 			{ number: 2, citation: 'Second reference.', url: 'https://example.org/two' },
 		],
 		loadImage: async (src) => images[src] ?? null,
+		template,
+		templateFigures: mediaUrl(TEMPLATE, ''),
 	})
 	const files = unzip(file)
 	const read = (name: string) => files.get(name)?.toString('utf8') ?? ''
 	return { files, read, document: read('word/document.xml') }
 }
 
-describe('the draft as a Word file', () => {
+/** A paragraph's XML holding the words given (one `<w:p>` to its end). */
+const paragraphWith = (document: string, words: string): string => {
+	const at = document.indexOf(`>${words}</w:t>`)
+	if (at < 0) return ''
+	const start =
+		document.lastIndexOf('<w:p>', at) > document.lastIndexOf('<w:p ', at)
+			? document.lastIndexOf('<w:p>', at)
+			: document.lastIndexOf('<w:p ', at)
+	return document.slice(start, document.indexOf('</w:p>', at) + 6)
+}
+
+describe('the draft as a Word file, on the template', () => {
 	it('the representative body is a valid body', () => {
 		expect(() => parseBody(everything)).not.toThrow()
 	})
 
-	it('writes every block of a core template, guidance included', async () => {
+	it('writes every block of a core template onto the template’s styles', async () => {
 		const { files, read, document } = await build([
 			{
 				depth: 0,
@@ -245,57 +282,105 @@ describe('the draft as a Word file', () => {
 				body: { type: 'doc', content: [p(text('Short.'))] },
 			},
 		])
-		// Headings by outline depth, the number as the page prints it, a heading's own
-		// citations after it.
+		// The template's own parts, as they are.
+		expect(read('word/styles.xml')).toContain('w:styleId="Whiteboldheader"')
+		expect(files.get('word/numbering.xml')?.length).toBeGreaterThan(0)
+		expect(files.get('word/theme/theme1.xml')?.length).toBeGreaterThan(0)
+		// Headings in the template's heading styles, the number as the page prints it.
 		expect(document).toMatch(/<w:pStyle w:val="Heading1"\/>.*?<w:t[^>]*>Step 1: Prevention<\/w:t>/)
-		expect(document).toMatch(
-			/<w:pStyle w:val="Heading2"\/>.*?<w:t[^>]*>1\.1 Risk factors<\/w:t>.*?<w:vertAlign w:val="superscript"\/><\/w:rPr><w:t[^>]*>2<\/w:t>/,
-		)
+		expect(document).toMatch(/<w:pStyle w:val="Heading2"\/>.*?<w:t[^>]*>1\.1 Risk factors<\/w:t>/)
 		expect(document).toMatch(/<w:pStyle w:val="Heading3"\/>.*?<w:t[^>]*>A body heading<\/w:t>/)
-		// Marks as run formatting.
-		expect(document).toMatch(/<w:b\/>.*?<w:t[^>]*>Bold<\/w:t>/)
+		// A paragraph the CMS made is Body; marks are run properties.
+		expect(paragraphWith(document, 'Bold')).toContain('<w:pStyle w:val="Body"/>')
+		expect(document).toMatch(/<w:b\/><\/w:rPr><w:t[^>]*>Bold<\/w:t>/)
 		expect(document).toMatch(/<w:strike\/>.*?<w:t[^>]*> strike<\/w:t>/)
 		expect(document).toMatch(/<w:vertAlign w:val="subscript"\/>.*?<w:t[^>]*> down<\/w:t>/)
+		// A slot is Word's yellow highlight; a link a hyperlink in the template's style.
 		expect(document).toMatch(
 			/<w:highlight w:val="yellow"\/>.*?<w:t[^>]*> \[insert timeframe\]<\/w:t>/,
 		)
+		expect(document).toMatch(
+			/<w:hyperlink r:id="rId\d+" w:history="1"><w:r><w:rPr><w:rStyle w:val="Hyperlink"\/><\/w:rPr><w:t[^>]*> a link<\/w:t>/,
+		)
+		expect(read('word/_rels/document.xml.rels')).toContain('https://example.org/guide')
+		// A cross-reference to a section not in the file reads as its words.
 		expect(document).toContain('> see section 1.1</w:t>')
 		expect(document).toContain('>@Section 2</w:t>')
-		expect(read('word/_rels/document.xml.rels')).toContain('https://example.org/guide')
-		// Citations: superscript numbers, a joined run reading "1,2".
-		expect(document).toMatch(/<w:vertAlign w:val="superscript"\/><\/w:rPr><w:t[^>]*>1<\/w:t>/)
-		expect(document).toMatch(/<w:vertAlign w:val="superscript"\/><\/w:rPr><w:t[^>]*>,2<\/w:t>/)
-		// A footnote.
+		// Citations are the template's endnotes, numbered as the page numbers them: a joined
+		// run "1,2", and a reference cited again (by the heading of 1.1) its number.
+		expect(document).toMatch(
+			/<w:endnoteReference w:id="1"\/><\/w:r><w:r><w:rPr><w:vertAlign w:val="superscript"\/><\/w:rPr><w:t[^>]*>,<\/w:t><\/w:r><w:r><w:rPr><w:rStyle w:val="EndnoteReference"\/><\/w:rPr><w:endnoteReference w:id="2"\/>/,
+		)
+		expect(document).toMatch(
+			/>1\.1 Risk factors<\/w:t><\/w:r><w:r><w:rPr><w:rStyle w:val="EndnoteReference"\/><\/w:rPr><w:t[^>]*>2<\/w:t>/,
+		)
+		const endnotes = read('word/endnotes.xml')
+		expect(endnotes).toContain('w:type="separator"')
+		expect(endnotes).toMatch(
+			/<w:endnote w:id="1">.*?<w:endnoteRef\/>.*?>First reference, viewed 1 May 2020, &lt;<\/w:t>.*?>www\.example\.org\/one<\/w:t>/,
+		)
+		expect(endnotes).toMatch(/<w:endnote w:id="2">.*?>Second reference\.<\/w:t>/)
+		const endnoteRels = read('word/_rels/endnotes.xml.rels')
+		expect(endnoteRels).toContain('https://www.example.org/one')
+		expect(endnoteRels).toContain('https://example.org/two')
+		// A footnote, numbered as the template numbers its notes.
 		expect(document).toContain('<w:footnoteReference w:id="1"/>')
 		expect(read('word/footnotes.xml')).toContain('A note at the foot of the page.')
-		// A box: a one-cell table, its banner the bold first line.
+		expect(document).toContain('<w:numFmt w:val="lowerLetter"/>')
+		// A box the CMS made, as the template draws one: in its grid style, the band a row of
+		// its own in White bold header on the template's band fill, the icon the template's
+		// own drawing of it.
 		expect(document).toMatch(
-			/<w:tbl>(?:(?!<\/w:tbl>).)*<w:b\/>(?:(?!<\/w:tbl>).)*>Box title<\/w:t>(?:(?!<\/w:tbl>).)*>Inside the box\.<\/w:t>/,
+			/<w:tbl><w:tblPr><w:tblStyle w:val="TableGrid"\/>(?:(?!<\/w:tbl>).)*<w:shd [^>]*w:fill="0F1E64"[^>]*\/><\/w:tcPr><w:p><w:pPr><w:pStyle w:val="Whiteboldheader"\/><\/w:pPr><w:r><w:drawing>(?:(?!<\/w:tbl>).)*descr="Clipboard Checked with solid fill"(?:(?!<\/w:tbl>).)*>Box title<\/w:t><\/w:r><\/w:p><\/w:tc><\/w:tr><w:tr>(?:(?!<\/w:tbl>).)*>Inside the box\.<\/w:t>/,
 		)
-		// The template's guidance, shaded and headed.
+		// A callout the CMS made, in its family's paint.
 		expect(document).toMatch(
-			/<w:shd w:fill="E0F0E6"[^>]*\/>(?:(?!<\/w:tbl>).)*>Drafting guidance<\/w:t>(?:(?!<\/w:tbl>).)*>Write the subject here\.<\/w:t>/,
+			/<w:shd w:val="clear" w:color="auto" w:fill="E5EDF6"\/>(?:(?!<\/w:tc>).)*>A callout\.<\/w:t>/,
 		)
-		// The timeframe and its alternatives.
-		expect(document).toContain('>Timeframe for referral</w:t>')
+		// Guidance (a core template's, the one kind that prints it) in the instruction style.
+		expect(paragraphWith(document, 'Write the subject here.')).toContain(
+			'<w:pStyle w:val="OCP-instructionforwriter"/>',
+		)
+		// The timeframe: its stopwatch, its care point in Body, its alternatives "Or" apart.
+		expect(document).toMatch(
+			/descr="Stopwatch with solid fill"(?:(?!<\/w:tbl>).)*>Timeframe for referral<\/w:t>/,
+		)
+		expect(paragraphWith(document, 'Timeframe for referral')).toContain('<w:pStyle w:val="Body"/>')
 		expect(document).toMatch(
 			/>Within two weeks\.<\/w:t>.*?>Or<\/w:t>.*?>Within four weeks\.<\/w:t>/,
 		)
-		// A table: header cells, a shaded cell, a span.
-		expect(document).toContain('>Header A</w:t>')
+		// A table: header cells in Table col head, a shaded cell, a span.
+		expect(paragraphWith(document, 'Header A')).toContain('<w:pStyle w:val="Tablecolhead"/>')
+		expect(paragraphWith(document, 'Plain')).toContain('<w:pStyle w:val="Tabletext"/>')
 		expect(document).toContain('<w:gridSpan w:val="2"/>')
-		expect(document).toMatch(/<w:shd w:fill="FFF3CC"[^>]*\/>(?:(?!<\/w:tc>).)*>Shaded<\/w:t>/)
-		// Lists as Word numbering, with the tick and cross glyphs.
 		expect(document).toMatch(
-			/<w:numPr><w:ilvl w:val="0"\/><w:numId w:val="\d+"\/><\/w:numPr>.*?>First bullet<\/w:t>/,
+			/<w:shd w:val="clear" w:color="auto" w:fill="FFF3CC"\/>(?:(?!<\/w:tc>).)*>Shaded<\/w:t>/,
 		)
-		expect(document).toMatch(
-			/<w:numPr><w:ilvl w:val="1"\/><w:numId w:val="\d+"\/><\/w:numPr>.*?>Nested number<\/w:t>/,
+		// Lists in the template's own list styles and numbering.
+		expect(paragraphWith(document, 'First bullet')).toContain('<w:pStyle w:val="Bullet1"/>')
+		expect(paragraphWith(document, 'Nested number')).toMatch(
+			/<w:numPr><w:ilvl w:val="1"\/><w:numId w:val="\d+"\/><\/w:numPr>/,
 		)
+		expect(paragraphWith(document, 'Do this')).toContain('<w:pStyle w:val="Checklist"/>')
+		expect(paragraphWith(document, 'A done task')).toContain('<w:pStyle w:val="Checklist"/>')
+		// The cancer template draws no "Do not" row: its ticks' numbering, with a cross.
+		const cross = paragraphWith(document, 'Do not do that')
+		expect(cross).toContain('<w:pStyle w:val="Checklist"/>')
+		const crossNum = /<w:numId w:val="(\d+)"\/>/.exec(cross)?.[1]
 		const numbering = read('word/numbering.xml')
-		for (const glyph of ['✓', '✗', '☑'])
-			expect(numbering).toContain(`<w:lvlText w:val="${glyph}"/>`)
-		expect(numbering).toContain('<w:start w:val="3"/>')
+		const abstractId = new RegExp(
+			`<w:num w:numId="${crossNum}"><w:abstractNumId w:val="(\\d+)"/>`,
+		).exec(numbering)?.[1]
+		expect(numbering).toMatch(
+			new RegExp(
+				`<w:abstractNum w:abstractNumId="${abstractId}"[^>]*>(?:(?!</w:abstractNum>).)*?<w:lvl w:ilvl="0"(?:(?!</w:lvl>).)*<w:lvlText w:val=""/>`,
+			),
+		)
+		// An icon row: a row of [icon | text], not numbered.
+		expect(document).toMatch(
+			/<w:tr>(?:(?!<\/w:tr>).)*<pic:pic(?:(?!<\/w:tr>).)*>An icon row<\/w:t>/,
+		)
+		expect(paragraphWith(document, 'An icon row')).not.toContain('<w:numPr>')
 		// Columns, the resources, a quotation.
 		expect(document).toMatch(/>Left column<\/w:t>(?:(?!<\/w:tr>).)*>Right column<\/w:t>/)
 		expect(document).toContain('>Cancer Council</w:t>')
@@ -313,25 +398,52 @@ describe('the draft as a Word file', () => {
 			/>Pathway step<\/w:t>.*?>Timeframe for referral<\/w:t>.*?>Within two weeks\.<\/w:t>.*?> or <\/w:t>.*?>Within four weeks\.<\/w:t>/,
 		)
 		expect(document).toContain('<w:br w:type="page"/>')
-		// The references, a printed address its link.
-		expect(document).toMatch(/<w:pStyle w:val="Heading1"\/>.*?>References<\/w:t>/)
-		expect(document).toMatch(
-			/>1\.<\/w:t><w:tab\/>.*?>First reference, viewed 1 May 2020, &lt;<\/w:t>.*?>www\.example\.org\/one<\/w:t>/,
-		)
-		expect(read('word/_rels/document.xml.rels')).toContain('https://www.example.org/one')
-		expect(read('word/_rels/document.xml.rels')).toContain('https://example.org/two')
-		// Marked as a draft.
-		expect(document).toContain('>Draft edition 3</w:t>')
-		expect(document).toContain(
-			'>Not for publication. Exported 24 September 2026 by Ada Drafter.</w:t>',
-		)
+		// Every page headed as a draft; the file named for the document.
 		const headers = [...files.keys()]
 			.filter((name) => /^word\/header\d+\.xml$/.test(name))
 			.map(read)
 			.join('')
-		expect(headers).toContain('DRAFT — edition 3, not published · exported 24 September 2026')
+		expect(headers).toContain(
+			'DRAFT — edition 3, not published · exported 24 September 2026 by Ada Drafter',
+		)
+		expect(document).toMatch(/<w:headerReference w:type="default" r:id="rId\d+"\/>/)
 		expect(read('docProps/core.xml')).toContain(
 			'<dc:title>Optimal care pathway for people with test cancer</dc:title>',
+		)
+		expect(read('[Content_Types].xml')).toContain('PartName="/word/document.xml"')
+	})
+
+	it('writes a block read from the template with its paragraph’s properties and Word id', async () => {
+		const { document } = await build([
+			{
+				depth: 0,
+				printedNumber: '1.1.1',
+				title: 'Risk factors',
+				titleCitations: [],
+				source: '7EF46560',
+				body: {
+					type: 'doc',
+					content: [
+						{
+							type: 'list',
+							attrs: { kind: 'bullet' },
+							content: [
+								{
+									type: 'paragraph',
+									attrs: { source: '694DC0F7' },
+									content: [text('tobacco and nicotine use (including vaping)')],
+								},
+							],
+						},
+					],
+				},
+			},
+		])
+		expect(document).toMatch(
+			/<w:p w14:paraId="7EF46560" w14:textId="77777777"><w:pPr><w:pStyle w:val="Heading3"\/><\/w:pPr>/,
+		)
+		expect(paragraphWith(document, 'tobacco and nicotine use (including vaping)')).toMatch(
+			/^<w:p w14:paraId="694DC0F7" w14:textId="77777777"><w:pPr><w:pStyle w:val="Bullet1"\/>/,
 		)
 	})
 
@@ -358,7 +470,7 @@ describe('the draft as a Word file', () => {
 			},
 		])
 		expect(document).toContain('>test cancer</w:t>')
-		expect(document).not.toContain('Drafting guidance')
+		expect(document).not.toContain('Write the subject here.')
 		expect(document).not.toContain('for this pathway only')
 	})
 

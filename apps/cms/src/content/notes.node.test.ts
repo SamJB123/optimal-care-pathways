@@ -79,12 +79,33 @@ describe('extracting the notes', () => {
 				at: 'in',
 				inline: true,
 				content: [{ type: 'paragraph', content: [{ type: 'text', text: '<Optional>' }] }],
+				// Where it stood: at the start, with the space that left with it.
+				stood: { offset: 0, content: [text('<Optional>', true), text(' ')] },
 			},
 		])
 		// The sentence reads without it, the space after it gone with it.
 		expect(JSON.stringify(body.content)).toBe(
 			JSON.stringify([p('blk_a', text('Content migrated into new OCP template.'))]),
 		)
+	})
+
+	it('a prompt inside a sentence knows where it stood, the spaces it took included', () => {
+		const sentence = p(
+			'blk_a',
+			text('See the guide '),
+			text('<insert name>', true),
+			text(' and '),
+			text('<insert link>', true),
+			text('.'),
+		)
+		const { body, notes } = extractNotes(doc(sentence), ids)
+		expect(JSON.stringify(body.content)).toBe(
+			JSON.stringify([p('blk_a', text('See the guide'), text(' and'), text('.'))]),
+		)
+		expect(notes.map((n) => n.stood)).toEqual([
+			{ offset: 13, content: [text(' '), text('<insert name>', true)] },
+			{ offset: 17, content: [text(' '), text('<insert link>', true)] },
+		])
 	})
 
 	it('a paragraph that was only a prompt leaves with its stop, and anchors as guidance does', () => {
@@ -122,5 +143,22 @@ describe('printing the template as written', () => {
 		const shape = (n: JsonNode): unknown =>
 			n.type === 'text' ? n.text : [n.type, ...(n.content ?? []).map(shape)]
 		expect(shape(back)).toEqual(shape(source))
+	})
+
+	it('puts every prompt back in its sentence, as it was', () => {
+		const sentence = p(
+			'blk_a',
+			text('<Optional>', true),
+			text(' See the guide '),
+			text('<insert name>', true),
+			text(' and '),
+			text('<insert link>', true),
+			text('.'),
+		)
+		const { body, notes } = extractNotes(doc(sentence), ids)
+		const back = withNotes(body, notes)
+		const words = (n: JsonNode): string =>
+			(n.content ?? []).map((c) => (c.marks ? `{${c.text}}` : (c.text ?? ''))).join('')
+		expect(back.content?.map(words)).toEqual([words(sentence)])
 	})
 })

@@ -14,7 +14,8 @@
 				136.05
 			],
 			"line": 0,
-			"media": "word/media/image1.jpg"
+			"media": "word/media/image1.jpg",
+			"paraId": "3CF38C4B"
 		}
 	],
 	"sections": [
@@ -131,7 +132,8 @@
 						73.85
 					],
 					"line": 34,
-					"media": "word/media/image2.emf"
+					"media": "word/media/image2.emf",
+					"paraId": "4638D5D9"
 				}
 			],
 			"children": [
@@ -2361,7 +2363,8 @@
 												28.35
 											],
 											"line": 96,
-											"media": "word/media/image4.svg"
+											"media": "word/media/image4.svg",
+											"paraId": "6F9E2BBE"
 										}
 									]
 								},
@@ -2465,7 +2468,8 @@
 												28.35
 											],
 											"line": 102,
-											"media": "word/media/image6.svg"
+											"media": "word/media/image6.svg",
+											"paraId": "05AB0D64"
 										}
 									]
 								},
@@ -2551,7 +2555,8 @@
 												28.35
 											],
 											"line": 108,
-											"media": "word/media/image8.svg"
+											"media": "word/media/image8.svg",
+											"paraId": "6B774807"
 										}
 									]
 								},
@@ -2623,7 +2628,8 @@
 												28.35
 											],
 											"line": 114,
-											"media": "word/media/image10.svg"
+											"media": "word/media/image10.svg",
+											"paraId": "0078528D"
 										}
 									]
 								},
@@ -2702,7 +2708,8 @@
 												28.35
 											],
 											"line": 120,
-											"media": "word/media/image12.svg"
+											"media": "word/media/image12.svg",
+											"paraId": "5B4A9E88"
 										}
 									]
 								},
@@ -2806,7 +2813,8 @@
 												28.35
 											],
 											"line": 126,
-											"media": "word/media/image14.svg"
+											"media": "word/media/image14.svg",
+											"paraId": "7476BE6C"
 										}
 									]
 								},
@@ -2878,7 +2886,8 @@
 												28.35
 											],
 											"line": 132,
-											"media": "word/media/image16.svg"
+											"media": "word/media/image16.svg",
+											"paraId": "30EC8F6E"
 										}
 									]
 								},
@@ -2957,7 +2966,8 @@
 												28.35
 											],
 											"line": 138,
-											"media": "word/media/image18.svg"
+											"media": "word/media/image18.svg",
+											"paraId": "2E3937AA"
 										}
 									]
 								},
@@ -3403,7 +3413,8 @@
 					42.52
 				],
 				"line": 164,
-				"media": "word/media/image4.svg"
+				"media": "word/media/image4.svg",
+				"paraId": "16B278DA"
 			},
 			"blocks": [
 				{
@@ -3678,7 +3689,8 @@
 														28.35
 													],
 													"line": 170,
-													"media": "word/media/image20.svg"
+													"media": "word/media/image20.svg",
+													"paraId": "362D39E6"
 												}
 											]
 										},
@@ -3750,7 +3762,8 @@
 														28.35
 													],
 													"line": 172,
-													"media": "word/media/image22.svg"
+													"media": "word/media/image22.svg",
+													"paraId": "688D5C45"
 												}
 											]
 										},
@@ -3822,7 +3835,8 @@
 														28.35
 													],
 													"line": 174,
-													"media": "word/media/image24.svg"
+													"media": "word/media/image24.svg",
+													"paraId": "34E9ACE6"
 												}
 											]
 										},
@@ -3908,7 +3922,8 @@
 														28.35
 													],
 													"line": 176,
-													"media": "word/media/image26.svg"
+													"media": "word/media/image26.svg",
+													"paraId": "5FB3436C"
 												}
 											]
 										},
@@ -3980,7 +3995,8 @@
 														28.35
 													],
 													"line": 178,
-													"media": "word/media/image28.svg"
+													"media": "word/media/image28.svg",
+													"paraId": "7A3FBFD6"
 												}
 											]
 										},
@@ -4080,7 +4096,8 @@
 														28.35
 													],
 													"line": 180,
-													"media": "word/media/image30.svg"
+													"media": "word/media/image30.svg",
+													"paraId": "72A05A2D"
 												}
 											]
 										},
@@ -4152,7 +4169,8 @@
 														28.35
 													],
 													"line": 182,
-													"media": "word/media/image32.svg"
+													"media": "word/media/image32.svg",
+													"paraId": "18CB3E8D"
 												}
 											]
 										},
@@ -5009,7 +5027,8 @@
 														42.5
 													],
 													"line": 201,
-													"media": "word/media/image38.svg"
+													"media": "word/media/image38.svg",
+													"paraId": "4EABA2A7"
 												},
 												{
 													"kind": "paragraph",
@@ -5405,7 +5424,8 @@
 														42.5
 													],
 													"line": 213,
-													"media": "word/media/image40.svg"
+													"media": "word/media/image40.svg",
+													"paraId": "6829686C"
 												},
 												{
 													"kind": "paragraph",
@@ -5812,7 +5832,8 @@
 														42.5
 													],
 													"line": 222,
-													"media": "word/media/image44.svg"
+													"media": "word/media/image44.svg",
+													"paraId": "4ABCDDD1"
 												},
 												{
 													"kind": "paragraph",
@@ -6036,7 +6057,8 @@
 														28.35
 													],
 													"line": 229,
-													"media": "word/media/image46.svg"
+													"media": "word/media/image46.svg",
+													"paraId": "1A5F2BEF"
 												}
 											]
 										},
@@ -6954,7 +6976,8 @@
 														19.84
 													],
 													"line": 248,
-													"media": "word/media/image48.svg"
+													"media": "word/media/image48.svg",
+													"paraId": "5EEAEB40"
 												}
 											]
 										},
@@ -7201,7 +7224,8 @@
 														28.35
 													],
 													"line": 256,
-													"media": "word/media/image50.svg"
+													"media": "word/media/image50.svg",
+													"paraId": "70C4C8E5"
 												}
 											]
 										},
@@ -7850,7 +7874,8 @@
 					42.52
 				],
 				"line": 275,
-				"media": "word/media/image6.svg"
+				"media": "word/media/image6.svg",
+				"paraId": "342ED142"
 			},
 			"blocks": [
 				{
@@ -8788,7 +8813,8 @@
 														28.35
 													],
 													"line": 294,
-													"media": "word/media/image46.svg"
+													"media": "word/media/image46.svg",
+													"paraId": "70635D59"
 												}
 											]
 										},
@@ -10384,7 +10410,8 @@
 														19.84
 													],
 													"line": 325,
-													"media": "word/media/image48.svg"
+													"media": "word/media/image48.svg",
+													"paraId": "15EF1FCC"
 												}
 											]
 										},
@@ -10577,7 +10604,8 @@
 														28.35
 													],
 													"line": 331,
-													"media": "word/media/image50.svg"
+													"media": "word/media/image50.svg",
+													"paraId": "4BB030A4"
 												}
 											]
 										},
@@ -11102,7 +11130,8 @@
 					42.52
 				],
 				"line": 349,
-				"media": "word/media/image8.svg"
+				"media": "word/media/image8.svg",
+				"paraId": "42B8697E"
 			},
 			"blocks": [
 				{
@@ -11509,7 +11538,8 @@
 														28.35
 													],
 													"line": 360,
-													"media": "word/media/image52.svg"
+													"media": "word/media/image52.svg",
+													"paraId": "7BD47E41"
 												}
 											]
 										},
@@ -11581,7 +11611,8 @@
 														28.35
 													],
 													"line": 362,
-													"media": "word/media/image54.svg"
+													"media": "word/media/image54.svg",
+													"paraId": "62421CE7"
 												}
 											]
 										},
@@ -11681,7 +11712,8 @@
 														28.35
 													],
 													"line": 364,
-													"media": "word/media/image56.svg"
+													"media": "word/media/image56.svg",
+													"paraId": "7F8C8D46"
 												}
 											]
 										},
@@ -11753,7 +11785,8 @@
 														28.35
 													],
 													"line": 366,
-													"media": "word/media/image18.svg"
+													"media": "word/media/image18.svg",
+													"paraId": "48A78653"
 												}
 											]
 										},
@@ -11825,7 +11858,8 @@
 														28.35
 													],
 													"line": 368,
-													"media": "word/media/image58.svg"
+													"media": "word/media/image58.svg",
+													"paraId": "32ECE795"
 												}
 											]
 										},
@@ -11897,7 +11931,8 @@
 														28.35
 													],
 													"line": 370,
-													"media": "word/media/image28.svg"
+													"media": "word/media/image28.svg",
+													"paraId": "0C6F81F3"
 												}
 											]
 										},
@@ -12028,7 +12063,8 @@
 														42.5
 													],
 													"line": 373,
-													"media": "word/media/image60.svg"
+													"media": "word/media/image60.svg",
+													"paraId": "5850FE42"
 												},
 												{
 													"kind": "paragraph",
@@ -12153,7 +12189,8 @@
 														42.5
 													],
 													"line": 380,
-													"media": "word/media/image62.svg"
+													"media": "word/media/image62.svg",
+													"paraId": "3822A2D6"
 												},
 												{
 													"kind": "paragraph",
@@ -12323,7 +12360,8 @@
 														42.5
 													],
 													"line": 387,
-													"media": "word/media/image64.svg"
+													"media": "word/media/image64.svg",
+													"paraId": "30B21554"
 												},
 												{
 													"kind": "paragraph",
@@ -12537,7 +12575,8 @@
 														42.5
 													],
 													"line": 396,
-													"media": "word/media/image66.svg"
+													"media": "word/media/image66.svg",
+													"paraId": "30CF5DE5"
 												},
 												{
 													"kind": "paragraph",
@@ -13112,7 +13151,8 @@
 														42.52
 													],
 													"line": 414,
-													"media": "word/media/image68.svg"
+													"media": "word/media/image68.svg",
+													"paraId": "7A5629B6"
 												},
 												{
 													"kind": "paragraph",
@@ -13289,7 +13329,8 @@
 														42.5
 													],
 													"line": 422,
-													"media": "word/media/image40.svg"
+													"media": "word/media/image40.svg",
+													"paraId": "34F8D6D4"
 												},
 												{
 													"kind": "paragraph",
@@ -14118,7 +14159,8 @@
 														28.35
 													],
 													"line": 436,
-													"media": "word/media/image46.svg"
+													"media": "word/media/image46.svg",
+													"paraId": "18D54AB2"
 												}
 											]
 										},
@@ -15009,7 +15051,8 @@
 														19.84
 													],
 													"line": 455,
-													"media": "word/media/image48.svg"
+													"media": "word/media/image48.svg",
+													"paraId": "13621CC5"
 												}
 											]
 										},
@@ -15256,7 +15299,8 @@
 														28.35
 													],
 													"line": 463,
-													"media": "word/media/image50.svg"
+													"media": "word/media/image50.svg",
+													"paraId": "2157071E"
 												}
 											]
 										},
@@ -15720,7 +15764,8 @@
 					42.52
 				],
 				"line": 479,
-				"media": "word/media/image10.svg"
+				"media": "word/media/image10.svg",
+				"paraId": "1D5557CA"
 			},
 			"blocks": [
 				{
@@ -15954,7 +15999,8 @@
 														34.02
 													],
 													"line": 485,
-													"media": "word/media/image70.svg"
+													"media": "word/media/image70.svg",
+													"paraId": "78C6F10C"
 												}
 											]
 										},
@@ -16029,7 +16075,8 @@
 														28.35
 													],
 													"line": 487,
-													"media": "word/media/image16.svg"
+													"media": "word/media/image16.svg",
+													"paraId": "403F72D9"
 												}
 											]
 										},
@@ -16118,7 +16165,8 @@
 														28.35
 													],
 													"line": 489,
-													"media": "word/media/image72.svg"
+													"media": "word/media/image72.svg",
+													"paraId": "15CA9B77"
 												}
 											]
 										},
@@ -16222,7 +16270,8 @@
 														28.35
 													],
 													"line": 492,
-													"media": "word/media/image74.svg"
+													"media": "word/media/image74.svg",
+													"paraId": "32EB8FAC"
 												}
 											]
 										},
@@ -16297,7 +16346,8 @@
 														28.35
 													],
 													"line": 494,
-													"media": "word/media/image76.svg"
+													"media": "word/media/image76.svg",
+													"paraId": "3C6E426D"
 												}
 											]
 										},
@@ -16624,7 +16674,8 @@
 														28.35
 													],
 													"line": 501,
-													"media": "word/media/image50.svg"
+													"media": "word/media/image50.svg",
+													"paraId": "0AEA1921"
 												}
 											]
 										},
@@ -16849,7 +16900,8 @@
 														19.84
 													],
 													"line": 507,
-													"media": "word/media/image48.svg"
+													"media": "word/media/image48.svg",
+													"paraId": "0780BEDA"
 												}
 											]
 										},
@@ -17041,7 +17093,8 @@
 														28.35
 													],
 													"line": 512,
-													"media": "word/media/image77.svg"
+													"media": "word/media/image77.svg",
+													"paraId": "4D872912"
 												}
 											]
 										},
@@ -18083,7 +18136,8 @@
 														19.84
 													],
 													"line": 533,
-													"media": "word/media/image48.svg"
+													"media": "word/media/image48.svg",
+													"paraId": "1EEF6ABD"
 												}
 											]
 										},
@@ -18181,7 +18235,8 @@
 														28.35
 													],
 													"line": 536,
-													"media": "word/media/image50.svg"
+													"media": "word/media/image50.svg",
+													"paraId": "650F8C6C"
 												}
 											]
 										},
@@ -18596,7 +18651,8 @@
 					42.52
 				],
 				"line": 554,
-				"media": "word/media/image12.svg"
+				"media": "word/media/image12.svg",
+				"paraId": "68860BD6"
 			},
 			"blocks": [
 				{
@@ -18784,7 +18840,8 @@
 														28.35
 													],
 													"line": 560,
-													"media": "word/media/image79.svg"
+													"media": "word/media/image79.svg",
+													"paraId": "7F1AF981"
 												}
 											]
 										},
@@ -18870,7 +18927,8 @@
 														28.35
 													],
 													"line": 562,
-													"media": "word/media/image81.svg"
+													"media": "word/media/image81.svg",
+													"paraId": "1B0FDDA6"
 												}
 											]
 										},
@@ -18942,7 +19000,8 @@
 														28.35
 													],
 													"line": 564,
-													"media": "word/media/image83.svg"
+													"media": "word/media/image83.svg",
+													"paraId": "67CB37B3"
 												}
 											]
 										},
@@ -19028,7 +19087,8 @@
 														28.35
 													],
 													"line": 566,
-													"media": "word/media/image85.svg"
+													"media": "word/media/image85.svg",
+													"paraId": "54EA1C1F"
 												}
 											]
 										},
@@ -19114,7 +19174,8 @@
 														28.35
 													],
 													"line": 568,
-													"media": "word/media/image87.svg"
+													"media": "word/media/image87.svg",
+													"paraId": "5C819642"
 												}
 											]
 										},
@@ -19231,7 +19292,8 @@
 														42.5
 													],
 													"line": 571,
-													"media": "word/media/image89.svg"
+													"media": "word/media/image89.svg",
+													"paraId": "1716F783"
 												},
 												{
 													"kind": "paragraph",
@@ -19838,7 +19900,8 @@
 														42.5
 													],
 													"line": 593,
-													"media": "word/media/image91.svg"
+													"media": "word/media/image91.svg",
+													"paraId": "7D9C1F2B"
 												},
 												{
 													"kind": "paragraph",
@@ -20205,7 +20268,8 @@
 														42.52
 													],
 													"line": 607,
-													"media": "word/media/image93.svg"
+													"media": "word/media/image93.svg",
+													"paraId": "1CAC88B0"
 												},
 												{
 													"kind": "paragraph",
@@ -20632,7 +20696,8 @@
 														42.52
 													],
 													"line": 623,
-													"media": "word/media/image95.svg"
+													"media": "word/media/image95.svg",
+													"paraId": "248BEAEC"
 												},
 												{
 													"kind": "paragraph",
@@ -20774,7 +20839,8 @@
 														42.52
 													],
 													"line": 630,
-													"media": "word/media/image97.svg"
+													"media": "word/media/image97.svg",
+													"paraId": "6716EF23"
 												},
 												{
 													"kind": "paragraph",
@@ -20959,7 +21025,8 @@
 														28.35
 													],
 													"line": 637,
-													"media": "word/media/image46.svg"
+													"media": "word/media/image46.svg",
+													"paraId": "750F4595"
 												}
 											]
 										},
@@ -21965,7 +22032,8 @@
 								579
 							],
 							"line": 660,
-							"media": "word/media/image98.png"
+							"media": "word/media/image98.png",
+							"paraId": "0BDFCFBE"
 						}
 					],
 					"children": [],
@@ -22159,7 +22227,8 @@
 														28.35
 													],
 													"line": 668,
-													"media": "word/media/image79.svg"
+													"media": "word/media/image79.svg",
+													"paraId": "4F59F4BC"
 												}
 											]
 										},
@@ -22552,7 +22621,8 @@
 														28.35
 													],
 													"line": 681,
-													"media": "word/media/image81.svg"
+													"media": "word/media/image81.svg",
+													"paraId": "7D91CACA"
 												}
 											]
 										},
@@ -22855,7 +22925,8 @@
 														28.35
 													],
 													"line": 691,
-													"media": "word/media/image83.svg"
+													"media": "word/media/image83.svg",
+													"paraId": "43A2D9CB"
 												}
 											]
 										},
@@ -23098,7 +23169,8 @@
 														28.35
 													],
 													"line": 699,
-													"media": "word/media/image85.svg"
+													"media": "word/media/image85.svg",
+													"paraId": "58C2284E"
 												}
 											]
 										},
@@ -23281,7 +23353,8 @@
 														28.35
 													],
 													"line": 705,
-													"media": "word/media/image87.svg"
+													"media": "word/media/image87.svg",
+													"paraId": "3CDBE272"
 												}
 											]
 										},
@@ -23471,7 +23544,8 @@
 														19.84
 													],
 													"line": 712,
-													"media": "word/media/image48.svg"
+													"media": "word/media/image48.svg",
+													"paraId": "6AC6C627"
 												}
 											]
 										},
@@ -23664,7 +23738,8 @@
 														28.35
 													],
 													"line": 718,
-													"media": "word/media/image50.svg"
+													"media": "word/media/image50.svg",
+													"paraId": "2FF66379"
 												}
 											]
 										},
@@ -24209,7 +24284,8 @@
 					42.52
 				],
 				"line": 735,
-				"media": "word/media/image14.svg"
+				"media": "word/media/image14.svg",
+				"paraId": "6C712EF5"
 			},
 			"blocks": [
 				{
@@ -24425,7 +24501,8 @@
 														28.35
 													],
 													"line": 741,
-													"media": "word/media/image100.svg"
+													"media": "word/media/image100.svg",
+													"paraId": "5A2F8DA4"
 												}
 											]
 										},
@@ -24511,7 +24588,8 @@
 														28.35
 													],
 													"line": 743,
-													"media": "word/media/image102.svg"
+													"media": "word/media/image102.svg",
+													"paraId": "0BC7461E"
 												}
 											]
 										},
@@ -24597,7 +24675,8 @@
 														28.35
 													],
 													"line": 745,
-													"media": "word/media/image104.svg"
+													"media": "word/media/image104.svg",
+													"paraId": "0CC1FC61"
 												}
 											]
 										},
@@ -24683,7 +24762,8 @@
 														28.35
 													],
 													"line": 747,
-													"media": "word/media/image106.svg"
+													"media": "word/media/image106.svg",
+													"paraId": "57820691"
 												}
 											]
 										},
@@ -24755,7 +24835,8 @@
 														28.35
 													],
 													"line": 749,
-													"media": "word/media/image108.svg"
+													"media": "word/media/image108.svg",
+													"paraId": "51B4108E"
 												}
 											]
 										},
@@ -24827,7 +24908,8 @@
 														28.35
 													],
 													"line": 751,
-													"media": "word/media/image110.svg"
+													"media": "word/media/image110.svg",
+													"paraId": "232E9593"
 												}
 											]
 										},
@@ -24913,7 +24995,8 @@
 														28.35
 													],
 													"line": 753,
-													"media": "word/media/image112.svg"
+													"media": "word/media/image112.svg",
+													"paraId": "0D786E0C"
 												}
 											]
 										},
@@ -24999,7 +25082,8 @@
 														28.35
 													],
 													"line": 755,
-													"media": "word/media/image114.svg"
+													"media": "word/media/image114.svg",
+													"paraId": "4856055C"
 												}
 											]
 										},
@@ -25088,7 +25172,8 @@
 														42.5
 													],
 													"line": 758,
-													"media": "word/media/image116.svg"
+													"media": "word/media/image116.svg",
+													"paraId": "7EC6D384"
 												},
 												{
 													"kind": "paragraph",
@@ -25511,7 +25596,8 @@
 														42.52
 													],
 													"line": 774,
-													"media": "word/media/image118.svg"
+													"media": "word/media/image118.svg",
+													"paraId": "34AA06A7"
 												},
 												{
 													"kind": "paragraph",
@@ -25658,7 +25744,8 @@
 														42.52
 													],
 													"line": 780,
-													"media": "word/media/image120.svg"
+													"media": "word/media/image120.svg",
+													"paraId": "70CD8BBA"
 												},
 												{
 													"kind": "paragraph",
@@ -25820,7 +25907,8 @@
 														42.52
 													],
 													"line": 785,
-													"media": "word/media/image122.svg"
+													"media": "word/media/image122.svg",
+													"paraId": "3F157D61"
 												},
 												{
 													"kind": "paragraph",
@@ -26025,7 +26113,8 @@
 														42.52
 													],
 													"line": 792,
-													"media": "word/media/image124.svg"
+													"media": "word/media/image124.svg",
+													"paraId": "45A130C2"
 												},
 												{
 													"kind": "paragraph",
@@ -27379,7 +27468,8 @@
 																28.35
 															],
 															"line": 833,
-															"media": "word/media/image46.svg"
+															"media": "word/media/image46.svg",
+															"paraId": "0FBBD1B8"
 														}
 													]
 												},
@@ -28563,7 +28653,8 @@
 																19.84
 															],
 															"line": 854,
-															"media": "word/media/image48.svg"
+															"media": "word/media/image48.svg",
+															"paraId": "6D3BCD51"
 														}
 													]
 												},
@@ -28675,7 +28766,8 @@
 																28.35
 															],
 															"line": 857,
-															"media": "word/media/image50.svg"
+															"media": "word/media/image50.svg",
+															"paraId": "5402D548"
 														}
 													]
 												},
@@ -29196,7 +29288,8 @@
 					42.52
 				],
 				"line": 874,
-				"media": "word/media/image16.svg"
+				"media": "word/media/image16.svg",
+				"paraId": "2DA188C2"
 			},
 			"blocks": [
 				{
@@ -30610,7 +30703,8 @@
 														42.52
 													],
 													"line": 979,
-													"media": "word/media/image76.svg"
+													"media": "word/media/image76.svg",
+													"paraId": "11909E73"
 												}
 											]
 										},
@@ -30738,7 +30832,8 @@
 														42.52
 													],
 													"line": 983,
-													"media": "word/media/image126.svg"
+													"media": "word/media/image126.svg",
+													"paraId": "2B78F9F0"
 												}
 											]
 										},
@@ -30896,7 +30991,8 @@
 														42.52
 													],
 													"line": 987,
-													"media": "word/media/image28.svg"
+													"media": "word/media/image28.svg",
+													"paraId": "3EB98E83"
 												}
 											]
 										},
@@ -31010,7 +31106,8 @@
 														42.52
 													],
 													"line": 991,
-													"media": "word/media/image128.svg"
+													"media": "word/media/image128.svg",
+													"paraId": "4482DE79"
 												}
 											]
 										},
@@ -31115,7 +31212,8 @@
 														42.52
 													],
 													"line": 994,
-													"media": "word/media/image130.svg"
+													"media": "word/media/image130.svg",
+													"paraId": "0DD87CB2"
 												}
 											]
 										},
@@ -31205,7 +31303,8 @@
 														42.52
 													],
 													"line": 997,
-													"media": "word/media/image132.svg"
+													"media": "word/media/image132.svg",
+													"paraId": "66041840"
 												}
 											]
 										},
@@ -31326,7 +31425,8 @@
 														28.35
 													],
 													"line": 1002,
-													"media": "word/media/image46.svg"
+													"media": "word/media/image46.svg",
+													"paraId": "2E9E217E"
 												}
 											]
 										},
@@ -32653,7 +32753,8 @@
 														19.84
 													],
 													"line": 1032,
-													"media": "word/media/image48.svg"
+													"media": "word/media/image48.svg",
+													"paraId": "45549D4A"
 												}
 											]
 										},
@@ -32873,7 +32974,8 @@
 														28.35
 													],
 													"line": 1039,
-													"media": "word/media/image50.svg"
+													"media": "word/media/image50.svg",
+													"paraId": "26FEF3F6"
 												}
 											]
 										},
@@ -33319,7 +33421,8 @@
 					42.52
 				],
 				"line": 1054,
-				"media": "word/media/image18.svg"
+				"media": "word/media/image18.svg",
+				"paraId": "5C21917D"
 			},
 			"blocks": [
 				{
@@ -34358,7 +34461,8 @@
 														28.35
 													],
 													"line": 1083,
-													"media": "word/media/image46.svg"
+													"media": "word/media/image46.svg",
+													"paraId": "0BC22826"
 												}
 											]
 										},
@@ -35092,7 +35196,8 @@
 														19.84
 													],
 													"line": 1100,
-													"media": "word/media/image48.svg"
+													"media": "word/media/image48.svg",
+													"paraId": "2C1B35A6"
 												}
 											]
 										},
@@ -35244,7 +35349,8 @@
 														28.35
 													],
 													"line": 1105,
-													"media": "word/media/image50.svg"
+													"media": "word/media/image50.svg",
+													"paraId": "6F37F76A"
 												}
 											]
 										},
@@ -35698,7 +35804,8 @@
 														19.84
 													],
 													"line": 1123,
-													"media": "word/media/image48.svg"
+													"media": "word/media/image48.svg",
+													"paraId": "3C54E226"
 												}
 											]
 										},
@@ -36249,7 +36356,8 @@
 														19.84
 													],
 													"line": 1131,
-													"media": "word/media/image48.svg"
+													"media": "word/media/image48.svg",
+													"paraId": "412E279D"
 												}
 											]
 										},
@@ -36429,7 +36537,8 @@
 														19.84
 													],
 													"line": 1135,
-													"media": "word/media/image48.svg"
+													"media": "word/media/image48.svg",
+													"paraId": "781F6D8C"
 												}
 											]
 										},
@@ -36886,7 +36995,8 @@
 														19.84
 													],
 													"line": 1142,
-													"media": "word/media/image48.svg"
+													"media": "word/media/image48.svg",
+													"paraId": "02386073"
 												}
 											]
 										},
@@ -37066,7 +37176,8 @@
 														19.84
 													],
 													"line": 1146,
-													"media": "word/media/image48.svg"
+													"media": "word/media/image48.svg",
+													"paraId": "7B663EB1"
 												}
 											]
 										},
@@ -37506,7 +37617,8 @@
 														19.84
 													],
 													"line": 1153,
-													"media": "word/media/image48.svg"
+													"media": "word/media/image48.svg",
+													"paraId": "7906A4D1"
 												}
 											]
 										},
@@ -37886,7 +37998,8 @@
 														19.84
 													],
 													"line": 1160,
-													"media": "word/media/image48.svg"
+													"media": "word/media/image48.svg",
+													"paraId": "129E9417"
 												}
 											]
 										},
@@ -38159,7 +38272,8 @@
 														19.84
 													],
 													"line": 1166,
-													"media": "word/media/image48.svg"
+													"media": "word/media/image48.svg",
+													"paraId": "50719BA9"
 												}
 											]
 										},
@@ -38546,7 +38660,8 @@
 														19.84
 													],
 													"line": 1172,
-													"media": "word/media/image48.svg"
+													"media": "word/media/image48.svg",
+													"paraId": "42B4D9BB"
 												}
 											]
 										},
@@ -38740,7 +38855,8 @@
 														19.84
 													],
 													"line": 1176,
-													"media": "word/media/image48.svg"
+													"media": "word/media/image48.svg",
+													"paraId": "5396C4DD"
 												}
 											]
 										},
@@ -39412,7 +39528,8 @@
 														19.84
 													],
 													"line": 1186,
-													"media": "word/media/image48.svg"
+													"media": "word/media/image48.svg",
+													"paraId": "2510C073"
 												}
 											]
 										},
@@ -39607,7 +39724,8 @@
 														19.84
 													],
 													"line": 1190,
-													"media": "word/media/image48.svg"
+													"media": "word/media/image48.svg",
+													"paraId": "5C6F1465"
 												}
 											]
 										},
@@ -39813,7 +39931,8 @@
 																19.84
 															],
 															"line": 1195,
-															"media": "word/media/image48.svg"
+															"media": "word/media/image48.svg",
+															"paraId": "671148EB"
 														}
 													]
 												},
@@ -40441,7 +40560,8 @@
 																19.84
 															],
 															"line": 1204,
-															"media": "word/media/image48.svg"
+															"media": "word/media/image48.svg",
+															"paraId": "248A93C4"
 														}
 													]
 												},
@@ -41705,7 +41825,8 @@
 																19.84
 															],
 															"line": 1220,
-															"media": "word/media/image48.svg"
+															"media": "word/media/image48.svg",
+															"paraId": "69A7C9CA"
 														}
 													]
 												},
@@ -42078,7 +42199,8 @@
 																19.84
 															],
 															"line": 1226,
-															"media": "word/media/image48.svg"
+															"media": "word/media/image48.svg",
+															"paraId": "2C91B19E"
 														}
 													]
 												},
@@ -42717,7 +42839,8 @@
 														19.84
 													],
 													"line": 1235,
-													"media": "word/media/image48.svg"
+													"media": "word/media/image48.svg",
+													"paraId": "55596692"
 												}
 											]
 										},
@@ -43482,7 +43605,8 @@
 																19.84
 															],
 															"line": 1246,
-															"media": "word/media/image48.svg"
+															"media": "word/media/image48.svg",
+															"paraId": "5B5842DD"
 														}
 													]
 												},
@@ -43675,7 +43799,8 @@
 																19.84
 															],
 															"line": 1250,
-															"media": "word/media/image48.svg"
+															"media": "word/media/image48.svg",
+															"paraId": "38005BBC"
 														}
 													]
 												},
@@ -44088,7 +44213,8 @@
 																19.84
 															],
 															"line": 1256,
-															"media": "word/media/image48.svg"
+															"media": "word/media/image48.svg",
+															"paraId": "32F6F747"
 														}
 													]
 												},
@@ -44720,7 +44846,8 @@
 																19.84
 															],
 															"line": 1265,
-															"media": "word/media/image48.svg"
+															"media": "word/media/image48.svg",
+															"paraId": "45A458C5"
 														}
 													]
 												},
@@ -45325,7 +45452,8 @@
 																19.84
 															],
 															"line": 1273,
-															"media": "word/media/image48.svg"
+															"media": "word/media/image48.svg",
+															"paraId": "2F0E2020"
 														}
 													]
 												},
@@ -45564,7 +45692,8 @@
 																19.84
 															],
 															"line": 1279,
-															"media": "word/media/image48.svg"
+															"media": "word/media/image48.svg",
+															"paraId": "2DFE589F"
 														}
 													]
 												},
@@ -46170,7 +46299,8 @@
 																19.84
 															],
 															"line": 1287,
-															"media": "word/media/image48.svg"
+															"media": "word/media/image48.svg",
+															"paraId": "30EAADCE"
 														}
 													]
 												},
@@ -46557,7 +46687,8 @@
 																19.84
 															],
 															"line": 1294,
-															"media": "word/media/image48.svg"
+															"media": "word/media/image48.svg",
+															"paraId": "011A4863"
 														}
 													]
 												},

@@ -517,9 +517,11 @@ function inlineOf(
 			}
 		}
 	}
-	// A space belongs to neither mark: Word's bold and link runs carry their trailing or
-	// leading space ("**routine surveillance: **detected", "The[ Australian…]"); it moves
-	// to the plain run beside it.
+	// From Word the words are kept as Word has them, spaces and all: the round trip reads
+	// them back (decision 159). From a PDF, whose drawing has no runs of its own, a space
+	// belongs to neither mark ("**routine surveillance: **detected", "The[ Australian…]")
+	// and moves to the plain run beside it, and whitespace at the edges is the layout's.
+	if (g.word) return out.filter((n) => n.type !== 'text' || (n.text ?? '') !== '')
 	for (const [i, node] of out.entries()) {
 		if (node.type !== 'text' || !node.text) continue
 		const next = out[i + 1]
@@ -543,7 +545,6 @@ function inlineOf(
 			}
 		}
 	}
-	// Whitespace at the edges belongs to the layout, not the content.
 	const first = out[0]
 	if (first?.type === 'text' && first.text) first.text = first.text.replace(/^\s+/, '')
 	const last = out.at(-1)
@@ -642,11 +643,15 @@ const paragraphNode = (
 		instructionAsMark: options.markInstruction || !instruction,
 		allInstruction: options.markInstruction === true && instruction,
 	})
-	if (content.length === 0) return null
+	// An empty Word paragraph the reader keeps holds a bookmark: where a link lands. It
+	// stays a paragraph, as Word has it.
+	const bookmarked = g.word && p.runs.length === 0 && (p.anchors?.length ?? 0) > 0
+	if (content.length === 0 && !bookmarked) return null
 	const attrs = {
 		...(p.align === 'left' ? {} : { textAlign: p.align }),
 		...sourceAttr([p.paraId]),
 	}
+	if (content.length === 0) return { type: 'paragraph', attrs }
 	return Object.keys(attrs).length > 0
 		? { type: 'paragraph', attrs, content }
 		: { type: 'paragraph', content }
@@ -828,8 +833,13 @@ function blockNodes(
 					})
 				const [first] = images
 				if (!first) break
+				// The paragraph the figures were all of (decision 175).
+				const source = sourceAttr([row[0]?.paraId])
 				staged.push({
-					node: images.length === 1 ? first : { type: 'figureRow', content: images },
+					node:
+						images.length === 1
+							? { ...first, attrs: { ...first.attrs, ...source } }
+							: { type: 'figureRow', ...(source.source ? { attrs: source } : {}), content: images },
 					instruction: false,
 				})
 				break
@@ -983,6 +993,8 @@ function tableNode(rows: ClassifiedRow[], g: Grammar, mode: 'box' | 'real' = 'bo
 		...(source.source ? { attrs: source } : {}),
 		content: rows.map((r) => ({
 			type: 'tableRow',
+			// The Word row it was read from (decision 175).
+			...(r.row.paraId ? { attrs: { source: r.row.paraId } } : {}),
 			content: (mode === 'real' ? r.row.cells : r.cells).map((cell) => {
 				const blocks = blockNodes(
 					mode === 'real'
@@ -1391,11 +1403,37 @@ function groupResources(nodes: JsonNode[]): JsonNode[] {
 function splitAlternatives(rows: ClassifiedRow[]): ClassifiedRow[][] {
 	const groups: ClassifiedRow[][] = [[]]
 	for (const r of rows) {
-		if (r.kind === 'or') groups.push([])
-		else if ((r.option ?? 0) >= 2) groups.push([r])
+		if (r.kind === 'or') {
+			const group: ClassifiedRow[] = []
+			separatorOf.set(group, r)
+			groups.push(group)
+		} else if ((r.option ?? 0) >= 2) groups.push([r])
 		else groups.at(-1)?.push(r)
 	}
 	return groups.filter((gr) => gr.length > 0)
+}
+
+/** The "Or" row an alternative's rows follow, by the alternative's rows. */
+const separatorOf = new WeakMap<ClassifiedRow[], ClassifiedRow>()
+
+/** An "Or" row's provenance: the row and its paragraph, by Word's ids (decision 175). */
+const separatorIds = (r: ClassifiedRow | undefined): (string | undefined)[] =>
+	r ? [r.row.paraId, allParagraphs(r.cells[0]?.blocks ?? [])[0]?.paraId] : []
+
+/** An alternative: the "Or" that sets it apart from the one before it is Cancer
+ *  Australia's notation for the CMS's `variants`, not a block of its own, so its Word ids
+ *  are the alternative's provenance. */
+const variantNode = (
+	content: JsonNode[],
+	separator: (string | undefined)[],
+	fill = true,
+): JsonNode => {
+	const source = sourceAttr(separator)
+	return {
+		type: 'variant',
+		...(source.source ? { attrs: source } : {}),
+		content: content.length > 0 || !fill ? content : [{ type: 'paragraph' }],
+	}
 }
 
 function timeframeNodes(rows: ClassifiedRow[], g: Grammar): JsonNode[] {
@@ -1404,27 +1442,39 @@ function timeframeNodes(rows: ClassifiedRow[], g: Grammar): JsonNode[] {
 	const out: JsonNode[] = []
 	let current: {
 		carePoint: JsonNode[]
+		/** The Word paragraph the care point was read from. */
+		carePointSource?: string
 		alternatives: JsonNode[][]
+		/** The "Or" row before each alternative after the first, and its paragraph. */
+		separators: (string | undefined)[][]
 		/** The Word rows the care point was read from. */
 		rows: (string | undefined)[]
 	} | null = null
 	const flush = () => {
 		if (!current) return
 		g.stats.timeframes++
+		const separators = current.separators
 		const statements: JsonNode[] =
 			current.alternatives.length > 1
 				? [
 						{
 							type: 'variants',
-							content: current.alternatives.map((blocks) => ({ type: 'variant', content: blocks })),
+							content: current.alternatives.map((blocks, i) =>
+								variantNode(blocks, separators[i - 1] ?? [], false),
+							),
 						},
 					]
 				: (current.alternatives[0] ?? [{ type: 'paragraph' }])
 		if (current.alternatives.length > 1) g.stats.variants++
+		const pointSource = sourceAttr([current.carePointSource])
 		const carePoint: JsonNode =
 			current.carePoint.length > 0
-				? { type: 'carePoint', content: current.carePoint }
-				: { type: 'carePoint' }
+				? {
+						type: 'carePoint',
+						...(pointSource.source ? { attrs: pointSource } : {}),
+						content: current.carePoint,
+					}
+				: { type: 'carePoint', ...(pointSource.source ? { attrs: pointSource } : {}) }
 		const empty: JsonNode[] = [{ type: 'paragraph' }]
 		const source = sourceAttr(current.rows)
 		out.push({
@@ -1437,6 +1487,7 @@ function timeframeNodes(rows: ClassifiedRow[], g: Grammar): JsonNode[] {
 	for (const r of rows) {
 		if (r.kind === 'or') {
 			current?.alternatives.push([])
+			current?.separators.push(separatorIds(r))
 			current?.rows.push(r.row.paraId)
 			continue
 		}
@@ -1461,7 +1512,9 @@ function timeframeNodes(rows: ClassifiedRow[], g: Grammar): JsonNode[] {
 				// The care point keeps its marks: the template prints placeholders in it.
 				current = {
 					carePoint: inlineOf(lead.runs, g, { instructionAsMark: true }),
+					...(lead.paraId ? { carePointSource: lead.paraId } : {}),
 					alternatives: [[]],
+					separators: [],
 					rows: [r.row.paraId],
 				}
 				const rest = blockNodes(
@@ -1472,7 +1525,7 @@ function timeframeNodes(rows: ClassifiedRow[], g: Grammar): JsonNode[] {
 				continue
 			}
 		}
-		if (!current) current = { carePoint: [], alternatives: [[]], rows: [] }
+		if (!current) current = { carePoint: [], alternatives: [[]], separators: [], rows: [] }
 		current.rows.push(r.row.paraId)
 		current.alternatives.at(-1)?.push(
 			...blockNodes(
@@ -1701,10 +1754,9 @@ function boxNodes(rows: ClassifiedRow[], icons: (typeof ICONS)[number][], g: Gra
 			...boxContent(intro, g, kind),
 			{
 				type: 'variants',
-				content: groups.map((gr) => {
-					const nodes = boxContent(gr, g, kind)
-					return { type: 'variant', content: nodes.length > 0 ? nodes : [{ type: 'paragraph' }] }
-				}),
+				content: groups.map((gr) =>
+					variantNode(boxContent(gr, g, kind), separatorIds(separatorOf.get(gr))),
+				),
 			},
 		]
 	} else content = boxContent(rows, g, kind)
@@ -1738,16 +1790,30 @@ function iconRowsList(rows: TableRow[], g: Grammar, minItems = 1): JsonNode[] | 
 		row.cells.every((cell) => !cellHasText(cell) && cellFigures(cell).length === 0)
 	const live = rows.filter((row) => !isSpacer(row))
 	if (live.length === 0) return null
-	const items: { icon: Figure | null; label: Paragraph | null; blocks: Block[] }[] = []
+	const items: {
+		icon: Figure | null
+		label: Paragraph | null
+		blocks: Block[]
+		/** The Word rows the item was read from: its own, the rows its icon's cell spans, and
+		 *  the empty rows that set it apart from the next (decision 175). */
+		rows: (string | undefined)[]
+	}[] = []
 	let withIcon = 0
 	// Rows still covered by the last lead cell's row span continue its item (Word lays a
 	// long item's list out as cells of the rows beneath).
 	let covered = 0
-	for (const row of live) {
+	const spacersBefore: (string | undefined)[] = []
+	for (const row of rows) {
 		const last = items.at(-1)
+		if (isSpacer(row)) {
+			if (last) last.rows.push(row.paraId)
+			else spacersBefore.push(row.paraId)
+			continue
+		}
 		if (covered > 0 && last) {
 			covered--
 			last.blocks = [...last.blocks, ...row.cells.flatMap((cell) => cell.blocks)]
+			last.rows.push(row.paraId)
 			continue
 		}
 		if (row.cells.length < 2 || row.cells.length > 3) return null
@@ -1779,10 +1845,15 @@ function iconRowsList(rows: TableRow[], g: Grammar, minItems = 1): JsonNode[] | 
 		}
 		if (figures[0]) withIcon++
 		covered = Math.max(0, lead.rowSpan - 1)
-		items.push({ icon: figures[0] ?? null, label, blocks: text.blocks })
+		items.push({
+			icon: figures[0] ?? null,
+			label,
+			blocks: text.blocks,
+			rows: [...spacersBefore.splice(0), row.paraId],
+		})
 	}
 	if (withIcon * 2 < items.length || items.length < minItems) return null
-	return items.map(({ icon, label, blocks }) => {
+	return items.map(({ icon, label, blocks, rows: read }) => {
 		const content = blockNodes(blocks, g)
 		if (label) {
 			const lead = paragraphNode(
@@ -1797,6 +1868,7 @@ function iconRowsList(rows: TableRow[], g: Grammar, minItems = 1): JsonNode[] | 
 			attrs: {
 				kind: 'bullet',
 				icon: icon ? g.figureSrc(icon) : '',
+				...sourceAttr(read),
 			},
 			content,
 		}

@@ -352,6 +352,8 @@ class Reader {
 		const hasText = runs.some(
 			(r) => r.text.trim() !== '' || r.footnote !== null || r.endnote !== null,
 		)
+		// A paragraph that holds only figures is read as them: they carry its id.
+		if (!hasText && paraId) for (const f of state.figures) f.paraId = paraId
 
 		if (isHeading && runs.some((r) => r.text.trim() !== '')) {
 			// A soft return in a heading breaks the heading's own line (the title's "Optimal
