@@ -19,8 +19,9 @@
  * Column names come from the drizzle schema, never typed by hand here.
  */
 
+import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { getTableColumns, getTableName } from 'drizzle-orm'
 import { getTableConfig, type SQLiteTable } from 'drizzle-orm/sqlite-core'
 import { withAuthorYears } from '../src/content/author-year.ts'
@@ -31,6 +32,7 @@ import * as schema from '../src/db/schema.ts'
 import { redraftReadOptions } from '../src/ingest/corrections.ts'
 import { readDocxComments } from '../src/ingest/docx-comments.ts'
 import { type CommentInsert, importDocx } from '../src/ingest/import-docx.ts'
+import { reimportPlan } from '../src/ingest/reimport.ts'
 import { LEGACY_PATHWAYS, type LegacyFamily, type LegacyPathway } from '../src/legacy/catalogue.ts'
 import { type LegacyImport, mapLegacy } from '../src/legacy/map-legacy.ts'
 import { searchText } from '../src/server/search-index.ts'
@@ -270,6 +272,137 @@ const REDRAFTS: Readonly<Record<string, string>> = {
 }
 const repoDir = join(appDir, '..', '..')
 
+/**
+ * RE-IMPORT (I-1, I-2): `seed-legacy.ts <slug> --reimport <newer.docx> [--remote]`. The
+ * newer Word draft is imported as the first was, and compared with the pathway's draft as it
+ * stands in the database (local, or the deployed one with --remote): a row nobody has touched
+ * since the last import takes the newer draft, a row the team has worked on keeps the team's
+ * work (the report names it where the newer draft changed it too), new comments and
+ * references come in, and the report says what moved, block by block
+ * (.wrangler/seed/reimport-<slug>.json). Nothing else is written: the document, its
+ * organisation and its versions stay as they are.
+ */
+const reimportAt = args.indexOf('--reimport')
+const reimportFile = reimportAt > 0 ? (args[reimportAt + 1] ?? null) : null
+if (reimportFile && targets.length !== 1) {
+	console.error('a re-import names one pathway and its newer Word draft')
+	process.exit(2)
+}
+const database = args.includes('--remote') ? '--remote' : '--local'
+/** Rows of the database, read through wrangler as the seeds' SQL is applied. */
+function queryDb<T>(sql: string): T[] {
+	const out = execFileSync(
+		'pnpm',
+		['exec', 'wrangler', 'd1', 'execute', 'ocp-cms-d1', database, '--json', '--command', sql],
+		{
+			cwd: appDir,
+			encoding: 'utf8',
+			maxBuffer: 512 * 1024 * 1024,
+			stdio: ['ignore', 'pipe', 'ignore'],
+		},
+	)
+	return (JSON.parse(out) as { results: T[] }[])[0]?.results ?? []
+}
+
+/** What a re-import writes over the draft as it stands, and its report. */
+function reimport(result: LegacyImport, comments: CommentInsert[]) {
+	const documentId = result.document.id
+	const rows = queryDb<{
+		id: string
+		address: string
+		title: string | null
+		hidden: number
+		layers_json: string | null
+		body_json: string | null
+		updated_at: number | null
+	}>(
+		`SELECT id, address, title, hidden, layers_json, body_json, updated_at FROM sections WHERE document_id = ${q(documentId)}`,
+	)
+	if (rows.length === 0)
+		throw new Error(`${result.document.slug} has no draft in the database to re-import over`)
+	// Every row an import writes carries its stamp; an edit only moves a row's clock on.
+	const stamps = rows.flatMap((r) => (r.updated_at === null ? [] : [r.updated_at]))
+	const importedAt = Math.min(...stamps)
+	const plan = reimportPlan({
+		current: rows.map((r) => ({
+			id: r.id,
+			address: r.address,
+			title: r.title,
+			hidden: r.hidden === 1,
+			layersJson: r.layers_json ? JSON.parse(r.layers_json) : null,
+			bodyJson: r.body_json ? JSON.parse(r.body_json) : null,
+			updatedAt: r.updated_at,
+		})),
+		next: result.sections.map((s) => ({
+			id: s.id,
+			address: s.address,
+			title: s.title ?? null,
+			hidden: s.hidden ?? false,
+			layersJson: s.layersJson ?? null,
+			bodyJson: s.bodyJson ?? null,
+			updatedAt: null,
+		})),
+		importedAt,
+		subject: result.document.subject,
+		comments: {
+			current: queryDb<{ import_key: string; resolved_at: number | null }>(
+				`SELECT import_key, resolved_at FROM comments WHERE document_id = ${q(documentId)} AND import_key LIKE 'docx:%'`,
+			).map((c) => ({ key: c.import_key, resolved: c.resolved_at !== null })),
+			next: comments.map((c) => ({ key: c.importKey ?? '', resolved: !!c.resolvedAt })),
+		},
+		references: {
+			current: queryDb<{ id: string }>(
+				`SELECT id FROM "references" WHERE document_id = ${q(documentId)}`,
+			).map((r) => r.id),
+			next: result.references.map((r) => r.id),
+		},
+	})
+	const byId = new Map(result.sections.map((s) => [s.id, s]))
+	for (const move of plan.sections) {
+		if (move.action === 'kept') continue
+		const row = byId.get(move.id)
+		if (!row) {
+			statements.push(
+				`UPDATE sections SET hidden = 1, migration_note = 'no longer in the Word draft: confirm, or show it again' WHERE id = ${q(move.id)};`,
+			)
+			continue
+		}
+		if (row.bodyJson) parseBody(row.bodyJson)
+		statements.push(...insert(schema.sections, row))
+		statements.push(`DELETE FROM section_search WHERE section_id = ${q(row.id)};`)
+		const words =
+			row.ownership === 'owned' ? (row.bodyJson ?? null) : ownWords(row.layersJson ?? null)
+		if (words)
+			statements.push(
+				`INSERT INTO section_search (section_id, document_id, title, body) VALUES (${q(row.id)}, ${q(documentId)}, ${q([row.printedNumber, row.title].filter(Boolean).join(' '))}, ${q(searchText(words).slice(0, 60_000))});`,
+			)
+		statements.push(`DELETE FROM section_origins WHERE section_id = ${q(row.id)};`)
+		for (const o of result.origins)
+			if (o.sectionId === row.id) statements.push(...insert(schema.sectionOrigins, o))
+	}
+	const added = new Set(plan.comments.added)
+	for (const c of comments)
+		if (c.importKey && added.has(c.importKey)) statements.push(...insert(schema.comments, c))
+	for (const key of plan.comments.resolved) {
+		const c = comments.find((x) => x.importKey === key)
+		statements.push(
+			`UPDATE comments SET resolved_at = ${q(c?.resolvedAt ?? new Date())}, resolved_by = ${q(c?.resolvedBy ?? null)} WHERE import_key = ${q(key)};`,
+		)
+	}
+	const newRefs = new Set(plan.references.added)
+	for (const r of result.references)
+		if (newRefs.has(r.id)) statements.push(...insert(schema.references, r))
+	const outDir = join(appDir, '.wrangler', 'seed')
+	mkdirSync(outDir, { recursive: true })
+	const reportPath = join(outDir, `reimport-${result.document.slug}.json`)
+	writeFileSync(reportPath, `${JSON.stringify(plan, null, '\t')}\n`)
+	const count = (action: string) => plan.sections.filter((m) => m.action === action).length
+	console.log(
+		`${result.document.slug}: re-import — ${count('updated')} sections updated, ${count('added')} added, ${count('hidden')} hidden, ${count('shown')} shown, ${count('kept')} kept as the team left them (the newer draft changed them too), ${plan.unchanged} unchanged; ` +
+			`${plan.sections.reduce((n, m) => n + m.blocks.length, 0)} blocks moved; comments +${plan.comments.added.length} −${plan.comments.removed.length} (${plan.comments.resolved.length} newly resolved); references +${plan.references.added.length} −${plan.references.removed.length} → ${reportPath}`,
+	)
+}
+
 for (const pathway of targets) {
 	const core = cores.get(pathway.audience)
 	if (!core) throw new Error(`no core mapping for ${pathway.audience}`)
@@ -283,7 +416,13 @@ for (const pathway of targets) {
 		actorId: ACTOR,
 	})
 	const redraftFile = REDRAFTS[pathway.pathwaySlug]
-	const redraftPath = redraftFile ? join(repoDir, redraftFile) : null
+	const redraftPath = reimportFile
+		? resolve(reimportFile)
+		: redraftFile
+			? join(repoDir, redraftFile)
+			: null
+	if (reimportFile && !(redraftPath && existsSync(redraftPath)))
+		throw new Error(`no Word draft at ${reimportFile}`)
 	let comments: CommentInsert[] = []
 	let drafted = migrated
 	if (redraftPath && existsSync(redraftPath)) {
@@ -322,6 +461,10 @@ for (const pathway of targets) {
 		)
 	}
 	const result = await withHashes(drafted)
+	if (reimportFile) {
+		reimport(result, comments)
+		continue
+	}
 	emit(result)
 	// The redraft's comments, as threads (V-6): an earlier import's go first.
 	statements.push(
@@ -347,7 +490,7 @@ for (const pathway of targets) {
 // catalogue leaves its old document behind — but only one never finalised (its
 // organisation still the placeholder); sections, versions and the rest cascade.
 // Pathways only: the core documents wait on a placeholder too (`pending:central`).
-if (which === 'all')
+if (which === 'all' && !reimportFile)
 	statements.push(
 		`DELETE FROM documents WHERE kind = 'pathway' AND org_id LIKE 'pending:%' AND id NOT IN (${written.map(q).join(', ')});`,
 	)
@@ -356,6 +499,8 @@ const outDir = join(appDir, '.wrangler', 'seed')
 mkdirSync(outDir, { recursive: true })
 const outFlag = args.indexOf('--out')
 const target =
-	outFlag > 0 && args[outFlag + 1] ? args[outFlag + 1] : join(outDir, `legacy-${which}.sql`)
+	outFlag > 0 && args[outFlag + 1]
+		? args[outFlag + 1]
+		: join(outDir, reimportFile ? `reimport-${which}.sql` : `legacy-${which}.sql`)
 writeFileSync(target, `${statements.join('\n')}\n`)
 console.log(`${statements.length} statements → ${target}`)
