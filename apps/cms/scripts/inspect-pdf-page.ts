@@ -5,9 +5,10 @@
  * the link each Link element resolves to; then the page's painted paths by colour and
  * kind, and its link annotations.
  *
- *   pnpm exec tsx scripts/inspect-pdf-page.ts template/2026/source/Attachment-B-….pdf 13
+ *   pnpm exec tsx scripts/inspect-pdf-page.ts legacy/source/colorectal-cancer-2nd-edition.pdf 13
  *
- * For checking what the source actually carries before deciding how to extract it.
+ * For checking what a published edition's PDF actually carries before deciding how the
+ * layout reader should read it (the templates are read from Word).
  */
 
 import {

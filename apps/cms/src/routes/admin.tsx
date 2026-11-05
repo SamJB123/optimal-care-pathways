@@ -204,7 +204,7 @@ function AdminPage() {
 												<Link {...publishedLink(core.slug)}>The published page</Link>
 											</Show>
 											<Link {...suggestionsLink(core.id)}>Suggestions from pathways</Link>
-											<Link {...fidelityLink(core.id)}>Against the template PDF</Link>
+											<Link {...fidelityLink(core.id)}>Against the template source</Link>
 										</span>
 									</li>
 								)}

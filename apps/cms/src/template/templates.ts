@@ -147,10 +147,6 @@ export function templateByKey(key: string): TemplateInfo {
 	return found
 }
 
-/** Where a template's rendered figures live, as a URL path the app serves statically. */
-export const figureUrl = (key: string, page: number, index: number): string =>
-	`/template-figures/${key}/p${page}-${index}.png`
-
 /** Where a Word template's embedded figure is served: its own file, under the template's
  *  figure folder ("word/media/image30.png" → "/template-figures/<key>/image30.png"). */
 export const mediaUrl = (key: string, media: string): string =>

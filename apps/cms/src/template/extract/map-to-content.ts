@@ -27,7 +27,7 @@ import type { ColorFamily, JsonMark, JsonNode } from '#/content/schema.ts'
 import type { Ownership } from '#/db/schema.ts'
 import { addressSegment } from '../../lib/outline.ts'
 import type { DocumentRow, ReferenceRow, SectionRow, SeedResult, TemplateRow } from '../rows.ts'
-import { figureUrl, mediaUrl, type TemplateInfo } from '../templates.ts'
+import { mediaUrl, type TemplateInfo } from '../templates.ts'
 import {
 	type HyperlinkOccurrence,
 	type HyperlinkTargets,
@@ -738,9 +738,11 @@ function blockNodes(
 				const images = row
 					.filter((figure) => options.keepIcons || !isIcon(figure))
 					.filter((figure) => !/\.(emf|wmf)$/i.test(figure.media ?? ''))
-					.map((figure): JsonNode => {
+					.flatMap((figure): JsonNode[] => {
+						const src = g.figureSrc(figure)
+						if (!src) return []
 						g.stats.figures++
-						return { type: 'image', attrs: { src: g.figureSrc(figure), alt: figure.alt } }
+						return [{ type: 'image', attrs: { src, alt: figure.alt } }]
 					})
 				const [first] = images
 				if (!first) break
@@ -767,7 +769,17 @@ interface ClassifiedRow {
 	icon: (typeof ICONS)[number] | null
 	/** The cells that carry content (icon-only cells removed). */
 	cells: TableCell[]
+	/** An instruction row that opens a numbered alternative ("Option 2: Use the copy below
+	 *  if …"): the October templates' way of writing an "Or". */
+	option?: number
 }
+
+/** "Option 2:", "Option 3 –": the number of the alternative an instruction row opens. */
+const OPTION_ROW = /^\s*Option\s+(\d+)\b/i
+
+/** Icons that head a box with its title ("Find out more", "See also", a checklist), unlike
+ *  the pen (whose row is guidance) and the stopwatch (whose rows are care points). */
+const TITLED_ICONS = new Set(['resources', 'seeAlso', 'actions', 'communication', 'considerations'])
 
 const cellText = (cell: TableCell) =>
 	plainText(allParagraphs(cell.blocks).flatMap((p) => p.runs)).trim()
@@ -818,8 +830,22 @@ function classifyRow(
 		paragraphs.every((p) => isInstructionParagraph(p, g)) &&
 		!only.blocks.some((b) => b.kind === 'list' && b.items.some((i) => i.marker === 'check'))
 	) {
-		return { row, kind: 'instruction', icon, cells }
+		const option = Number(OPTION_ROW.exec(textOnly)?.[1] ?? 0)
+		return { row, kind: 'instruction', icon, cells, ...(option > 0 ? { option } : {}) }
 	}
+	// A box's title beside its icon, printed light ("Find out more" on pale blue in the
+	// October templates, where July printed it as a dark band): its band, not a group
+	// header among its entries.
+	if (
+		icon &&
+		TITLED_ICONS.has(icon.kind) &&
+		only.background !== null &&
+		only.blocks.length === 1 &&
+		paragraphs.length === 1 &&
+		textOnly.split(/\s+/).length <= 6 &&
+		!/[.!?]$/.test(textOnly)
+	)
+		return { row, kind: 'icon-band', icon, cells }
 	return { row, kind: 'content', icon, cells }
 }
 
@@ -886,7 +912,11 @@ const isGroupHeader = (r: ClassifiedRow, rows: ClassifiedRow[]): boolean => {
 	if (contentRows.every((x) => x.cells[0]?.background === cell.background)) return false
 	const paragraphs = cell.blocks.filter((b): b is Paragraph => b.kind === 'paragraph')
 	if (paragraphs.length !== 1 || cell.blocks.length !== 1) return false
-	const text = plainText(paragraphs[0]?.runs ?? []).trim()
+	const runs = paragraphs[0]?.runs ?? []
+	const text = plainText(runs).trim()
+	// A row with an address, linked or in an author's note ("Malnutrition screening tool
+	// <hyperlink https://…>"), is an entry, never a group's name.
+	if (runs.some((r) => r.link) || HYPERLINK_NOTE.test(text)) return false
 	// A header names a group; a statement ends in a full stop.
 	return text.split(/\s+/).length <= 14 && !/[.!?]$/.test(text)
 }
@@ -1158,11 +1188,14 @@ function groupResources(nodes: JsonNode[]): JsonNode[] {
 	return out
 }
 
-/** Rows split by "Or" rows → alternatives. */
+/** Rows split into alternatives: at an "Or" row (dropped), and at an instruction row that
+ *  opens a second or later option ("Option 2: Use the copy below if …", kept as that
+ *  alternative's guidance). "Option 1" stays with what comes before it. */
 function splitAlternatives(rows: ClassifiedRow[]): ClassifiedRow[][] {
 	const groups: ClassifiedRow[][] = [[]]
 	for (const r of rows) {
 		if (r.kind === 'or') groups.push([])
+		else if ((r.option ?? 0) >= 2) groups.push([r])
 		else groups.at(-1)?.push(r)
 	}
 	return groups.filter((gr) => gr.length > 0)
@@ -1364,9 +1397,11 @@ function boxSegmentNodes(rows: ClassifiedRow[], g: Grammar): JsonNode[] {
 		// statement.
 		if (allParagraphs(cell.blocks).some((p) => isInstructionParagraph(p, g))) return false
 		if (isGroupHeader(r, rows)) return false
+		// White is no shade: Word sets it on a Find out more box's entry rows (October).
 		return (
 			background !== headingBackground &&
 			luminance(background) >= 0.45 &&
+			luminance(background) < 0.97 &&
 			shadedRows(background) === 1
 		)
 	}
@@ -1960,10 +1995,9 @@ export function mapTemplate(input: MapInput): MappedTemplate {
 		),
 		referenceId: (n) => id('reference', `core:${template.kind}:${n}`),
 		footnotes: model.footnotes,
-		figureSrc: (figure) =>
-			figure.media
-				? mediaUrl(template.key, figure.media)
-				: figureUrl(template.key, figure.page, figureIndex.get(figure) ?? 0),
+		// A template's figure is its Word file's own image; one without (an external link
+		// the reader warned of) has nothing to show.
+		figureSrc: (figure) => (figure.media ? mediaUrl(template.key, figure.media) : ''),
 		stats,
 		figureIndex,
 		notedResources: new Set(),

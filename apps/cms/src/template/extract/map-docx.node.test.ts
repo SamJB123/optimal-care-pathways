@@ -9,7 +9,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { beforeAll, describe, expect, it } from 'vitest'
-import type { JsonNode } from '#/content/schema.ts'
+import { type JsonNode, parseBody } from '#/content/schema.ts'
 import { TEMPLATE_ISSUE, templateByKey } from '../templates.ts'
 import { type MappedTemplate, mapTemplate } from './map-to-content.ts'
 import { readDocx } from './read-docx.ts'
@@ -150,5 +150,203 @@ describe('stage two from Word: the October drafts mapped to the content schema',
 			'Health service characteristics: considerations for this population group',
 		)
 		expect(cancer.references.length).toBe(114)
+	})
+})
+
+/**
+ * The mapper's grammar on the October cancer template: what the July PDF test pinned
+ * page by page (boxes, alternatives, placeholders, timeframes, the snapshot, notes and
+ * citations, figure rows, Find out more), held against the Word source.
+ */
+describe('the grammar of the October cancer template', () => {
+	const body = (address: string): JsonNode[] => at(cancer, address).bodyJson.content ?? []
+	const find = (list: JsonNode[], type: string): JsonNode[] => {
+		const out: JsonNode[] = []
+		const walk = (n: JsonNode) => {
+			if (n.type === type) out.push(n)
+			for (const c of n.content ?? []) walk(c)
+		}
+		for (const n of list) walk(n)
+		return out
+	}
+	const textOf = (list: JsonNode[]): string => {
+		let out = ''
+		const walk = (n: JsonNode) => {
+			if (n.type === 'text') out += n.text ?? ''
+			for (const c of n.content ?? []) walk(c)
+		}
+		for (const n of list) walk(n)
+		return out
+	}
+	const marked = (list: JsonNode[], mark: string): string[] =>
+		find(list, 'text')
+			.filter((n) => n.marks?.some((m) => m.type === mark))
+			.map((n) => n.text ?? '')
+
+	it('reads a pen box as a developer box, its prompt as guidance, its key table kept', () => {
+		const epidemiology = body('about-this-cancer/epidemiology-and-burden-of-disease')
+		const [box] = find(epidemiology, 'box')
+		expect(box?.attrs).toEqual({ kind: 'developer', icon: 'pen', family: '', variant: 'soft' })
+		expect(textOf(find(box ? [box] : [], 'guidance').slice(0, 1))).toMatch(/^Complete the boxes/)
+		const [table] = find(epidemiology, 'table')
+		expect(table?.content?.length).toBe(6)
+		expect(textOf(find(table ? [table] : [], 'tableHeaderCell'))).toContain('Incidence')
+	})
+
+	it('addresses steps and numbered sections, and knows which the pathway writes', () => {
+		expect(at(cancer, '1').title).toBe('Prevention, screening and early detection')
+		expect(at(cancer, '1').printedNumber).toBe('Step 1')
+		expect(at(cancer, '1.1.1').parentId).toBe(at(cancer, '1.1').id)
+		expect(at(cancer, '1.1').parentId).toBe(at(cancer, '1').id)
+		expect(at(cancer, '1.1.1').pathwayOwnership).toBe('owned')
+		expect(at(cancer, '1.1').pathwayOwnership).toBe('shared')
+	})
+
+	it('reads October’s "Option 2:" rows as alternatives, as it reads "Or" rows', () => {
+		// 1.1.1: the box's prompt (with Option 1's), then two alternatives; the second opens
+		// with its own prompt.
+		const [box] = find(body('1.1.1'), 'box')
+		expect(box?.content?.map((n) => n.type)).toEqual(['guidance', 'variants'])
+		expect(textOf(box?.content?.slice(0, 1) ?? [])).toMatch(/Option 1:/)
+		const [variants] = find(box ? [box] : [], 'variants')
+		expect(variants?.content).toHaveLength(2)
+		expect(textOf(variants?.content?.[0]?.content?.slice(0, 1) ?? [])).toBe(
+			'Risk factors for [cancer type] include:',
+		)
+		const second = variants?.content?.[1]?.content ?? []
+		expect(second[0]?.type).toBe('guidance')
+		expect(textOf(second.slice(0, 1))).toMatch(/^Option 2:/)
+		expect(textOf(second.slice(1, 2))).toBe('The causes of [cancer type] are not fully understood.')
+		// "Or" rows: 1.1.3 offers three, 4.2 two.
+		expect(find(body('1.1.3'), 'variants')[0]?.content).toHaveLength(3)
+		const [prehab] = find(body('4.2'), 'variants')
+		expect(textOf(prehab?.content?.[1]?.content ?? [])).toBe(
+			'Prehabilitation is not relevant for [cancer type].',
+		)
+		expect(cancer.stats.variants).toBe(9)
+	})
+
+	it('marks the yellow highlight as placeholders, and the prompt as guidance', () => {
+		expect(marked(body('snapshot-of-optimal-timeframes'), 'placeholder')).toContain(
+			'[insert OCP name]',
+		)
+		expect(marked(body('2.3'), 'placeholder')).toContain('[insert timeframe]')
+		const summary = body('4.3.1')
+		expect(marked(summary, 'placeholder')).toEqual(
+			expect.arrayContaining(['Surgery', '[cancer type]']),
+		)
+		expect(marked(summary, 'placeholder').some((p) => p.startsWith('Select from the list'))).toBe(
+			false,
+		)
+		expect(textOf(find(summary, 'guidance'))).toContain(
+			'Select from the list of treatment modalities',
+		)
+		expect(marked(body('3.2.2'), 'placeholder')).toContain(
+			'liquid biopsy / circulating tumour DNA (ctDNA).',
+		)
+		expect(marked(body('3.4'), 'placeholder')).toEqual([
+			'[Insert scale/s relevant to [cancer type] such as the Eastern Cooperative Oncology Group (ECOG) scale]',
+		])
+	})
+
+	it('reads the stopwatch rows as timeframes, one per care point, in their developer box', () => {
+		const timeframes = find(body('4.3.1'), 'timeframe')
+		const carePoints = timeframes.map((t) => t.content?.[0]).filter((n) => n !== undefined)
+		expect(carePoints.map((c) => c.type)).toEqual(['carePoint', 'carePoint'])
+		expect(carePoints.map((c) => textOf([c]))).toEqual([
+			'Timeframe for treatment',
+			'Timeframe for [treatment modality]',
+		])
+		expect(marked(timeframes.slice(0, 1), 'placeholder')).toEqual([
+			'[timeframe]',
+			'[specialist referral, multidisciplinary team meeting]',
+		])
+		const signs = body('2.1')
+		const boxed = find(signs, 'box').filter((b) => find(b.content ?? [], 'timeframe').length > 0)
+		expect(boxed.map((b) => b.attrs?.kind)).toEqual(['developer'])
+		expect(find(signs, 'timeframe').length).toBe(find(boxed, 'timeframe').length)
+	})
+
+	it('replaces the snapshot table with the derived node, keeping its prompt and its note', () => {
+		const snapshot = body('snapshot-of-optimal-timeframes')
+		expect(find(snapshot, 'table')).toEqual([])
+		expect(snapshot.at(-1)?.type).toBe('timeframeSnapshot')
+		expect(find(snapshot, 'box').map((b) => b.attrs?.kind)).toEqual(['developer', 'callout'])
+	})
+
+	it('keeps a checklist box whole, and a pen box with no content of its own out', () => {
+		const actions = find(body('3.2.1'), 'box').filter((b) => b.attrs?.kind === 'actions')
+		expect(actions).toHaveLength(1)
+		const checks = find(actions, 'list').filter((l) => l.attrs?.kind === 'check')
+		expect(checks).toHaveLength(7)
+		expect(textOf(checks.slice(-1))).toMatch(/^Document all discussions/)
+		const emptyPen = find(body('4'), 'box').filter(
+			(b) => b.attrs?.kind === 'developer' && (b.content ?? []).every((c) => c.type === 'guidance'),
+		)
+		expect(emptyPen).toEqual([])
+	})
+
+	it('keeps footnotes as atoms carrying their note', () => {
+		expect(cancer.stats.footnotes).toBe(3)
+		const notes = find(body('1.1.1'), 'footnote')
+		expect(notes.map((n) => n.attrs?.text)).toContain(
+			'Not all risk factors are relevant for all cancer types',
+		)
+	})
+
+	it('keeps icons drawn in one paragraph together as a figure row, label centred', () => {
+		const [grid] = find(body('about-optimal-care-pathways/using-optimal-care-pathways'), 'columns')
+		expect(grid?.content).toHaveLength(3)
+		const first = grid?.content?.[0]?.content ?? []
+		expect(first[0]?.type).toBe('figureRow')
+		expect(find(first, 'image').map((n) => n.attrs?.alt)).toEqual([
+			'Doctor male with solid fill',
+			'Doctor female with solid fill',
+		])
+		expect(textOf(first.slice(-1))).toBe('Health professionals')
+		expect(first.at(-1)?.attrs?.textAlign).toBe('center')
+	})
+
+	it('reads a Find out more box: its title its band, group rows sub-bands, the rest entries', () => {
+		const trials = body('find-out-more/step-4-treatment/clinical-trials')
+		const banners = find(trials, 'banner')
+		// October prints the title light, beside its icon; it is still the box's band.
+		expect(banners[0]?.attrs?.tone).toBeUndefined()
+		expect(textOf(banners.slice(0, 1))).toBe('Find out more')
+		expect(banners.filter((b) => b.attrs?.tone === 'sub').map((b) => textOf([b]))).toEqual(
+			expect.arrayContaining([
+				'Teletrials and decentralised trials',
+				'Interpreters and clinical trials',
+			]),
+		)
+		expect(find(trials, 'resource').map((n) => n.attrs?.title)).toEqual(
+			expect.arrayContaining([
+				'NSW Regional Cancer Research Network',
+				'Regional Trials Network Victoria',
+			]),
+		)
+		// An entry whose address is an author's note is an entry, not a group's name.
+		expect(
+			find(body('find-out-more/supportive-care/supportive-care-screening-tools'), 'resource').map(
+				(n) => n.attrs?.title,
+			),
+		).toEqual(expect.arrayContaining(['HEEADSS assessment', 'Malnutrition screening tool']))
+		// A box of one entry on a white row is one box (no callout split off).
+		const protocols = principles.sections.find(
+			(s) => s.address === 'find-out-more/treatment-protocols',
+		)?.bodyJson.content
+		expect(find(protocols ?? [], 'box')).toHaveLength(1)
+		expect(find(protocols ?? [], 'resource').map((n) => n.attrs?.title)).toEqual([
+			'eviQ: Cancer treatments online',
+		])
+	})
+
+	it('emits a valid, non-empty body for every section of every template', () => {
+		for (const m of [cancer, population, principles])
+			for (const s of m.sections) {
+				expect(s.bodyJson.type).toBe('doc')
+				expect((s.bodyJson.content ?? []).length).toBeGreaterThan(0)
+				expect(() => parseBody(s.bodyJson)).not.toThrow()
+			}
 	})
 })

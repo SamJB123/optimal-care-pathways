@@ -67,7 +67,7 @@ export type TemplateKind = (typeof TEMPLATE_KINDS)[number]
  *  for a kind follows its template; a pathway pins the template it was seeded from and
  *  moves to a newer one only by an explicit, reported migration. */
 export const templates = sqliteTable('templates', {
-	id: text('id').primaryKey(), // e.g. 'cancer-2026-07'
+	id: text('id').primaryKey(), // e.g. 'cancer-2026-10'
 	kind: text('kind').$type<TemplateKind>().notNull(),
 	/** As printed: 'Public consultation draft, July 2026'. */
 	label: text('label').notNull(),

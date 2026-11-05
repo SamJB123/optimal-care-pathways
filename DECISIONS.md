@@ -37,7 +37,9 @@ was consciously decided here.
   pathways; a Jan-2020 family — CUP, cervical, sarcoma — on an older template;
   population pathways = same design + decorative art). The 3 new template PDFs
   (Attachment A Principles 40 pp, B cancer 88 pp, C population 91 pp) are tagged Word
-  exports. Legacy citations are author–year against alphabetical reference lists.
+  exports. (Those were the July drafts, removed by 160; the templates are now the
+  October Word files, 159.) Legacy citations are author–year against alphabetical
+  reference lists.
   Pages 7–10 of each legacy pathway ARE the Quick Reference Guide.
 
 ## Foundations
@@ -306,13 +308,19 @@ Formatting, accuracy and structure are "a really, really high priority"; visual 
      (Superseded by 167: each step's own Research and clinical trials section.)
 155. Communication with patients/carers/families → each step's supportive care;
      communication with the GP → the step's shared GP section as a v1 divergence.
+     (No v1 since 166: the GP's text stays in the print, joined by its origin to the
+     step's primary healthcare provider section, 3.6, 4.6, 5.4, 6.9, 7.2.4.)
 156. Standing homes (evaluated before title matching): Prehabilitation→4.2,
      Rehabilitation→N/supportive-care, Fertility→3/supportive-care, Treatment
      intent→4.1, Responsibilities of team members + Key considerations beyond
      treatment→3.5.1, Supportive therapies→4/supportive-care, Signs and symptoms of
      relapsed…→6.1, Managing relapsed…→6.4, Step 6 "Treatment"→6.4. (July homes;
-     superseded by 167.)
-157. Step intros = a v1 divergence of `N`.
+     superseded by 167. On October, 2026-11-05: Signs and symptoms of relapsed…→6.2,
+     Managing relapsed…→6.4, Step 6 "Treatment"→6.5, the rest as above; research needs no
+     home, each step having its own section.)
+157. Step intros = a v1 divergence of `N`. (No v1 since 166: the edition's step intro
+     stays in the print, joined to `N` by its origin; the draft starts on the core
+     introduction.)
 - SHARED vs OWNED RULE: a template section is owned iff it holds green instruction text,
   a yellow placeholder or a pen icon (the template's own legend: "Black text is core
   content that cannot be edited"). (Superseded by 161: those signals mark slots, not

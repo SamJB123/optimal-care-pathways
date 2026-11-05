@@ -72,6 +72,8 @@ function ReviewPage() {
 	const search = Route.useSearch()
 	const eager = () => search().eager ?? false
 	const pdfUrl = () => `/template-sources/${data().sourceFile}`
+	// The October templates are read from Word (decision 159): no pages to show.
+	const isPdf = () => /\.pdf$/i.test(data().sourceFile)
 	// The contents list is the PDF's own furniture, not a section to check (at the top of
 	// a template, or inside its first part).
 	const bands = createMemo(() =>
@@ -241,11 +243,22 @@ function ReviewPage() {
 							<div class="ocp-review-text">
 								<header class="ocp-review-header">
 									<h1>{data().document.title}</h1>
-									<p>
-										Each section as the CMS holds it, beside the page it was extracted from in{' '}
-										<code>{data().sourceFile}</code>
-										{data().pageCount ? ` (${data().pageCount} pages)` : ''}.
-									</p>
+									<Show
+										when={isPdf()}
+										fallback={
+											<p>
+												Each section as the CMS holds it, read from the Word file{' '}
+												<code>{data().sourceFile}</code>. Word has no pages: its own paragraphs are
+												to show beside each section.
+											</p>
+										}
+									>
+										<p>
+											Each section as the CMS holds it, beside the page it was extracted from in{' '}
+											<code>{data().sourceFile}</code>
+											{data().pageCount ? ` (${data().pageCount} pages)` : ''}.
+										</p>
+									</Show>
 								</header>
 								<SelectControl
 									class="ocp-review-jump"
@@ -295,7 +308,13 @@ function ReviewPage() {
 							</p>
 							<Show
 								when={pages().length > 0}
-								fallback={<p class="ocp-muted">No template page is recorded for this section.</p>}
+								fallback={
+									<p class="ocp-muted">
+										{isPdf()
+											? 'No template page is recorded for this section.'
+											: 'Read from Word, which has no pages; the source paragraphs are to show here.'}
+									</p>
+								}
 							>
 								<PdfPages url={pdfUrl()} pages={pages()} width={PAGE_WIDTH} eager={eager()} />
 							</Show>
