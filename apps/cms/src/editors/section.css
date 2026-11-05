@@ -229,6 +229,17 @@ sup[data-ocp="citation"]::before {
 	color: var(--ui-ink);
 }
 
+/* Text Word turns on its side in a cell: a layout grid's side labels. */
+.ocp-body :is(th, td)[data-text-direction] {
+	writing-mode: vertical-rl;
+	vertical-align: middle;
+	text-align: center;
+}
+
+.ocp-body :is(th, td)[data-text-direction="up"] {
+	transform: rotate(180deg);
+}
+
 /* An icon-and-text row (decision 59): the list item's glyph replaces the bullet. A
    bullet item has no marker element (the bullet is its list-style), so the glyph is
    drawn by the item itself, in the gutter the list leaves for the bullet. */

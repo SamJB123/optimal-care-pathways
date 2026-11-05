@@ -1166,12 +1166,23 @@ function tableNode(rows: ClassifiedRow[], g: Grammar, mode: 'box' | 'real' = 'bo
 				// margin, and without the line the cell has no place for the caret and no
 				// height of its own.
 				const promptOnly = blocks.length > 0 && blocks.every((b) => b.type === 'guidance')
+				// The width Word sets the cell at, as the editor keeps a column's (px at 96 dpi, a
+				// twentieth of a point each fifteenth of a pixel), shared by the columns it spans.
+				const colwidth =
+					g.word && cell.width
+						? Array.from({ length: cell.colSpan }, () =>
+								Math.round((cell.width ?? 0) / 15 / cell.colSpan),
+							)
+						: null
 				return {
 					type: header ? 'tableHeaderCell' : 'tableCell',
 					attrs: {
 						colspan: cell.colSpan,
 						rowspan: cell.rowSpan,
+						...(colwidth ? { colwidth } : {}),
 						...(background ? { background } : {}),
+						// Text Word turns on its side in the cell.
+						...(g.word && cell.direction ? { textDirection: cell.direction } : {}),
 					},
 					content: blocks.length === 0 || promptOnly ? [...blocks, { type: 'paragraph' }] : blocks,
 				}

@@ -466,6 +466,17 @@ const defineCellBackground = (type: 'tableCell' | 'tableHeaderCell') =>
 		parseDOM: (element) => element.getAttribute('data-background') ?? '',
 	})
 
+/** Text Word turns on its side in a cell ('up', 'down'; '' for none): a layout grid's
+ *  side labels ("Time from initial presentation to start of treatment …"). */
+const defineCellTextDirection = (type: 'tableCell' | 'tableHeaderCell') =>
+	defineNodeAttr<typeof type, 'textDirection', string>({
+		type,
+		attr: 'textDirection',
+		default: '',
+		toDOM: (value) => (value === 'up' || value === 'down' ? ['data-text-direction', value] : null),
+		parseDOM: (element) => element.getAttribute('data-text-direction') ?? '',
+	})
+
 /** ProseKit's TextAlign attribute, spec-only (its commands and keymap join in the editor). */
 const defineTextAlignAttr = (type: 'paragraph' | 'heading' | 'carePoint') =>
 	defineNodeAttr<typeof type, 'textAlign', string | null>({
@@ -1003,6 +1014,8 @@ export function defineContentSchema() {
 		defineTableHeaderCellSpec(),
 		defineCellBackground('tableCell'),
 		defineCellBackground('tableHeaderCell'),
+		defineCellTextDirection('tableCell'),
+		defineCellTextDirection('tableHeaderCell'),
 		defineListSpec(),
 		definePointOfCare(),
 		defineNegated(),
@@ -1170,7 +1183,8 @@ function jsonAttrs(
 		([k, v]) =>
 			!(OMITTED_WHEN_NULL.has(k) && v === null) &&
 			!(k === 'urlSlot' && v !== true) &&
-			!(k === 'afterTitle' && v === ''),
+			!(k === 'afterTitle' && v === '') &&
+			!(k === 'textDirection' && v === ''),
 	)
 	return entries.length === 0
 		? undefined

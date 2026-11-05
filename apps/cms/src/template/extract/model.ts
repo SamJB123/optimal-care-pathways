@@ -90,6 +90,12 @@ export interface TableCell {
 	/** The dominant fill behind the cell's text, when shaded. */
 	background: string | null
 	blocks: Block[]
+	/** From a Word source: the cell's width as Word sets it (its `w:tcW`, in twentieths of a
+	 *  point), when Word states one. */
+	width?: number
+	/** From a Word source: text Word turns on its side in the cell (`w:textDirection`):
+	 *  reading upwards (btLr) or downwards (tbRl). */
+	direction?: 'up' | 'down'
 }
 
 export interface TableRow {

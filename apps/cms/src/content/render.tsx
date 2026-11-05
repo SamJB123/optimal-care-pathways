@@ -335,6 +335,7 @@ function Cell(props: { node: JsonNode }) {
 			data-background={background()}
 			data-ui-color-base={background()}
 			data-ui-color-variant={background() ? 'soft' : undefined}
+			data-text-direction={str(attrs().textDirection) || undefined}
 		>
 			<Blocks nodes={props.node.content ?? []} />
 		</Dynamic>

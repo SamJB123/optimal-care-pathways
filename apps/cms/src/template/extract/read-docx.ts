@@ -216,6 +216,8 @@ interface RawCell {
 	colSpan: number
 	background: string | null
 	items: Item[]
+	width?: number
+	direction?: 'up' | 'down'
 }
 
 interface RawRow {
@@ -720,12 +722,21 @@ class Reader {
 						continue
 					}
 				}
+				// The width Word sets the cell at, in twentieths of a point.
+				const tcW = kid(tcPr, 'tcW')
+				const width = attr(tcW, 'type') === 'dxa' ? Number(attr(tcW, 'w') ?? 0) : 0
+				// Text Word turns on its side: upwards (btLr) or downwards (tbRl).
+				const turned = attr(kid(tcPr, 'textDirection'), 'val')
+				const direction =
+					turned === 'btLr' ? 'up' : turned === 'tbRl' || turned === 'tbRlV' ? 'down' : null
 				const cell: RawCell = {
 					header: headerRow || (rowIndex === 0 && firstRow) || (column === 0 && firstColumn),
 					rowSpan: 1,
 					colSpan: span,
 					background,
 					items,
+					...(width > 0 ? { width } : {}),
+					...(direction ? { direction } : {}),
 				}
 				if (vMergeVal === 'restart') open.set(column, cell)
 				else open.delete(column)
@@ -930,6 +941,8 @@ function toTable(raw: RawTable): Table {
 				colSpan: c.colSpan,
 				background: c.background,
 				blocks: cellBlocks(c.items),
+				...(c.width ? { width: c.width } : {}),
+				...(c.direction ? { direction: c.direction } : {}),
 			}),
 		),
 		...(row.paraId ? { paraId: row.paraId } : {}),
