@@ -1,17 +1,23 @@
 /**
- * The three templates as Cancer Australia issued them in October 2026 (decision 159: the
- * Word files are the source): which file each is, what kind of core document it seeds,
- * and the issue. One registry for the extractor, the mapper and the seed.
+ * The templates as Cancer Australia issues them (decision 159: the Word files are the
+ * source): which file each is, what kind of core document it seeds, and the issue it came
+ * in. One registry for the extractor, the mapper and the seed.
+ *
+ * An ISSUE is a set of templates Cancer Australia sends together (October 2026: the cancer
+ * and population templates and the Principles, with the two quick reference guides), its
+ * files under template/<issue>/ (source/, the Word files; extracted/, the models
+ * `pnpm template:extract` writes). The registry holds every issue the CMS has taken in, so
+ * two revisions of a kind stand side by side (F-3): the core documents follow the current
+ * issue's, and a version records the revision it followed (`versions.template_id`). A kind's
+ * revisions share one core document, which moves from one to the next (T-4).
  */
 
 import type { TemplateKind } from '#/db/schema.ts'
 
-/** The issue the registry names: its files sit under template/<issue>/ (source/, the Word
- *  files; extracted/, the models `pnpm template:extract` writes). */
-export const TEMPLATE_ISSUE = '2026-10'
-
 export interface TemplateInfo {
-	/** The key scripts take and the extracted files are named by. */
+	/** The issue it came in (its folder under template/). */
+	issue: string
+	/** The key scripts take and the extracted files are named by, the same in every issue. */
 	key: string
 	kind: TemplateKind
 	/** The Word file under template/<issue>/source. */
@@ -101,9 +107,22 @@ const PATHWAY_MAP: PathwayMapTopology = {
 }
 
 /** Sent to the National Cancer Expert Group for review on 7 October 2026. */
-const OCTOBER = { issuedOn: '7 October 2026', label: 'Draft for NCEG review' } as const
+const OCTOBER = {
+	issue: '2026-10',
+	issuedOn: '7 October 2026',
+	label: 'Draft for NCEG review',
+} as const
 
-export const TEMPLATES: readonly TemplateInfo[] = [
+/** One issue: the templates Cancer Australia sent together. */
+export interface TemplateIssue {
+	/** Its folder under template/: the month it was issued, 'YYYY-MM'. */
+	issue: string
+	issuedOn: string
+	label: string
+	templates: readonly TemplateInfo[]
+}
+
+const OCTOBER_TEMPLATES: readonly TemplateInfo[] = [
 	{
 		key: 'principles',
 		kind: 'principles',
@@ -140,12 +159,90 @@ export const TEMPLATES: readonly TemplateInfo[] = [
 	},
 ]
 
+/** Every issue the CMS has taken in, oldest first. July 2026 left the CMS entirely
+ *  (decision 160); the post-CAPS revision is the next. */
+export const TEMPLATE_ISSUES: readonly TemplateIssue[] = [
+	{ ...OCTOBER, templates: OCTOBER_TEMPLATES },
+]
+
+export interface TemplateRegistry {
+	/** Every issue, oldest first. */
+	issues: readonly TemplateIssue[]
+	/** The newest issue: the one the core documents follow and every new seed reads. */
+	current: TemplateIssue
+	/** Every revision of every kind, oldest issue first. */
+	revisions: readonly TemplateInfo[]
+	/** A revision by its `templates.id`, in whichever issue it came. */
+	byId(templateId: string): TemplateInfo
+	/** A kind's revisions, oldest first. */
+	revisionsOf(kind: TemplateKind): TemplateInfo[]
+}
+
+/** The registry over a list of issues, checked: issues named once, each template in the
+ *  issue it says, a kind once per issue, every template id once, and each kind's core
+ *  document the same in every issue (a core document moves between revisions; it is never
+ *  a second document). */
+export function registryOf(issues: readonly TemplateIssue[]): TemplateRegistry {
+	const ordered = [...issues].sort((a, b) => a.issue.localeCompare(b.issue))
+	const current = ordered.at(-1)
+	if (!current) throw new Error('the template registry holds no issue')
+	const named = new Set<string>()
+	const ids = new Set<string>()
+	const coreSlugOf = new Map<TemplateKind, string>()
+	for (const issue of ordered) {
+		if (named.has(issue.issue)) throw new Error(`template issue ${issue.issue} is registered twice`)
+		named.add(issue.issue)
+		const kinds = new Set<TemplateKind>()
+		for (const t of issue.templates) {
+			if (t.issue !== issue.issue)
+				throw new Error(`${t.templateId} says issue ${t.issue} but is registered in ${issue.issue}`)
+			if (kinds.has(t.kind)) throw new Error(`issue ${issue.issue} has two ${t.kind} templates`)
+			kinds.add(t.kind)
+			if (ids.has(t.templateId)) throw new Error(`template id ${t.templateId} is registered twice`)
+			ids.add(t.templateId)
+			const slug = coreSlugOf.get(t.kind)
+			if (slug !== undefined && slug !== t.coreSlug)
+				throw new Error(
+					`${t.templateId} seeds core document '${t.coreSlug}', but its kind's is '${slug}': a kind's core document moves between revisions`,
+				)
+			coreSlugOf.set(t.kind, t.coreSlug)
+		}
+	}
+	const revisions = ordered.flatMap((i) => i.templates)
+	return {
+		issues: ordered,
+		current,
+		revisions,
+		byId(templateId) {
+			const found = revisions.find((t) => t.templateId === templateId)
+			if (!found)
+				throw new Error(
+					`unknown template revision '${templateId}'; one of ${revisions.map((t) => t.templateId).join(', ')}`,
+				)
+			return found
+		},
+		revisionsOf: (kind) => revisions.filter((t) => t.kind === kind),
+	}
+}
+
+export const TEMPLATE_REGISTRY = registryOf(TEMPLATE_ISSUES)
+
+/** The current issue: its files sit under template/<issue>/. */
+export const TEMPLATE_ISSUE = TEMPLATE_REGISTRY.current.issue
+
+/** The current issue's templates: what the core documents follow and the seeds read. */
+export const TEMPLATES: readonly TemplateInfo[] = TEMPLATE_REGISTRY.current.templates
+
+/** A current template by its key. */
 export function templateByKey(key: string): TemplateInfo {
 	const found = TEMPLATES.find((t) => t.key === key)
 	if (!found)
 		throw new Error(`unknown template '${key}'; one of ${TEMPLATES.map((t) => t.key).join(', ')}`)
 	return found
 }
+
+/** Any revision the CMS holds, by its `templates.id`. */
+export const templateById = (templateId: string): TemplateInfo => TEMPLATE_REGISTRY.byId(templateId)
 
 /** Where a Word template's embedded figure is served: its own file, under the template's
  *  figure folder ("word/media/image30.png" → "/template-figures/<key>/image30.png"). A

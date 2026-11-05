@@ -305,6 +305,12 @@ export const versions = sqliteTable(
 		/** For a pathway: the core document's PUBLISHED version its shared sections were
 		 *  resolved against at publish. */
 		coreVersionId: text('core_version_id'),
+		/** The template revision this version follows (F-3): its document's when the version
+		 *  was opened, set by the database on every insert (the `versions_follow_template`
+		 *  trigger), so no door can open a version without it. Kept as it was when the
+		 *  version publishes; a document moving to a newer revision moves its draft with it
+		 *  (T-4), never a version already published. */
+		templateId: text('template_id').references(() => templates.id),
 		createdAt: createdAt(),
 		createdBy: text('created_by').notNull(),
 		publishedAt: timestampMs('published_at'),

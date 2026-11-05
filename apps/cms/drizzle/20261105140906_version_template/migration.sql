@@ -1,0 +1,1 @@
+ALTER TABLE `versions` ADD `template_id` text REFERENCES templates(id);
