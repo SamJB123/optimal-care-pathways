@@ -615,6 +615,13 @@ class Writer {
 		return ordered(parts)
 	}
 
+	/** A note marker's run properties: a marker read from Word keeps its own whole, its
+	 *  character style (or none, where Word raised it directly) included (decision 181); one
+	 *  the CMS placed takes the note reference style, raised where the template has none. */
+	private markerRPr(own: string | undefined, style: string | null): string {
+		return own !== undefined ? ordered(ownParts(own)) : this.noteRPr('', style, style === null)
+	}
+
 	/**
 	 * The direct formatting each of a paragraph's words carries from the Word paragraph it
 	 * was read from (decision 181), matched by paragraph id: the CMS's words paired with the
@@ -729,7 +736,7 @@ class Writer {
 			pieces?.get(i) ?? [{ text, own: undefined as Carried | undefined }]
 		// The source paragraph's note markers, in order, for the CMS's.
 		let marker = 0
-		let lastMarker = ''
+		let lastMarker: string | undefined
 		nodes.forEach((node, i) => {
 			switch (node.type) {
 				case 'text': {
@@ -758,9 +765,16 @@ class Writer {
 						)
 					break
 				}
-				case 'hardBreak':
-					push('<w:r><w:br/></w:r>', null)
+				case 'hardBreak': {
+					// A line break read from Word is set in its run's properties (181); the CMS
+					// holds no marks for it unless it was given some.
+					const own = words(i, '\n')[0]?.own
+					const rPr = own
+						? this.rPr(node.marks?.length ? node.marks : null, style, null, false, own)
+						: ''
+					push(`<w:r>${rPr ? `<w:rPr>${rPr}</w:rPr>` : ''}<w:br/></w:r>`, null)
 					break
+				}
 				case 'citation': {
 					// The separator the page draws between two markers of one run ("26,27"): the
 					// source's own where it printed one there.
@@ -771,30 +785,39 @@ class Writer {
 								',',
 								piece?.own?.aligned
 									? this.rPr(null, style, null, false, piece.own)
-									: this.noteRPr(lastMarker, null, true),
+									: this.noteRPr(lastMarker ?? '', null, true),
 							),
 							null,
 						)
 					}
-					lastMarker = source?.notes[marker++] ?? ''
+					lastMarker = source?.notes[marker++]
 					push(this.citation(str(node.attrs?.referenceId), lastMarker), null)
 					break
 				}
 				case 'sectionRef': {
 					const ref = sectionRefText(this.input.derived.sections, sectionRefAttrs(node))
 					const target = this.target(`#${ref.address}`)
+					// Its words are the target's; read from Word, they keep the run properties
+					// of the words they stand for (181), the CMS holding no marks for them.
+					const marks = node.marks?.length ? node.marks : null
 					for (const piece of words(i, ref.text))
 						push(
 							textRun(
 								piece.text,
-								this.rPr([], style, target ? hyperlinkStyle : null, target !== null, piece.own),
+								this.rPr(
+									piece.own ? marks : (marks ?? []),
+									style,
+									target ? hyperlinkStyle : null,
+									target !== null,
+									piece.own,
+								),
 							),
 							target,
 						)
 					break
 				}
 				case 'footnote':
-					push(this.footnote(str(node.attrs?.text), source?.notes[marker++] ?? ''), null)
+					push(this.footnote(str(node.attrs?.text), source?.notes[marker++]), null)
 					break
 				case 'mention':
 					for (const piece of words(i, str(node.attrs?.value)))
@@ -819,13 +842,13 @@ class Writer {
 
 	/** A citation: the reference's endnote at its first citation; after that, its number,
 	 *  raised as the endnote's own marker is. */
-	private citation(referenceId: string, own: string): string {
+	private citation(referenceId: string, own: string | undefined): string {
 		const markStyle = this.styleId(ROLE.endnoteReference, 'character')
 		const n = this.input.derived.referenceNumbers[referenceId]
 		const reference = this.input.references.find((r) => r.number === n)
 		const seen = this.endnoteOf.get(referenceId)
 		if (!reference || seen !== undefined)
-			return textRun(String(n ?? '?'), this.noteRPr(own, markStyle, markStyle === null))
+			return textRun(String(n ?? '?'), this.markerRPr(own, markStyle))
 		const id = this.endnotes.length + 1
 		this.endnoteOf.set(referenceId, id)
 		const rels = this.rels
@@ -836,7 +859,7 @@ class Writer {
 		this.endnotes.push(
 			`<w:endnote w:id="${id}"><w:p>${note.pPr}<w:r>${markStyle ? `<w:rPr>${tag('w:rStyle', { 'w:val': markStyle })}</w:rPr>` : ''}<w:endnoteRef/></w:r>${textRun(' ')}${runs}</w:p></w:endnote>`,
 		)
-		const rPr = this.noteRPr(own, markStyle)
+		const rPr = this.markerRPr(own, markStyle)
 		return `<w:r>${rPr ? `<w:rPr>${rPr}</w:rPr>` : ''}<w:endnoteReference w:id="${id}"/></w:r>`
 	}
 
@@ -871,14 +894,14 @@ class Writer {
 		].join('')
 	}
 
-	private footnote(text: string, own: string): string {
+	private footnote(text: string, own: string | undefined): string {
 		const markStyle = this.styleId(ROLE.footnoteReference, 'character')
 		const mark = markStyle ? `<w:rPr>${tag('w:rStyle', { 'w:val': markStyle })}</w:rPr>` : ''
 		const id = this.footnotes.length + 1
 		this.footnotes.push(
 			`<w:footnote w:id="${id}"><w:p>${this.notePPr('footnote').pPr}<w:r>${mark}<w:footnoteRef/></w:r>${textRun(` ${text}`)}</w:p></w:footnote>`,
 		)
-		const rPr = this.noteRPr(own, markStyle)
+		const rPr = this.markerRPr(own, markStyle)
 		return `<w:r>${rPr ? `<w:rPr>${rPr}</w:rPr>` : ''}<w:footnoteReference w:id="${id}"/></w:r>`
 	}
 
