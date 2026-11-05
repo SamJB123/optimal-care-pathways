@@ -276,6 +276,11 @@ Formatting, accuracy and structure are "a really, really high priority"; visual 
 ## Decisions 129–157: legacy ingestion (2026-09-23)
 
 129. All 33 full pathways (30 cancer, 3 population); separate QRG PDFs only as cross-checks.
+     (Amended 2026-11-06, I-0: every edition as last published. Checked byte for byte against
+     cancer.org.au: 29 unchanged; colorectal, hepatocellular carcinoma, oesophagogastric and
+     pancreatic amended in June 2026 and re-read; biliary cancer and people living in rural
+     and remote areas published since and added: 35, 31 cancer and 4 population. Only a
+     changed or new PDF is re-read, and a re-read leaves every other model byte for byte.)
 130. QRG pages 7–10 → point-of-care check items (+ timeframes) in the matching step.
      (Superseded by 168: they pre-fill the QRG part's slots.)
 131. A NEW layout reader for untagged pages → the same document model → the same mapper.
