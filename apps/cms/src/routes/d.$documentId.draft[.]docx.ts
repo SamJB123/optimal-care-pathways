@@ -5,8 +5,12 @@
  * outline order (export/docx.ts writes the file). Nothing is written: the edition number
  * is the open draft's, or the one it would open as.
  *
- * Images are read where the page reads them: an uploaded one (/files/…) from the FILES
- * bucket, the template's own figures from the site's static files (the ASSETS binding).
+ * The file is written onto the document's template (decision 173): its template's Word
+ * file, or its kind's when the document's template is not one of the current issue's (a
+ * pathway migrated from a legacy edition), read from the site's static files at
+ * /template-files/<file>. Images are read where the page reads them: an uploaded one
+ * (/files/…) from the FILES bucket, the template's own figures from the site's static
+ * files (the ASSETS binding).
  */
 
 import { createFileRoute } from '@tanstack/solid-router'
@@ -22,6 +26,7 @@ import {
 import { withNotes } from '#/content/notes.ts'
 import { type Db, schema } from '#/db/index.ts'
 import { draftDocx } from '#/export/docx.ts'
+import { openTemplate } from '#/export/template-base.ts'
 import {
 	documentOf,
 	foldRoom,
@@ -31,8 +36,11 @@ import {
 	roleOn,
 } from '#/server/lifecycle.ts'
 import { lifecycleOf } from '#/server/lifecycle-env.ts'
+import { mediaUrl, TEMPLATES } from '#/template/templates.ts'
 
 const FILES_PREFIX = '/files/'
+/** Where the site serves each template's Word file from. */
+const TEMPLATE_FILES = '/template-files/'
 
 const plain = (status: number, text: string) =>
 	new Response(text, {
@@ -114,6 +122,17 @@ const serve = async ({
 		return response.ok ? new Uint8Array(await response.arrayBuffer()) : null
 	}
 
+	// The template the file is written onto: the document's, else its kind's.
+	const template =
+		TEMPLATES.find((t) => t.templateId === document.templateId) ??
+		TEMPLATES.find((t) => t.kind === document.audience)
+	if (!template) return plain(500, `No template for a ${document.audience} document.`)
+	const templateResponse = await env.ASSETS.fetch(
+		new Request(new URL(`${TEMPLATE_FILES}${template.sourceFile}`, origin)),
+	)
+	if (!templateResponse.ok)
+		return plain(503, `The template's Word file (${template.sourceFile}) is not on this site.`)
+
 	const file = await draftDocx({
 		title: document.title,
 		editionNo,
@@ -122,6 +141,7 @@ const serve = async ({
 		origin: lc.origin,
 		sections: sections.map((s) => ({
 			depth: depthOf(s.row.id),
+			level: s.row.headingLevel,
 			printedNumber: s.row.printedNumber,
 			title: s.row.title ?? s.row.address,
 			titleCitations: s.row.titleCitations ?? [],
@@ -131,10 +151,15 @@ const serve = async ({
 				document.kind === 'core' && s.publishable && s.notes.length > 0
 					? withNotes(s.publishable, s.notes)
 					: s.publishable,
+			address: s.row.address,
+			source: s.row.source,
+			icon: s.row.icon,
 		})),
 		derived,
 		references,
 		loadImage,
+		template: await openTemplate(new Uint8Array(await templateResponse.arrayBuffer())),
+		templateFigures: mediaUrl(template.key, ''),
 	})
 	return new Response(file, {
 		headers: {
