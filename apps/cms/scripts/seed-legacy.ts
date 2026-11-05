@@ -157,6 +157,12 @@ const coreBodies = new Map(
 	[...cores.values()].flatMap((c) => c.sections.map((s) => [s.id, s.bodyJson ?? null] as const)),
 )
 
+/** Every seeded section row is stamped with the seed's own time, as the template seed does:
+ *  a document room that holds an older live body for the section sees the row moved and
+ *  re-hydrates from it, every open editor with it. (Unstamped, a reseed left the clock
+ *  NULL before and after, and a room holding the section wrote its old body back over it.) */
+const seededAt = new Date()
+
 /** The import with its change hashes: a draft section's (`publishableHash` of what it
  *  would publish). */
 async function withHashes(result: LegacyImport): Promise<LegacyImport> {
@@ -183,6 +189,7 @@ async function withHashes(result: LegacyImport): Promise<LegacyImport> {
 					...s,
 					bodyJson,
 					layersJson: layers,
+					updatedAt: seededAt,
 					draftHash: await publishableHash(
 						s.ownership === 'shared' && s.coreSectionId
 							? layeredBody(normal(coreBodies.get(s.coreSectionId)), layers)

@@ -10,11 +10,13 @@
  *   - folds every debounced body change back into the D1 row (`onBodyChanged`) and
  *     announces it on the document's sections topic;
  *   - yields to the row when it moved behind the room's back: a fold that finds the
- *     row's `updated_at` later than the last body time this room wrote or hydrated
- *     re-hydrates the live doc FROM the row instead of writing over it (a reseed, a
- *     migration, an admin door — anything that writes D1 without the room). Every open
- *     of a section the room already holds folds first (`onDocOpened`), so an editor
- *     never opens a live body the row has since replaced;
+ *     row's `updated_at`, or what the row holds, other than this room last wrote or
+ *     hydrated re-hydrates the live doc FROM the row instead of writing over it (a
+ *     reseed, a migration, an admin door — anything that writes D1 without the room).
+ *     The replacement is an ordinary edit, so every editor with the section open moves
+ *     to the row's body with the room. Every open of a section the room already holds
+ *     folds first (`onDocOpened`), so an editor never opens a live body the row has
+ *     since replaced;
  *   - never creates sections: the outline (D1) does, through the worker's doors.
  *
  * ROLES come from the auth worker live, keyed by the document's organisation: a
@@ -46,6 +48,14 @@ type SectionRow = typeof schema.sections.$inferSelect
 const ROOM_PREFIX = 'document:'
 
 export const documentRoomName = (documentId: string) => `${ROOM_PREFIX}${documentId}`
+
+/** What a row holds for its live body (the body, or a shared section's layers), as a
+ *  hash: what the room compares to know whether the row moved behind it. */
+async function printOf(held: unknown): Promise<string> {
+	const bytes = new TextEncoder().encode(JSON.stringify(held ?? null))
+	const digest = await crypto.subtle.digest('SHA-256', bytes)
+	return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('')
+}
 
 /** What the room needs of its document: who works on it, and how its bodies publish. */
 interface HostedDocument {
@@ -151,8 +161,14 @@ export class DocumentRoom extends DocRoom {
 			bodyUpdatedAt: 0,
 		})
 		await this.hydrateBody(row.id, (root) => hydrateRoot(root, body))
-		await this.#rememberRowClock(row.id, row.updatedAt)
+		await this.#rememberRow(row.id, row.updatedAt, this.#held(row, row.ownership !== 'owned'))
 		return inserted
+	}
+
+	/** What a row holds for its live body: an owned section, the body itself; a pathway's
+	 *  shared section, only its layers (decision 161). */
+	#held(row: SectionRow, layered: boolean): unknown {
+		return layered ? (row.layersJson ?? null) : row.bodyJson
 	}
 
 	async #row(sectionId: string) {
@@ -195,22 +211,41 @@ export class DocumentRoom extends DocRoom {
 	}
 
 	/**
-	 * The row's `updated_at` as this room last saw it — after hydrating from the row or
-	 * writing it. A fold that finds the row at any OTHER time knows D1 moved without the
-	 * room (a reseed, a migration, an admin door) and yields to it. Kept in the room's own
-	 * storage, beside the collections, so it survives eviction with the live body.
+	 * The row as this room last saw it — after hydrating from the row or writing it: its
+	 * `updated_at`, and a hash of what it held. A fold that finds either moved knows D1 moved
+	 * without the room (a reseed, a migration, an admin door) and yields to it. The hash
+	 * catches a writer that rewrites the row without moving its clock: the legacy seed wrote
+	 * no `updated_at` at all (5 Nov), so a room holding one of its sections saw 0 before and
+	 * after a reseed and wrote its old body back over it. Kept in the room's own storage,
+	 * beside the collections, so it survives eviction with the live body. A room from before
+	 * the hash has none yet; it is judged by its clock until its next remember.
 	 */
 	#rowClockKey(sectionId: string): string {
 		return `row-clock:${sectionId}`
 	}
 
-	async #rowClock(sectionId: string): Promise<number | null> {
-		return (await this.ctx.storage.get<number>(this.#rowClockKey(sectionId))) ?? null
+	#rowPrintKey(sectionId: string): string {
+		return `row-print:${sectionId}`
 	}
 
-	async #rememberRowClock(sectionId: string, at: Date | number | null | undefined): Promise<void> {
+	async #rowSeen(sectionId: string): Promise<{ at: number | null; print: string | null }> {
+		const [at, print] = await Promise.all([
+			this.ctx.storage.get<number>(this.#rowClockKey(sectionId)),
+			this.ctx.storage.get<string>(this.#rowPrintKey(sectionId)),
+		])
+		return { at: at ?? null, print: print ?? null }
+	}
+
+	async #rememberRow(
+		sectionId: string,
+		at: Date | number | null | undefined,
+		held: unknown,
+	): Promise<void> {
 		const ms = at instanceof Date ? at.getTime() : (at ?? 0)
-		await this.ctx.storage.put(this.#rowClockKey(sectionId), ms)
+		await this.ctx.storage.put({
+			[this.#rowClockKey(sectionId)]: ms,
+			[this.#rowPrintKey(sectionId)]: await printOf(held),
+		})
 	}
 
 	/** The fold: the live body, as JSON, into the section's D1 row; then the announcement. */
@@ -234,26 +269,33 @@ export class DocumentRoom extends DocRoom {
 		const current = await this.#row(sectionId)
 		if (!current) return body
 		const rowAt = current.updatedAt?.getTime() ?? 0
-		const known = await this.#rowClock(sectionId)
+		const seen = await this.#rowSeen(sectionId)
 		// What the row holds for this body: an owned section, the body itself; a pathway's
 		// shared section, only its layers, read from the body against core (decision 161).
 		const layered = await this.#layered(current)
 		const core = layered ? await this.#coreOf(current) : null
 		const layers = layered && core ? layersOf(body, core, parseLayers(current.layersJson)) : null
 		const stored = layered ? (hasLayers(layers) ? layers : null) : body
-		const held = layered ? (current.layersJson ?? null) : current.bodyJson
+		const held = this.#held(current, layered)
+		const heldPrint = await printOf(held)
 		if (JSON.stringify(held) === JSON.stringify(stored)) {
-			if (known !== rowAt) await this.#rememberRowClock(sectionId, rowAt)
+			if (seen.at !== rowAt || seen.print !== heldPrint)
+				await this.#rememberRow(sectionId, rowAt, held)
 			return body
 		}
-		// The row is not at the time this room last saw it (or the room never noted one,
-		// for a body materialised before this rule): D1 moved without the room, and D1 is
-		// the truth. The live doc takes the row's body; the projection this causes folds
-		// again, finds the bodies equal, and writes nothing.
-		if (known === null || rowAt !== known) {
+		// The row is not as this room last saw it — another time, or other contents (or the
+		// room never noted it, for a body materialised before this rule): D1 moved without
+		// the room, and D1 is the truth. The live doc takes the row's body, and every open
+		// editor with it (the replacement is an edit like any other); the projection this
+		// causes folds again, finds the bodies equal, and writes nothing.
+		if (
+			seen.at === null ||
+			rowAt !== seen.at ||
+			(seen.print !== null && seen.print !== heldPrint)
+		) {
 			const resting = (await this.#editable(current)) ?? emptyBody()
 			await this.hydrateBody(sectionId, (root) => replaceRoot(root, resting))
-			await this.#rememberRowClock(sectionId, rowAt)
+			await this.#rememberRow(sectionId, rowAt, held)
 			return this.readBody(sectionId, (root) => bodyFromRoot(root))
 		}
 		const hosted = await this.#hosted()
@@ -269,7 +311,12 @@ export class DocumentRoom extends DocRoom {
 			})
 			.where(where)
 			.returning()
-		await this.#rememberRowClock(sectionId, updated[0]?.updatedAt ?? at)
+		const written = updated[0]
+		await this.#rememberRow(
+			sectionId,
+			written?.updatedAt ?? at,
+			written ? this.#held(written, layered) : stored,
+		)
 		if (updated.length > 0) {
 			void publishSectionRows(this.documentId(), updated)
 			// Search holds the words the section holds itself: for a shared section, what the

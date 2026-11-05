@@ -431,4 +431,82 @@ describe('DocumentRoom (workerd, real DO over D1)', () => {
 			facet[Symbol.dispose]()
 		})
 	})
+
+	it('a row rewritten behind the room without moving its clock still wins (the legacy seed set none, 5 Nov)', async () => {
+		const before = await storedRow(OWNED_ID)
+		const rewritten: JsonNode = {
+			type: 'doc',
+			content: [
+				{
+					type: 'paragraph',
+					content: [{ type: 'text', text: 'Rewritten with the clock unmoved' }],
+				},
+			],
+		}
+		await db(env.DB)
+			.update(schema.sections)
+			.set({ bodyJson: rewritten, updatedAt: before?.updatedAt ?? null })
+			.where(eq(schema.sections.id, OWNED_ID))
+		await runInDurableObject(room(), async (instance: DocumentRoom) => {
+			await instance.ready
+			// The clock says nothing moved; what the row holds says it did. The room yields.
+			const folded = await instance.foldSection(OWNED_ID)
+			expect(folded && plain(folded)).toContain('Rewritten with the clock unmoved')
+			const stored = await storedBody(OWNED_ID)
+			expect(stored && jsonOf(parseBody(stored))).toEqual(jsonOf(parseBody(rewritten)))
+		})
+	})
+
+	it('an editor with the section open moves to a row rewritten behind the room, and its next edit folds onto it', async () => {
+		await runInDurableObject(room(), async (instance: DocumentRoom) => {
+			await instance.ready
+			const facet = await instance
+				.createCapability(`member@${ORG}`)
+				.openDoc({ docId: OWNED_ID }, makeFacetCb().stub)
+			const client = makeClientSink()
+			const subscription = await subscribeBody(facet, client)
+			await sleep(800)
+			// A reseed while the editor is open.
+			const reseeded: JsonNode = {
+				type: 'doc',
+				content: [
+					{ type: 'paragraph', content: [{ type: 'text', text: 'Reseeded under an open editor' }] },
+				],
+			}
+			await sleep(20)
+			await db(env.DB)
+				.update(schema.sections)
+				.set({ bodyJson: reseeded, updatedAt: new Date() })
+				.where(eq(schema.sections.id, OWNED_ID))
+			// The room notices at its next fold (a snapshot here; an edit or an open does the
+			// same), and the open editor follows it.
+			await instance.foldSection(OWNED_ID)
+			const shown = () => plain(bodyFromRoot(client.synced.doc.get('')))
+			let deadline = Date.now() + 5000
+			while (Date.now() < deadline && !shown().includes('Reseeded under an open editor'))
+				await sleep(50)
+			expect(shown()).toContain('Reseeded under an open editor')
+			expect(shown()).not.toContain('Rewritten with the clock unmoved')
+			// The editor keeps typing: its edit reaches the row, on top of the reseed.
+			client.synced.doc.transact(() => {
+				hydrateRoot(client.synced.doc.get(''), {
+					type: 'doc',
+					content: [
+						{ type: 'paragraph', content: [{ type: 'text', text: 'Typed after the reseed' }] },
+					],
+				})
+			})
+			let stored: JsonNode | null = null
+			deadline = Date.now() + 5000
+			while (Date.now() < deadline) {
+				stored = await storedBody(OWNED_ID)
+				if (stored && plain(stored).includes('Typed after the reseed')) break
+				await sleep(100)
+			}
+			expect(stored && plain(stored)).toContain('Typed after the reseed')
+			expect(stored && plain(stored)).toContain('Reseeded under an open editor')
+			subscription[Symbol.dispose]()
+			facet[Symbol.dispose]()
+		})
+	})
 })
