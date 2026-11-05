@@ -89,46 +89,8 @@ export const REDRAFT_CORRECTIONS: Readonly<Record<string, RedraftCorrections>> =
 			'74': CCA_GUIDELINES_UPDATED,
 			'77': CCA_GUIDELINES_UPDATED,
 			'78': CCA_GUIDELINES_UPDATED,
-			'97': {
-				adds: {
-					citation:
-						'Scottish Government 2025, Scottish referral guidelines for suspected cancer 2025, viewed 11 August 2026, <https://www.gov.scot/binaries/content/documents/govscot/publications/advice-and-guidance/2025/08/scottish-referral-guidelines-suspected-cancer-2025/documents/scottish-referral-guidelines-suspected-cancer-2025/scottish-referral-guidelines-suspected-cancer-2025/govscot%3Adocument/scottish-referral-guidelines-suspected-cancer-2025.pdf>.',
-					url: 'https://www.gov.scot/binaries/content/documents/govscot/publications/advice-and-guidance/2025/08/scottish-referral-guidelines-suspected-cancer-2025/documents/scottish-referral-guidelines-suspected-cancer-2025/scottish-referral-guidelines-suspected-cancer-2025/govscot%3Adocument/scottish-referral-guidelines-suspected-cancer-2025.pdf',
-				},
-				why: 'Not in the published edition. The address lost hyphens where the PDF wrapped it ("suspectedcancer", "referralguidelines"); restored and checked live 2026-11-05 (it serves the PDF). Its reply: "This reference applies throughout this chapter".',
-			},
-			'99': {
-				adds: {
-					citation:
-						'Australian Institute of Health and Welfare 2018c, National Bowel Cancer Screening Program: monitoring report 2018, Cat. no. CAN 112, AIHW, Canberra, viewed 10 August 2026, <https://www.aihw.gov.au/getmedia/df120b1a-1bda-49c1-8611-17a7256e61d0/aihw-can-12.pdf.aspx?inline=true>.',
-					url: 'https://www.aihw.gov.au/getmedia/df120b1a-1bda-49c1-8611-17a7256e61d0/aihw-can-12.pdf.aspx?inline=true',
-				},
-				why: 'Not in the published edition, whose AIHW 2018c is another report (CAN 109). The address as the comment gives it was checked live 2026-11-05: it serves the report.',
-			},
-			'102': {
-				adds: {
-					citation:
-						'Ball AJ, et al. 2022, ‘Fecal immunochemical testing in patients with low-risk symptoms of colorectal cancer: a diagnostic accuracy study’, Journal of the National Comprehensive Cancer Network, vol. 20, no. 9, pp. 989–996.',
-					url: null,
-				},
-				why: 'Not in the published edition.',
-			},
-			'103': {
-				adds: {
-					citation:
-						'Mowat C, et al. 2021, ‘Faecal haemoglobin concentration thresholds for reassurance and urgent investigation for colorectal cancer based on a faecal immunochemical test in symptomatic patients in primary care’, Annals of Clinical Biochemistry, vol. 58, no. 3, pp. 211–219.',
-					url: null,
-				},
-				why: 'Not in the published edition.',
-			},
-			'104': {
-				adds: {
-					citation:
-						'Pin-Vieito N, et al. 2021, ‘Optimal diagnostic accuracy of quantitative faecal immunochemical test positivity thresholds for colorectal cancer detection in primary health care: a community-based cohort study’, United European Gastroenterology Journal, vol. 9, no. 2, pp. 256–267.',
-					url: null,
-				},
-				why: 'Not in the published edition. "communitybased" in the comment lost its hyphen where the PDF wrapped it.',
-			},
+			// Comments 97, 99, 102, 103 and 104 gave references the edition of June 2021 lacked;
+			// the edition as amended in June 2026 lists all five, so their words are its own.
 			'148': {
 				cites: [CCA_GUIDELINES_2019, EL_SHAMI_2015],
 				why: 'The comment names two published references by author and year: "Cancer Council Australia Colorectal Cancer Guidelines Working Party 2019; El-Shami et al. 2015".',

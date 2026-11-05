@@ -12,7 +12,7 @@ import { walkNodes } from '../content/derived.ts'
 import { layeredBody, sameWords, wordsOf } from '../content/layers.ts'
 import type { JsonNode } from '../content/schema.ts'
 import { legacyBySlug } from '../legacy/catalogue.ts'
-import { mapLegacy } from '../legacy/map-legacy.ts'
+import { type LegacyImport, mapLegacy } from '../legacy/map-legacy.ts'
 import { type MappedTemplate, mapCoreDocument } from '../template/extract/map-to-content.ts'
 import type { ExtractedDocument } from '../template/extract/model.ts'
 import { readDocx } from '../template/extract/read-docx.ts'
@@ -64,6 +64,7 @@ function importRedraft(r: Redraft): {
 	imported: DocxImport
 	core: MappedTemplate
 	redraft: ExtractedDocument
+	draft: LegacyImport
 } {
 	const template = templateByKey(r.templateKey)
 	const extracted = (key: string) =>
@@ -102,7 +103,7 @@ function importRedraft(r: Redraft): {
 		id: deterministicId,
 		templateModel: extracted(r.templateKey),
 	})
-	return { comments, imported, core, redraft: redraft.model }
+	return { comments, imported, core, redraft: redraft.model, draft }
 }
 
 /** The sections hidden as dropped whose heading the redraft still has (by its Word id, or the
@@ -239,8 +240,9 @@ describe.skipIf(!present(COLORECTAL))('the colorectal redraft, imported from Wor
 	let imported: DocxImport
 	let core: MappedTemplate
 	let redraft: ExtractedDocument
+	let draft: LegacyImport
 	beforeAll(() => {
-		;({ comments, imported, core, redraft } = importRedraft(COLORECTAL))
+		;({ comments, imported, core, redraft, draft } = importRedraft(COLORECTAL))
 	}, 120_000)
 
 	it('opens and reads every section: its layers over core are valid bodies', () => {
@@ -311,11 +313,13 @@ describe.skipIf(!present(COLORECTAL))('the colorectal redraft, imported from Wor
 		// import refuses otherwise).
 		expect(r.unplaced).toEqual([])
 		expect(r.atBlockEnd).toEqual([])
-		expect(r.listed).toBe(12)
+		expect(r.listed).toBe(7)
 		expect(r.notes).toBe(3)
-		// "Updated 2023" (three comments, one reference), Scottish Government 2025, AIHW
-		// 2018c, Ball 2022, Mowat 2021, Pin-Vieito 2021.
-		expect(r.added).toBe(6)
+		// "Updated 2023" (three comments, one reference). Scottish Government 2025, AIHW
+		// 2018c, Ball 2022, Mowat 2021 and Pin-Vieito 2021, which the redraft's comments gave
+		// as new, are the published edition's own since its June 2026 amendment.
+		expect(r.added).toBe(1)
+		expect(r.matched).toBe(19)
 		expect(r.markers).toBe(19)
 		expect(r.cited).toBe(22)
 		// The two names after "distress", whose comments sit on the word before them.
@@ -336,10 +340,22 @@ describe.skipIf(!present(COLORECTAL))('the colorectal redraft, imported from Wor
 		expect(paragraph?.content?.find((n) => n.type === 'citation')?.attrs?.authorDate).toBe(
 			'Cancer Australia 2020b',
 		)
-		const scottish = imported.references.filter((ref) =>
+		// Comment 97's Scottish referral guidelines are the published edition's reference, cited
+		// as that one and never added a second time.
+		const published = draft.references.filter((ref) =>
 			ref.citation.startsWith('Scottish Government 2025'),
 		)
-		expect(scottish).toHaveLength(1)
+		expect(published).toHaveLength(1)
+		expect(
+			imported.references.filter((ref) => ref.citation.startsWith('Scottish Government 2025')),
+		).toEqual([])
+		const cited = new Set<string>()
+		for (const body of imported.full.values())
+			walkNodes(body, (n) => {
+				if (n.type === 'citation' && typeof n.attrs?.referenceId === 'string')
+					cited.add(n.attrs.referenceId)
+			})
+		expect(cited.has(published[0]?.id ?? '')).toBe(true)
 	})
 })
 

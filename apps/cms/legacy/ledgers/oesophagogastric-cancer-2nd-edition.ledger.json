@@ -71,6 +71,18 @@
 			"how": "title"
 		},
 		{
+			"legacyKey": "step-2/signs-and-symptoms/signs-and-symptoms-of-oesophagogastric-cancer",
+			"legacyTitle": "Signs and symptoms of oesophagogastric cancer",
+			"destination": "2.1",
+			"how": "title"
+		},
+		{
+			"legacyKey": "step-2/signs-and-symptoms/signs-symptoms-and-symptom-combinations-of-oesophagogastric",
+			"legacyTitle": "Signs, symptoms and symptom combinations of oesophagogastric cancer",
+			"destination": "2.1",
+			"how": "title"
+		},
+		{
 			"legacyKey": "step-2/signs-and-symptoms/timeframe-for-general-practitioner-consultation",
 			"legacyTitle": "2.1.1 Timeframe for general practitioner consultation",
 			"destination": "2.1",
@@ -81,6 +93,18 @@
 			"legacyTitle": "2.2 Assessments by the general practitioner",
 			"destination": "2.2",
 			"how": "title"
+		},
+		{
+			"legacyKey": "step-2/assessments-by-the-general-practitioner/general-practitioner-investigations",
+			"legacyTitle": "General practitioner investigations",
+			"destination": "2.2",
+			"how": "title"
+		},
+		{
+			"legacyKey": "step-2/assessments-by-the-general-practitioner/referral-and-safety-netting",
+			"legacyTitle": "Referral and safety netting",
+			"destination": "2.2",
+			"how": "merged"
 		},
 		{
 			"legacyKey": "step-2/assessments-by-the-general-practitioner/qualifications-of-the-endoscopist",
@@ -125,12 +149,6 @@
 			"destination": "2/supportive-care",
 			"how": "rule",
 			"note": "standing home for \"Communication with patients, carers and families\""
-		},
-		{
-			"legacyKey": "step-2/support-and-communication/communication-with-patients-carers-and-families/more-information",
-			"legacyTitle": "More information",
-			"destination": "2/supportive-care",
-			"how": "resources"
 		},
 		{
 			"legacyKey": "step-3",
@@ -744,12 +762,6 @@
 			"how": "guide"
 		},
 		{
-			"legacyKey": "summary/step-2/symptoms-red-flag-requiring-urgent-consultation",
-			"legacyTitle": "Symptoms (red flag) requiring urgent consultation",
-			"destination": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-2-presentation-initial-investigations-and-referral/symptoms-red-flag-requiring-urgent-consultation",
-			"how": "guide"
-		},
-		{
 			"legacyKey": "summary/step-2/checklist",
 			"legacyTitle": "Checklist",
 			"destination": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-2-presentation-initial-investigations-and-referral/checklist",
@@ -762,8 +774,8 @@
 			"how": "guide"
 		},
 		{
-			"legacyKey": "summary/step-2/referral",
-			"legacyTitle": "Referral",
+			"legacyKey": "summary/step-2/referral-and-safety-netting",
+			"legacyTitle": "Referral and safety netting",
 			"destination": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-2-presentation-initial-investigations-and-referral/referral",
 			"how": "guide"
 		},
@@ -882,21 +894,15 @@
 			"how": "guide"
 		},
 		{
-			"legacyKey": "summary/step-5",
-			"legacyTitle": "Step 5: Care after initial treatment and recovery",
-			"destination": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-5-care-after-initial-treatment-and-recovery",
-			"how": "diverged"
-		},
-		{
-			"legacyKey": "summary/step-5/communication",
+			"legacyKey": "summary/step-4/communication-2",
 			"legacyTitle": "Communication",
-			"destination": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-5-care-after-initial-treatment-and-recovery/communication",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-4-treatment/communication",
 			"how": "guide"
 		},
 		{
-			"legacyKey": "summary/step-5/checklist",
+			"legacyKey": "summary/step-4/checklist-2",
 			"legacyTitle": "Checklist",
-			"destination": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-5-care-after-initial-treatment-and-recovery/checklist",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-4-treatment/checklist",
 			"how": "guide"
 		},
 		{
@@ -1103,6 +1109,13 @@
 			"destination": "snapshot-of-optimal-timeframes",
 			"how": "rule",
 			"note": "the printed timeframes table and its caption are derived from the steps’ timeframe boxes"
+		},
+		{
+			"legacyKey": "summary-timeframes",
+			"legacyTitle": "Summary – optimal timeframes",
+			"destination": "2.1",
+			"how": "timeframe-row",
+			"note": "row \"Signs and symptoms\" of the summary timeframes table"
 		},
 		{
 			"legacyKey": "summary-timeframes",
@@ -1389,19 +1402,19 @@
 		}
 	],
 	"citations": {
-		"matched": 254,
+		"matched": 262,
 		"unmatched": [],
 		"byName": []
 	},
 	"timeframes": {
 		"figureRows": 8,
-		"boxes": 10,
+		"boxes": 11,
 		"rows": [
 			{
 				"step": 2,
 				"carePoint": "Signs and symptoms",
-				"source": "body",
-				"destination": null
+				"source": "row",
+				"destination": "2.1"
 			},
 			{
 				"step": 2,
@@ -1480,11 +1493,6 @@
 			"note": "proposed: the published guide’s “Checklist” for Step 1, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
 		},
 		{
-			"address": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-2-presentation-initial-investigations-and-referral/symptoms-red-flag-requiring-urgent-consultation",
-			"title": "Symptoms (red flag) requiring urgent consultation",
-			"note": "proposed: the published guide’s “Symptoms (red flag) requiring urgent consultation” for Step 2, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
-		},
-		{
 			"address": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-2-presentation-initial-investigations-and-referral/checklist",
 			"title": "Checklist",
 			"note": "proposed: the published guide’s “Checklist” for Step 2, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
@@ -1533,16 +1541,6 @@
 			"address": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-4-treatment/checklist",
 			"title": "Checklist",
 			"note": "proposed: the published guide’s “Checklist” for Step 4, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
-		},
-		{
-			"address": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-5-care-after-initial-treatment-and-recovery/communication",
-			"title": "Communication",
-			"note": "proposed: the published guide’s “Communication” for Step 5, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
-		},
-		{
-			"address": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-5-care-after-initial-treatment-and-recovery/checklist",
-			"title": "Checklist",
-			"note": "proposed: the published guide’s “Checklist” for Step 5, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
 		},
 		{
 			"address": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-6-managing-residual-recurrent-or-metastatic-disease/communication",

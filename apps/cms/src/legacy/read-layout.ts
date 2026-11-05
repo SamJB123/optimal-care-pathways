@@ -56,6 +56,7 @@ import {
 	type PdfPage,
 	readPage,
 } from '../template/extract/pdf-page.ts'
+import { ONE_DRAWING } from './reader-corrections.ts'
 
 // ---------------------------------------------------------------------------
 // Runs and lines
@@ -2362,6 +2363,30 @@ function figureRegions(
 	return regions
 }
 
+/**
+ * The page's figures as the reader's correction list has them (reader-corrections.ts): a
+ * drawing it lists as one is one figure, every line inside it lettering. Every other page's
+ * figures are as found. A listed page that no longer shows the parts it names stops the read.
+ */
+function oneDrawing(
+	source: string,
+	page: number,
+	found: { box: Box; labels: Line[] }[],
+	lines: Line[],
+): { box: Box; labels: Line[] }[] {
+	const listed = ONE_DRAWING.find((c) => c.file === source && c.page === page)
+	if (!listed) return found
+	if (found.length !== listed.parts)
+		throw new Error(
+			`reader-corrections.ts: ${source} p.${page} is listed as one drawing in ${listed.parts} parts, but the reader finds ${found.length} figures there; read the page again`,
+		)
+	const box = union(found.map((r) => r.box))
+	const labels = lines.filter(
+		(l) => found.some((r) => r.labels.includes(l)) || contains(box, lineBox(l), 1),
+	)
+	return [{ box: union([box, ...labels.map(inkBox)]), labels }]
+}
+
 const overlapsBox = (a: Box, b: Box): boolean =>
 	a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
 
@@ -3609,7 +3634,12 @@ export async function readLayoutDocument(
 				b.x + b.width <= page.width + 2 &&
 				b.y + b.height <= page.height + 2,
 		)
-		for (const region of figureRegions(page, lines, ladder, ornaments, images)) {
+		for (const region of oneDrawing(
+			source,
+			n,
+			figureRegions(page, lines, ladder, ornaments, images),
+			lines,
+		)) {
 			// A region with no labels and little area is decoration (a booklet's cover
 			// thumbnail beside its description is a picture, not a figure, until it is large);
 			// a page-wide one is a background panel (the quick guide's pale column panel); a

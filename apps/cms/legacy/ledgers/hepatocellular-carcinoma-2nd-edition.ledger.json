@@ -87,6 +87,12 @@
 			"how": "title"
 		},
 		{
+			"legacyKey": "step-2/signs-and-symptoms/signs-symptoms-and-symptom-combinations",
+			"legacyTitle": "Signs, symptoms and symptom combinations",
+			"destination": "2.1",
+			"how": "title"
+		},
+		{
 			"legacyKey": "step-2/signs-and-symptoms/timeframe-for-general-practitioner-consultation",
 			"legacyTitle": "2.1.1 Timeframe for general practitioner consultation",
 			"destination": "2.1",
@@ -97,6 +103,12 @@
 			"legacyTitle": "2.2 Assessments by the general practitioner",
 			"destination": "2.2",
 			"how": "title"
+		},
+		{
+			"legacyKey": "step-2/assessments-by-the-general-practitioner/safety-netting",
+			"legacyTitle": "Safety netting",
+			"destination": "2.2",
+			"how": "merged"
 		},
 		{
 			"legacyKey": "step-2/assessments-by-the-general-practitioner/timeframe-for-completing-investigations",
@@ -734,9 +746,27 @@
 			"how": "diverged"
 		},
 		{
+			"legacyKey": "summary/step-2/signs-and-symptoms",
+			"legacyTitle": "Signs and symptoms",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-2-presentation-initial-investigations-and-referral/signs-and-symptoms",
+			"how": "guide"
+		},
+		{
 			"legacyKey": "summary/step-2/checklist",
 			"legacyTitle": "Checklist",
 			"destination": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-2-presentation-initial-investigations-and-referral/checklist",
+			"how": "guide"
+		},
+		{
+			"legacyKey": "summary/step-2/initial-investigations-include",
+			"legacyTitle": "Initial investigations include",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-2-presentation-initial-investigations-and-referral/initial-investigations",
+			"how": "guide"
+		},
+		{
+			"legacyKey": "summary/step-2/safety-netting",
+			"legacyTitle": "Safety netting",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-2-presentation-initial-investigations-and-referral/safety-netting",
 			"how": "guide"
 		},
 		{
@@ -1386,7 +1416,7 @@
 		}
 	],
 	"citations": {
-		"matched": 216,
+		"matched": 224,
 		"unmatched": [],
 		"byName": [
 			"\"Calzadilla-Bertot et al. 2018\" → Calzadilla-Bertot L, Jeffrey GP, Jacques B, McCaughan G, Crawford M, Angus P, et",
@@ -1495,6 +1525,11 @@
 			"address": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-2-presentation-initial-investigations-and-referral/checklist",
 			"title": "Checklist",
 			"note": "proposed: the published guide’s “Checklist” for Step 2, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
+		},
+		{
+			"address": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-2-presentation-initial-investigations-and-referral/safety-netting",
+			"title": "Safety netting",
+			"note": "proposed: the published guide’s “Safety netting” for Step 2, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
 		},
 		{
 			"address": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-2-presentation-initial-investigations-and-referral/communication",

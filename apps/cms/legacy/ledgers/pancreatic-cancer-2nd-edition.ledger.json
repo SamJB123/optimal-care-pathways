@@ -68,6 +68,18 @@
 			"how": "title"
 		},
 		{
+			"legacyKey": "step-2/signs-and-symptoms/signs-and-symptoms-of-pancreatic-cancer",
+			"legacyTitle": "Signs and symptoms of pancreatic cancer",
+			"destination": "2.1",
+			"how": "title"
+		},
+		{
+			"legacyKey": "step-2/signs-and-symptoms/signs-symptoms-and-symptom-combinations-of-pancreatic-cancer",
+			"legacyTitle": "Signs, symptoms and symptom combinations of pancreatic cancer",
+			"destination": "2.1",
+			"how": "title"
+		},
+		{
 			"legacyKey": "step-2/signs-and-symptoms/timeframe-for-general-practitioner-consultation",
 			"legacyTitle": "2.1.1 Timeframe for general practitioner consultation",
 			"destination": "2.1",
@@ -80,8 +92,14 @@
 			"how": "title"
 		},
 		{
+			"legacyKey": "step-2/assessments-by-the-general-practitioner/safety-netting",
+			"legacyTitle": "2.2.1 Safety netting",
+			"destination": "2.2",
+			"how": "merged"
+		},
+		{
 			"legacyKey": "step-2/assessments-by-the-general-practitioner/timeframe-for-completing-investigations",
-			"legacyTitle": "2.2.1 Timeframe for completing investigations",
+			"legacyTitle": "2.2.2 Timeframe for completing investigations",
 			"destination": "2.2",
 			"how": "timeframe"
 		},
@@ -116,12 +134,6 @@
 			"destination": "2/supportive-care",
 			"how": "rule",
 			"note": "standing home for \"Communication with patients, carers and families\""
-		},
-		{
-			"legacyKey": "step-2/support-and-communication/communication-with-patients-carers-and-families/more-information",
-			"legacyTitle": "More information",
-			"destination": "2/supportive-care",
-			"how": "resources"
 		},
 		{
 			"legacyKey": "step-3",
@@ -717,15 +729,33 @@
 			"how": "diverged"
 		},
 		{
+			"legacyKey": "summary/step-2/signs-and-symptoms",
+			"legacyTitle": "Signs and symptoms",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-2-presentation-initial-investigations-and-referral/signs-and-symptoms",
+			"how": "guide"
+		},
+		{
 			"legacyKey": "summary/step-2/checklist",
 			"legacyTitle": "Checklist",
 			"destination": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-2-presentation-initial-investigations-and-referral/checklist",
 			"how": "guide"
 		},
 		{
-			"legacyKey": "summary/step-2/initial-investigations",
-			"legacyTitle": "Initial investigations",
+			"legacyKey": "summary/step-2/signs-symptoms-and-symptom-combinations-of-pancreatic-cancer",
+			"legacyTitle": "Signs, symptoms and symptom combinations of pancreatic cancer",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-2-presentation-initial-investigations-and-referral/signs-and-symptoms",
+			"how": "guide"
+		},
+		{
+			"legacyKey": "summary/step-2/initial-investigations-include",
+			"legacyTitle": "Initial investigations include",
 			"destination": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-2-presentation-initial-investigations-and-referral/initial-investigations",
+			"how": "guide"
+		},
+		{
+			"legacyKey": "summary/step-2/safety-netting",
+			"legacyTitle": "Safety netting",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-2-presentation-initial-investigations-and-referral/safety-netting",
 			"how": "guide"
 		},
 		{
@@ -765,6 +795,12 @@
 			"how": "guide"
 		},
 		{
+			"legacyKey": "summary/step-3/checklist",
+			"legacyTitle": "Checklist",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-3-diagnosis-staging-and-treatment-planning/checklist",
+			"how": "guide"
+		},
+		{
 			"legacyKey": "summary/step-3/treatment-planning",
 			"legacyTitle": "Treatment planning",
 			"destination": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-3-diagnosis-staging-and-treatment-planning/treatment-planning",
@@ -774,12 +810,6 @@
 			"legacyKey": "summary/step-3/research-and-clinical-trials",
 			"legacyTitle": "Research and clinical trials",
 			"destination": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-3-diagnosis-staging-and-treatment-planning/research-and-clinical-trials",
-			"how": "guide"
-		},
-		{
-			"legacyKey": "summary/step-3/checklist",
-			"legacyTitle": "Checklist",
-			"destination": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-3-diagnosis-staging-and-treatment-planning/checklist",
 			"how": "guide"
 		},
 		{
@@ -1374,7 +1404,7 @@
 		}
 	],
 	"citations": {
-		"matched": 248,
+		"matched": 254,
 		"unmatched": [],
 		"byName": []
 	},
@@ -1459,19 +1489,24 @@
 			"note": "proposed: the published guide’s “Checklist” for Step 2, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
 		},
 		{
+			"address": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-2-presentation-initial-investigations-and-referral/safety-netting",
+			"title": "Safety netting",
+			"note": "proposed: the published guide’s “Safety netting” for Step 2, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
+		},
+		{
 			"address": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-2-presentation-initial-investigations-and-referral/communication",
 			"title": "Communication",
 			"note": "proposed: the published guide’s “Communication” for Step 2, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
 		},
 		{
-			"address": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-3-diagnosis-staging-and-treatment-planning/research-and-clinical-trials",
-			"title": "Research and clinical trials",
-			"note": "proposed: the published guide’s “Research and clinical trials” for Step 3, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
-		},
-		{
 			"address": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-3-diagnosis-staging-and-treatment-planning/checklist",
 			"title": "Checklist",
 			"note": "proposed: the published guide’s “Checklist” for Step 3, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
+		},
+		{
+			"address": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-3-diagnosis-staging-and-treatment-planning/research-and-clinical-trials",
+			"title": "Research and clinical trials",
+			"note": "proposed: the published guide’s “Research and clinical trials” for Step 3, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
 		},
 		{
 			"address": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-3-diagnosis-staging-and-treatment-planning/communication",
