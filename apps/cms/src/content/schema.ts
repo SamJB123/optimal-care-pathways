@@ -996,6 +996,14 @@ export function normalBody(body: JsonNode): JsonNode {
 	return jsonOf(parseBody(body))
 }
 
+/** One block in the schema's normal form, checked: what `normalBody` is for a body, for a
+ *  block that cannot stand in a document of its own (a table row a pathway added). */
+export function normalNode(node: JsonNode): JsonNode {
+	const parsed = PmNode.fromJSON(contentSchema, node)
+	parsed.check()
+	return jsonOf(parsed)
+}
+
 /** An attribute's value as JSON: the schema's own are scalars; a table cell's column
  *  widths are a list. */
 export type JsonAttr = string | number | boolean | null | JsonAttr[]

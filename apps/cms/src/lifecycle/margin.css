@@ -240,6 +240,14 @@
 		text-transform: uppercase;
 		color: var(--color-accent);
 	}
+	/* The words a comment was written against, as its source had them (V-6). */
+	.ocp-comment-quote {
+		margin: 0;
+		font-size: var(--t-xs);
+		color: var(--color-base-content-muted);
+		border-inline-start: 2px solid var(--hair-strong);
+		padding-inline-start: 0.5rem;
+	}
 	.ocp-composer,
 	.ocp-decision {
 		display: grid;

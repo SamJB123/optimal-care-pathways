@@ -27,7 +27,7 @@
 import { Fragment } from '@prosekit/pm/model'
 import { walkNodes } from './derived.ts'
 import { holdsSlot, subjectFiller } from './publish.ts'
-import { contentSchema, type JsonNode, type Layer, withoutIdentity } from './schema.ts'
+import { contentSchema, type JsonNode, type Layer, normalNode, withoutIdentity } from './schema.ts'
 
 /** Where a pathway block sits: after a core block, or at the start of a core container
  *  (`after` null; `parent` null is the section's own top level). */
@@ -378,11 +378,21 @@ function readable(node: JsonNode, fill: (n: JsonNode) => JsonNode[]): JsonNode {
 	return out ?? node
 }
 
+/** A block in the schema's normal form (every attribute's default written), so two copies of
+ *  one block compare equal however each was stored; as it is when the schema refuses it. */
+function normal(node: JsonNode): JsonNode {
+	try {
+		return normalNode(node)
+	} catch {
+		return node
+	}
+}
+
 /** Whether two blocks say the same to a reader of a pathway on `subject`. */
 export function sameWords(a: JsonNode | null, b: JsonNode | null, subject: string): boolean {
 	if (!a || !b) return a === b
 	const fill = subjectFiller(subject)
-	return JSON.stringify(readable(a, fill)) === JSON.stringify(readable(b, fill))
+	return JSON.stringify(readable(normal(a), fill)) === JSON.stringify(readable(normal(b), fill))
 }
 
 /** A node's own attributes and type, without its children: a container that differs only

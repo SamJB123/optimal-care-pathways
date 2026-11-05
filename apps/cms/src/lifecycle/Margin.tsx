@@ -39,10 +39,9 @@ import {
 	untrack,
 	useContext,
 } from 'solid-js'
-import type { Drift } from '#/content/layers.ts'
+import { type Drift, wordsOf } from '#/content/layers.ts'
 import type { SectionNote } from '#/content/notes.ts'
 import { RenderedBody } from '#/content/render.tsx'
-import type { JsonNode } from '#/content/schema.ts'
 import { ago, shortDate } from '#/lib/labels.ts'
 import { legacyLink, sectionAnchor, workspaceLink } from '#/lib/links.ts'
 import { legacyOriginsOf } from '#/server/legacy-fns.ts'
@@ -78,18 +77,6 @@ import {
 import './margin.css'
 
 const LIT = 'ocp-lit-block'
-
-/** A block's words, as one line: what core said, or says, beside a pathway's copy. */
-const plainWords = (node: JsonNode): string => {
-	const out: string[] = []
-	const walk = (n: JsonNode) => {
-		if (n.type === 'text') out.push(n.text ?? '')
-		else for (const c of n.content ?? []) walk(c)
-		if (n.type === 'paragraph' || n.type === 'heading') out.push(' ')
-	}
-	walk(node)
-	return out.join('').replace(/\s+/g, ' ').trim()
-}
 
 /**
  * Lights one block of a section, by its `data-block-id`, or none (decision 177). It does this
@@ -358,14 +345,14 @@ function SectionMargin(props: { sectionId: string }) {
 										<Show when={d.was}>
 											{(was) => (
 												<p class="ocp-drift-text">
-													<span>Was</span> {plainWords(was())}
+													<span>Was</span> {wordsOf(was())}
 												</p>
 											)}
 										</Show>
 										<Show when={d.now}>
 											{(now) => (
 												<p class="ocp-drift-text">
-													<span>Now</span> {plainWords(now())}
+													<span>Now</span> {wordsOf(now())}
 												</p>
 											)}
 										</Show>
@@ -594,6 +581,7 @@ function SectionMargin(props: { sectionId: string }) {
 							comments={thread()}
 							canWrite={canEdit()}
 							onChanged={workspace.refreshComments}
+							onLight={light}
 						/>
 					</ToolPanelSection>
 

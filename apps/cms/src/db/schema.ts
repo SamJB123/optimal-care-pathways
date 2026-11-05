@@ -52,6 +52,7 @@ import {
 import type { Layers } from '#/content/layers.ts'
 import type { NoteTicks, SectionNote } from '#/content/notes.ts'
 import type { JsonNode } from '#/content/schema.ts'
+import type { Audience as CommentAudience } from '#/ingest/legends.ts'
 
 const timestampMs = (name: string) => integer(name, { mode: 'timestamp_ms' })
 const bool = (name: string) => integer(name, { mode: 'boolean' })
@@ -437,6 +438,15 @@ export const comments = sqliteTable(
 		createdAt: createdAt(),
 		resolvedAt: timestampMs('resolved_at'),
 		resolvedBy: text('resolved_by'),
+		/** The block it is anchored to (V-6), by block id; null when it is about the section. */
+		anchor: text('anchor'),
+		/** The words it was written against, as the source had them. */
+		quote: text('quote'),
+		/** Who it is for (V-6): from its document's legend when imported (decision 182). */
+		audiences: text('audiences', { mode: 'json' }).$type<CommentAudience[]>(),
+		/** Where an imported comment came from ('docx:<pathway>:<Word id>'), so a re-import
+		 *  replaces it rather than adding it twice. Null on a comment written here. */
+		importKey: text('import_key'),
 	},
 	(t) => [index('comments_section').on(t.sectionId), index('comments_document').on(t.documentId)],
 )

@@ -25,14 +25,18 @@ import { getTableColumns, getTableName } from 'drizzle-orm'
 import { getTableConfig, type SQLiteTable } from 'drizzle-orm/sqlite-core'
 import { layeredBody, ownWords } from '../src/content/layers.ts'
 import { publishableHash } from '../src/content/publish.ts'
-import { type JsonNode, normalBody, parseBody } from '../src/content/schema.ts'
+import { type JsonNode, normalBody, normalNode, parseBody } from '../src/content/schema.ts'
 import * as schema from '../src/db/schema.ts'
+import { readDocxComments } from '../src/ingest/docx-comments.ts'
+import { type CommentInsert, importDocx } from '../src/ingest/import-docx.ts'
 import { LEGACY_PATHWAYS, type LegacyFamily, type LegacyPathway } from '../src/legacy/catalogue.ts'
 import { type LegacyImport, mapLegacy } from '../src/legacy/map-legacy.ts'
 import { searchText } from '../src/server/search-index.ts'
 import { hyperlinkTargets } from '../src/template/extract/hyperlinks.ts'
+import { readOptionsFor } from '../src/template/extract/leftovers.ts'
 import { mapTemplate } from '../src/template/extract/map-to-content.ts'
 import type { ExtractedDocument } from '../src/template/extract/model.ts'
+import { readDocx } from '../src/template/extract/read-docx.ts'
 import { TEMPLATE_ISSUE, TEMPLATES } from '../src/template/templates.ts'
 import { deterministicId } from './ids.ts'
 
@@ -167,13 +171,12 @@ async function withHashes(result: LegacyImport): Promise<LegacyImport> {
 				const bodyJson = normal(s.bodyJson)
 				// A shared section's placed blocks in the same normal form; what it would
 				// publish is core with them laid over it (decision 161).
+				// Each block on its own: an added table row cannot stand in a body.
 				const layers = s.layersJson
 					? {
 							...s.layersJson,
-							inserts: s.layersJson.inserts.map((i) => ({
-								...i,
-								nodes: normal({ type: 'doc', content: i.nodes })?.content ?? [],
-							})),
+							copies: s.layersJson.copies.map((c) => ({ ...c, node: normalNode(c.node) })),
+							inserts: s.layersJson.inserts.map((i) => ({ ...i, nodes: i.nodes.map(normalNode) })),
 						}
 					: null
 				return {
@@ -242,21 +245,69 @@ const verificationPath = join(appDir, 'legacy', 'verification.json')
 const verification: Record<string, unknown> = existsSync(verificationPath)
 	? JSON.parse(readFileSync(verificationPath, 'utf8'))
 	: {}
+/**
+ * Updates already under way outside the CMS, imported from their Word drafts as their drafts
+ * (decision 165, I-2), the printed edition beside them as the record. Confidential: read from
+ * background_material, never committed. A pathway whose file is absent keeps its migration
+ * from the printed edition as its draft.
+ */
+const REDRAFTS: Readonly<Record<string, string>> = {
+	'colorectal-cancer':
+		'background_material/20261105/colorectal_cancer_update/DRAFT Optimal care pathway for people with colorectal cancer v3 201026.docx',
+	'older-people-with-cancer':
+		'background_material/20261105/older_people_update/DRAFT Optimal care pathway for older people with cancer 04 Nov 2026.docx',
+}
+const repoDir = join(appDir, '..', '..')
+
 for (const pathway of targets) {
 	const core = cores.get(pathway.audience)
 	if (!core) throw new Error(`no core mapping for ${pathway.audience}`)
 	const model = readModel('legacy/extracted', pathway.slug)
-	const result = await withHashes(
-		mapLegacy({
-			model,
-			pathway,
+	const migrated = mapLegacy({
+		model,
+		pathway,
+		core,
+		id: deterministicId,
+		orgId: `pending:${pathway.pathwaySlug}`,
+		actorId: ACTOR,
+	})
+	const redraftFile = REDRAFTS[pathway.pathwaySlug]
+	const redraftPath = redraftFile ? join(repoDir, redraftFile) : null
+	let comments: CommentInsert[] = []
+	let drafted = migrated
+	if (redraftPath && existsSync(redraftPath)) {
+		const template = TEMPLATES.find((t) => t.kind === pathway.audience)
+		if (!template) throw new Error(`no template for ${pathway.audience}`)
+		const bytes = new Uint8Array(readFileSync(redraftPath))
+		const imported = importDocx({
+			slug: pathway.pathwaySlug,
+			subject: pathway.subject,
+			redraft: readDocx(bytes, redraftPath, readOptionsFor(template.key)).model,
+			comments: readDocxComments(bytes),
+			template,
 			core,
+			draft: migrated,
 			id: deterministicId,
-			orgId: `pending:${pathway.pathwaySlug}`,
-			actorId: ACTOR,
-		}),
-	)
+			hyperlinks,
+		})
+		drafted = {
+			...migrated,
+			sections: imported.sections,
+			references: [...migrated.references, ...imported.references],
+			origins: imported.origins,
+		}
+		comments = imported.comments
+		console.log(
+			`${pathway.pathwaySlug}: drafted from its Word redraft ${JSON.stringify(imported.report)}`,
+		)
+	}
+	const result = await withHashes(drafted)
 	emit(result)
+	// The redraft's comments, as threads (V-6): an earlier import's go first.
+	statements.push(
+		`DELETE FROM comments WHERE document_id = ${q(result.document.id)} AND import_key LIKE 'docx:%';`,
+	)
+	for (const c of comments) statements.push(...insert(schema.comments, c))
 	const { ledger } = result
 	const by = (how: string) => ledger.placements.filter((p) => p.how === how).length
 	console.log(
@@ -265,9 +316,10 @@ for (const pathway of targets) {
 			`placements: title ${by('title') + by('title-child')}, rule ${by('rule')}, table ${by('table')}, merged ${by('merged')}, timeframe ${by('timeframe')}, resources ${by('resources')}, diverged ${by('diverged')}, provenance ${by('provenance')}, proposed ${by('proposed')}, container headings without text ${by('unplaced')}, derived ${by('derived')}; ` +
 			`citations ${ledger.citations.matched} matched / ${ledger.citations.unmatched.length} unmatched; ${ledger.checkItems} check lists; figure rows ${ledger.timeframes.figureRows} → timeframe boxes ${ledger.timeframes.boxes}; edition ${ledger.edition ?? '?'} ${ledger.publicationDate ?? '?'}`,
 	)
+	// The ledger records the migration of the printed edition, whatever the draft now is.
 	writeFileSync(
 		join(ledgerDir, `${pathway.slug}.ledger.json`),
-		`${JSON.stringify({ pathway: pathway.pathwaySlug, visualPass: verification[pathway.slug] ?? null, ...ledger, notedSections: result.sections.filter((s) => s.migrationNote).map((s) => ({ address: s.address, title: s.title, note: s.migrationNote })) }, null, '\t')}\n`,
+		`${JSON.stringify({ pathway: pathway.pathwaySlug, visualPass: verification[pathway.slug] ?? null, ...ledger, notedSections: migrated.sections.filter((s) => s.migrationNote).map((s) => ({ address: s.address, title: s.title, note: s.migrationNote })) }, null, '\t')}\n`,
 	)
 }
 

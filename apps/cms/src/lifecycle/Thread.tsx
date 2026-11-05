@@ -10,6 +10,7 @@
 import { Button, Field, TextArea, ToolPanelActions } from '@aicolab/ui-solid'
 import { Link } from '@tanstack/solid-router'
 import { createMemo, createSignal, createUniqueId, For, onSettled, Show, untrack } from 'solid-js'
+import type { Audience } from '#/ingest/legends.ts'
 import { shortDate } from '#/lib/labels.ts'
 import { workspaceLink } from '#/lib/links.ts'
 import type { SuggestionWire } from '#/server/lifecycle.ts'
@@ -194,12 +195,22 @@ export function Composer(props: {
 
 /** A section's comments: each first comment with its replies under it, Reply and Resolve
  *  for the team. */
+/** Who a comment is for (V-6), in the words of the legend it was read by (decision 182). */
+const AUDIENCE_WORDS: Record<Audience, string> = {
+	digitisation: 'For the digitisation team',
+	'cancer-australia': 'For Cancer Australia',
+	developer: 'For the developer',
+	template: 'A change to the template',
+}
+
 export function CommentThread(props: {
 	documentId: string
 	sectionId: string
 	comments: CommentWire[]
 	canWrite: boolean
 	onChanged: () => Promise<void>
+	/** Light the block a comment is anchored to while it is pointed at (V-6). */
+	onLight?: (blockId: string | null) => void
 }) {
 	const [replying, setReplying] = createSignal<string | null>(null)
 	const [busy, setBusy] = createSignal(false)
@@ -235,7 +246,12 @@ export function CommentThread(props: {
 			>
 				<For each={firsts()}>
 					{(comment) => (
-						<article class="ocp-comment" data-resolved={comment.resolvedAt ? 'true' : undefined}>
+						<article
+							class="ocp-comment"
+							data-resolved={comment.resolvedAt ? 'true' : undefined}
+							onPointerEnter={() => props.onLight?.(comment.anchor ?? null)}
+							onPointerLeave={() => props.onLight?.(null)}
+						>
 							<header>
 								<strong>{comment.authorName}</strong>
 								<span class="ocp-muted"> {shortDate(comment.createdAt)}</span>
@@ -245,7 +261,17 @@ export function CommentThread(props: {
 								<Show when={comment.resolvedAt}>
 									<span class="ocp-comment-kind">Resolved</span>
 								</Show>
+								<For each={comment.audiences ?? []}>
+									{(audience) => (
+										<span class="ocp-comment-kind" data-audience={audience}>
+											{AUDIENCE_WORDS[audience]}
+										</span>
+									)}
+								</For>
 							</header>
+							<Show when={comment.quote}>
+								{(quote) => <p class="ocp-comment-quote">“{quote()}”</p>}
+							</Show>
 							<p>{comment.body}</p>
 							<Show when={repliesTo(comment.id).length > 0}>
 								<div class="ocp-replies">
