@@ -134,11 +134,22 @@ export function extractNotes(
 					} else if (!(n.type === 'text' && /^\s*$/.test(n.text ?? ''))) run = null
 				}
 				const own = blockIdOf(child)
+				// A prompt that was the whole paragraph keeps where it was read from (its Word
+				// paragraph, decision 175) and its alignment: it is that paragraph.
+				const kept: Record<string, string> = {}
+				for (const key of ['source', 'textAlign'] as const) {
+					const value = child.attrs?.[key]
+					if (whole && typeof value === 'string') kept[key] = value
+				}
 				for (const r of runs) {
 					found.push({
 						note: {
 							...(whole ? {} : { inline: true as const }),
-							content: [{ type: 'paragraph', content: r }],
+							content: [
+								Object.keys(kept).length > 0
+									? { type: 'paragraph', attrs: kept, content: r }
+									: { type: 'paragraph', content: r },
+							],
 						},
 						// A prompt in a sentence that stays is its block's; one that was the
 						// whole sentence goes with it, and anchors as guidance does.
@@ -213,10 +224,21 @@ export function withNotes(body: JsonNode, notes: readonly SectionNote[]): JsonNo
 	}
 	const contains = (node: JsonNode, anchor: string): boolean =>
 		blockIdOf(node) === anchor || (node.content ?? []).some((c) => contains(c, anchor))
+	/** A note that stood in its container (alone in it) goes back at the container's end. */
+	const placeIn = (node: JsonNode, anchor: string, note: JsonNode): boolean => {
+		if (blockIdOf(node) === anchor) {
+			const content = [...(node.content ?? []), note]
+			if (!node.content || !fits(node, content)) return false
+			node.content = content
+			return true
+		}
+		return (node.content ?? []).some((c) => placeIn(c, anchor, note))
+	}
 	const out: JsonNode = structuredClone(body)
 	const top: JsonNode[] = []
 	for (const n of notes) {
 		const note = guidanceOf(n)
+		if (n.anchor !== null && n.at === 'in' && !n.inline && placeIn(out, n.anchor, note)) continue
 		if (n.anchor === null || !place(out, n.anchor, note, n.at === 'after')) top.push(note)
 	}
 	return top.length > 0 ? { ...out, content: [...top, ...(out.content ?? [])] } : out

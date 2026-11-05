@@ -119,6 +119,9 @@ export interface Figure {
 	/** From a Word source: the paragraph the figure sits in, by order; figures sharing it
 	 *  are drawn on one line. */
 	line?: number
+	/** From a Word source: that paragraph's id, when the figures are all it holds (the
+	 *  paragraph has no other reading, so the figures are its provenance, decision 175). */
+	paraId?: string
 }
 
 export type Block = Paragraph | List | Table | Figure

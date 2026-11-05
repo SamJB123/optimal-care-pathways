@@ -513,6 +513,8 @@ class Writer {
 	private readonly rowIcon = new Map<TemplateRow, { name?: string; src?: string }>()
 	/** Template rows written without their id: the CMS does not keep it (an icon list's). */
 	private readonly anonymous = new Set<TemplateRow>()
+	/** The Word ids of the "Or"s the CMS's alternatives name (their `source`). */
+	private readonly separators = new Set<string>()
 	/** Whether the paragraph being written was read from Word (see `rPr`). */
 	private sourced = false
 	/** The Word paragraph it was read from, whose direct formatting it carries (181). */
@@ -621,7 +623,7 @@ class Writer {
 	 * node: its words in pieces of one formatting.
 	 */
 	private carried(nodes: readonly JsonNode[], source: TemplateParagraph) {
-		const words = nodes.map((n) =>
+		const words = nodes.map((n, i) =>
 			n.type === 'text'
 				? (n.text ?? '')
 				: n.type === 'hardBreak'
@@ -630,7 +632,9 @@ class Writer {
 						? sectionRefText(this.input.derived.sections, sectionRefAttrs(n)).text
 						: n.type === 'mention'
 							? str(n.attrs?.value)
-							: '',
+							: n.type === 'citation' && nodes[i - 1]?.type === 'citation'
+								? ','
+								: '',
 		)
 		const mine = words.join('')
 		const theirs = source.runs.map((r) => r.text).join('')
@@ -758,9 +762,20 @@ class Writer {
 					push('<w:r><w:br/></w:r>', null)
 					break
 				case 'citation': {
-					// The separator the page draws between two markers of one run ("26,27").
-					if (nodes[i - 1]?.type === 'citation')
-						push(textRun(',', this.noteRPr(lastMarker, null, true)), null)
+					// The separator the page draws between two markers of one run ("26,27"): the
+					// source's own where it printed one there.
+					if (nodes[i - 1]?.type === 'citation') {
+						const [piece] = words(i, ',')
+						push(
+							textRun(
+								',',
+								piece?.own?.aligned
+									? this.rPr(null, style, null, false, piece.own)
+									: this.noteRPr(lastMarker, null, true),
+							),
+							null,
+						)
+					}
 					lastMarker = source?.notes[marker++] ?? ''
 					push(this.citation(str(node.attrs?.referenceId), lastMarker), null)
 					break
@@ -1041,7 +1056,13 @@ class Writer {
 			if (readAlign(own ?? this.t.styles.jc(style)) !== stated) changes.jc = stated
 		}
 		const pPr = pPrOf(tp?.pPr ?? '', changes)
-		const body = this.within(tp, () => (typeof content === 'string' ? content : content(style)))
+		let body = this.within(tp, () => (typeof content === 'string' ? content : content(style)))
+		// An empty paragraph read from Word was kept for the bookmark it holds (a place a link
+		// lands): it holds one here too.
+		if (body === '' && tp) {
+			const n = this.nextBookmark++
+			body = `<w:bookmarkStart w:id="${n}" w:name="_ocp_p_${tp.id}"/><w:bookmarkEnd w:id="${n}"/>`
+		}
 		return {
 			kind: 'p',
 			id: this.keepId(source),
@@ -1074,6 +1095,8 @@ class Writer {
 	/** Whether an icon row's paragraph sat in a row its container names. */
 	private inFrame(node: JsonNode, ctx: Ctx): boolean {
 		if (!ctx.frame) return false
+		const frame = ctx.frame
+		if (this.rowsOf(node.attrs?.source).some((row) => frame.rows.includes(row))) return true
 		let source: unknown = null
 		walkNodes(node, (n) => {
 			if (source === null && n.attrs?.source) source = n.attrs.source
@@ -1372,6 +1395,8 @@ class Writer {
 
 	private variants(node: JsonNode, ctx: Ctx): Unit[] {
 		const group = this.nextGroup++
+		for (const variant of node.content ?? [])
+			for (const id of str(variant.attrs?.source).split(' ')) if (id) this.separators.add(id)
 		const out: Unit[] = []
 		;(node.content ?? []).forEach((variant, index) => {
 			// Outside the rows of a box, the CMS's own alternatives are set apart by "Or".
@@ -1396,9 +1421,11 @@ class Writer {
 		const units: Unit[] = []
 		;(node.content ?? []).forEach((row, r) => {
 			const cells = row.content ?? []
-			// The row the CMS's row was read from: the one its paragraphs sat in, else the
-			// next the table names.
-			const readFrom = this.templateParagraph(this.firstSource(row))?.cell?.row
+			// The row the CMS's row was read from: the one it names (its `source`), else the
+			// one its paragraphs sat in, else the next the table names.
+			const readFrom =
+				this.t.rows.get(firstId(row.attrs?.source) ?? '') ??
+				this.templateParagraph(this.firstSource(row))?.cell?.row
 			const templateRow =
 				readFrom && rows.includes(readFrom)
 					? readFrom
@@ -1489,7 +1516,8 @@ class Writer {
 						...(joined ? [{ type: 'text', text: ' ' } as JsonNode, ...(joined.content ?? [])] : []),
 					],
 					style,
-					new Set([0]),
+					// Nor does the space the export sets between the title and its words.
+					new Set([0, 1]),
 				),
 		)
 		return [lead, ...this.blocks(joined ? rest : (node.content ?? []), ctx)]
@@ -1636,12 +1664,14 @@ class Writer {
 	 * Icon rows (decision 59) as Cancer Australia draws them: rows of [icon | text]. Each of
 	 * an item's paragraphs goes in the cell of the row it was read from (an item may run over
 	 * rows its icon's cell spans), each row and cell set as the template sets it, the item's
-	 * icon drawn where the row drew its own. The rows carry no id: the CMS keeps the
-	 * paragraphs' ids, not the rows'. Icon rows the CMS made itself are a table of two
-	 * columns.
+	 * icon drawn where the row drew its own. The rows an item names (its `source`, with the
+	 * empty rows after it) keep their ids; rows found only from the paragraphs carry none.
+	 * Icon rows the CMS made itself are a table of two columns.
 	 */
 	private iconList(items: JsonNode[], ctx: Ctx): Unit[] {
 		const rowsOf = (item: JsonNode) => {
+			const named = this.rowsOf(item.attrs?.source)
+			if (named.length > 0) return named
 			const rows: TemplateRow[] = []
 			walkNodes(item, (n) => {
 				const row =
@@ -1672,8 +1702,9 @@ class Writer {
 		const units: Unit[] = []
 		items.forEach((item, i) => {
 			const rows = read[i] ?? []
+			const named = this.rowsOf(item.attrs?.source).length > 0
 			for (const row of rows) {
-				this.anonymous.add(row)
+				if (!named) this.anonymous.add(row)
 				this.rowIcon.set(row, { src: str(item.attrs?.icon) })
 			}
 			const first = rows[0]
@@ -1942,6 +1973,9 @@ class Writer {
 	private orParagraph(cell: TemplateCell): string {
 		const own = cell.paragraphs.find((p) => p.worded)
 		if (own && this.templateText(own) === 'or') {
+			// The CMS keeps the "Or"'s Word id where the alternative after it names it.
+			if (this.separators.has(own.id) && this.keepId(own.id))
+				return own.xml.replace(/<w:bookmark(Start|End)\b[^>]*\/>/g, '')
 			const xml = this.paragraphXmlOf(own)
 			if (xml) return xml
 		}
