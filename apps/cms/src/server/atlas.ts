@@ -16,9 +16,11 @@ import { z } from 'zod'
 import { inGroups, schema } from '#/db/index.ts'
 import { documentName } from '#/lib/labels.ts'
 import { type SpineBand, spineOf } from '#/lib/outline.ts'
+import { type PrintedEdition, printedAt } from '#/lib/printed-edition.ts'
 import type { Role } from '#/lib/roles.ts'
 import * as access from './access.ts'
 import { envOf, requireUser } from './env.ts'
+import { printedEditions } from './printed-editions.ts'
 import { visibleDocuments } from './visibility.ts'
 
 /** A tick: published unchanged, changed in the draft, new since (or never) published; and
@@ -47,6 +49,9 @@ export interface AtlasRow {
 	pending: boolean
 	role: Role
 	published: { versionNo: number; label: string | null; publishedAt: number | null } | null
+	/** A pathway's printed edition: its published record while it has published nothing in
+	 *  the CMS (decision 166). */
+	printed: PrintedEdition | null
 	draft: { versionNo: number | null; changed: number; sections: number }
 	review: {
 		total: number
@@ -235,6 +240,7 @@ export const atlasSnapshot = createServerFn({ method: 'GET' }).handler(
 			...new Set([...lastOf.values()].flatMap((l) => (l.by ? [l.by] : []))),
 		])
 
+		const printed = await printedEditions(d)
 		const rows: AtlasRow[] = documents.map(({ row, role }) => {
 			const mine = sectionsOf.get(row.id) ?? []
 			const published = versions.find((v) => v.documentId === row.id && v.status === 'published')
@@ -272,6 +278,7 @@ export const atlasSnapshot = createServerFn({ method: 'GET' }).handler(
 							publishedAt: published.publishedAt?.getTime() ?? null,
 						}
 					: null,
+				printed: row.kind === 'pathway' ? (printed.get(row.slug) ?? null) : null,
 				draft: {
 					versionNo: draft?.versionNo ?? null,
 					changed: counted.filter((t) => t !== 'published').length,
@@ -435,6 +442,9 @@ export interface LibraryEntry {
 	note: string | null
 	/** Whether the pathway has sections marked for the quick reference guide. */
 	guide: boolean
+	/** Set when the entry is a pathway's printed edition: it has published no edition in
+	 *  the CMS, and the printed one is the record (decision 166). */
+	printed: PrintedEdition | null
 }
 
 /** The public front door: every published document. No sign-in. */
@@ -457,7 +467,7 @@ export const publicLibrary = createServerFn({ method: 'GET' }).handler(
 					.from(schema.documents)
 			).map((a) => [a.id, a.accent]),
 		)
-		return published
+		const inCms: LibraryEntry[] = published
 			.filter((p) => p.kind === 'pathway' || p.audience === 'principles')
 			.map((p) => ({
 				slug: p.slug,
@@ -475,7 +485,37 @@ export const publicLibrary = createServerFn({ method: 'GET' }).handler(
 						.find((line) => line.trim())
 						?.trim() ?? null,
 				guide: guides.has(p.documentId),
+				printed: null,
 			}))
+		// A pathway with no edition published in the CMS is listed by its printed edition,
+		// which is its published record (decision 166).
+		const listed = new Set(inCms.map((e) => e.slug))
+		const printed = await printedEditions(d)
+		const pathways = await d
+			.select()
+			.from(schema.documents)
+			.where(eq(schema.documents.kind, 'pathway'))
+		const asPrinted: LibraryEntry[] = pathways.flatMap((p) => {
+			const edition = printed.get(p.slug)
+			if (!edition || listed.has(p.slug)) return []
+			return [
+				{
+					slug: p.slug,
+					kind: p.kind,
+					audience: p.audience,
+					name: documentName(p),
+					title: edition.title,
+					accent: p.accent,
+					versionNo: 1,
+					label: edition.edition ?? 'Printed edition',
+					publishedAt: printedAt(edition),
+					note: null,
+					guide: false,
+					printed: edition,
+				},
+			]
+		})
+		return [...inCms, ...asPrinted]
 	},
 )
 
@@ -495,7 +535,9 @@ export const jumpIndex = createServerFn({ method: 'GET' }).handler(
 	async ({ context }): Promise<JumpDocument[]> => {
 		const { d } = await envOf()
 		const published = await d.select().from(schema.publishedVersions)
-		const publishedSlugs = new Set(published.map((p) => p.slug))
+		// A pathway whose printed edition is its record has a page too: it opens the print.
+		const printed = await printedEditions(d)
+		const publishedSlugs = new Set([...published.map((p) => p.slug), ...printed.keys()])
 		if (!context.userId)
 			return published.map((p) => ({
 				id: null,

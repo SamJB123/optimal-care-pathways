@@ -22,9 +22,11 @@ import { renderBodyHtml } from '#/content/render-html.tsx'
 import type { JsonNode } from '#/content/schema.ts'
 import { schema } from '#/db/index.ts'
 import { publishDocumentRows } from '#/lib/live-publish.ts'
+import type { PrintedEdition } from '#/lib/printed-edition.ts'
 import { OCP_NAMESPACE, organisationNameOf } from '#/lib/roles.ts'
 import { documentRoleOf, isCentralMember } from './access.ts'
 import { envOf, requireUser } from './env.ts'
+import { printedEditionOf } from './printed-editions.ts'
 import { indexedPublishedVersions, indexPublishedVersion } from './search-index.ts'
 import { outlineOrder } from '#/lib/outline.ts'
 
@@ -184,13 +186,22 @@ export const legacyDocumentBySlug = createServerFn({ method: 'GET' })
 		}
 	})
 
+/** For the public page: where a pathway that has published no edition in the CMS is read,
+ *  its printed edition (decision 166). Public. */
+export const printedEditionFor = createServerFn({ method: 'GET' })
+	.inputValidator(z.object({ slug: z.string().min(1).max(120) }))
+	.handler(async ({ data }): Promise<PrintedEdition | null> => {
+		const { d } = await envOf()
+		return printedEditionOf(d, data.slug)
+	})
+
 const PENDING = 'pending:%'
 
 /**
  * Finish every waiting import: give each pathway its organisation (the caller becomes
- * its owner — decision 138), and render the published edition's HTML and Markdown, which
- * the seed left empty. Idempotent: a pathway with a real organisation and rendered
- * sections is untouched.
+ * its owner — decision 138). The seed publishes nothing (decision 166); any published
+ * section still without HTML and Markdown (an earlier seed's) is rendered. Idempotent: a
+ * pathway with a real organisation and rendered sections is untouched.
  */
 export const finaliseLegacyImports = createServerFn({ method: 'POST' }).handler(
 	async ({ context }) => {

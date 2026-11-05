@@ -16,6 +16,7 @@ import { PathwayMap } from '#/content/blocks.tsx'
 import { RenderedBody } from '#/content/render.tsx'
 import { ago, imprintDate } from '#/lib/labels.ts'
 import { legacyLink, publishedLink, sectionLink } from '#/lib/links.ts'
+import { printedLine } from '#/lib/printed-edition.ts'
 import { atLeast, type ChangeEntry, DocumentContext, sectionLabel } from '#/lifecycle/workspace.ts'
 import { type ActivityRow, hubSnapshot } from '#/server/documents.ts'
 import { instructionsFor } from '#/server/workspace-fns.ts'
@@ -137,7 +138,9 @@ function OverviewPage() {
 			return {
 				text: s.published
 					? `${s.changes.length} change${s.changes.length === 1 ? '' : 's'} since the published edition.`
-					: `Nothing is published yet: the first edition has ${s.changes.length} section${s.changes.length === 1 ? '' : 's'} to review.`,
+					: s.printed
+						? `The next edition, migrated from the printed one, has ${s.changes.length} section${s.changes.length === 1 ? '' : 's'} to review.`
+						: `Nothing is published yet: the first edition has ${s.changes.length} section${s.changes.length === 1 ? '' : 's'} to review.`,
 				label: 'Ask for review',
 				go: workspace.openRequestReview,
 			}
@@ -168,7 +171,21 @@ function OverviewPage() {
 					<div>
 						<dt>Published</dt>
 						<dd>
-							<Show when={state().published} fallback="Not yet published">
+							<Show
+								when={state().published}
+								fallback={
+									// A pathway that has published nothing in the CMS: its printed edition
+									// is the record (decision 166).
+									<Show when={state().printed} fallback="Not yet published">
+										{(printed) => (
+											<>
+												<Link {...legacyLink(printed().legacySlug)}>{printedLine(printed())}</Link>
+												{', as printed'}
+											</>
+										)}
+									</Show>
+								}
+							>
 								{(p) => (
 									<>
 										<Link {...publishedLink(workspace.document.slug)}>
@@ -186,7 +203,9 @@ function OverviewPage() {
 							Edition {state().draft.versionNo} ·{' '}
 							{state().published
 								? `${state().changes.length} change${state().changes.length === 1 ? '' : 's'}`
-								: `${state().changes.length} section${state().changes.length === 1 ? '' : 's'} written`}
+								: state().printed
+									? 'migrated from the printed edition into the current template'
+									: `${state().changes.length} section${state().changes.length === 1 ? '' : 's'} written`}
 							{lastChange() ? ` · last change ${lastChange()}` : ''}
 						</dd>
 					</div>

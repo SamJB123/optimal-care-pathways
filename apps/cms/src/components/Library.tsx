@@ -20,17 +20,24 @@ const GROUPS: { key: 'cancer' | 'population'; label: string }[] = [
 	{ key: 'population', label: 'Population pathways' },
 ]
 
-/** An edition as the print names it ("Second edition"), else by number, and its month. */
+/** An edition as the print names it ("Second edition"), else by number, and its month; a
+ *  pathway's printed edition says so. */
 const editionLine = (entry: LibraryEntry): string =>
-	`${entry.label ?? `Edition ${entry.versionNo}`}${entry.publishedAt ? ` · ${monthDate(entry.publishedAt)}` : ''}`
+	entry.printed
+		? [entry.printed.edition, entry.publishedAt ? monthDate(entry.publishedAt) : null, 'as printed']
+				.filter(Boolean)
+				.join(' · ')
+		: `${entry.label ?? `Edition ${entry.versionNo}`}${entry.publishedAt ? ` · ${monthDate(entry.publishedAt)}` : ''}`
 
 function EntryLinks(props: { entry: LibraryEntry }) {
+	// A printed edition's PDF is the one it was printed as.
+	const pdf = () => (props.entry.printed ? props.entry.printed.pdfUrl : pdfHref(props.entry.slug))
 	return (
 		<span class="ocp-library-links">
 			<Show when={props.entry.guide}>
 				<Link {...guideLink(props.entry.slug)}>Quick reference guide</Link>
 			</Show>
-			<a href={pdfHref(props.entry.slug)}>PDF</a>
+			<Show when={pdf()}>{(href) => <a href={href()}>PDF</a>}</Show>
 			<Show when={props.entry.guide}>
 				<a href={guidePdfHref(props.entry.slug)}>Guide PDF</a>
 			</Show>

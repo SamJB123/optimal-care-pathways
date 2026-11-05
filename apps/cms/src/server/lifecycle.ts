@@ -43,9 +43,11 @@ import { inGroups, schema } from '#/db/index.ts'
 import type { ReviewChange } from '#/db/schema.ts'
 import { publishDocumentRows, publishSectionRows } from '#/lib/live-publish.ts'
 import { outlineOrder } from '#/lib/outline.ts'
+import type { PrintedEdition } from '#/lib/printed-edition.ts'
 import { OCP_NAMESPACE, ROLE_LADDER, type Role } from '#/lib/roles.ts'
 import { documentRoomName } from '#/rooms/document-room.ts'
 import { documentRole, type MembershipAuth } from './access.ts'
+import { printedEditionOf } from './printed-editions.ts'
 import { indexPublishedVersion } from './search-index.ts'
 
 type DocumentRow = typeof schema.documents.$inferSelect
@@ -1076,6 +1078,9 @@ export interface DocumentState {
 		releaseNotes: string | null
 		publishedAt: number | null
 	} | null
+	/** A pathway's printed edition: its published record while it has published no edition
+	 *  in the CMS (decision 166). */
+	printed: PrintedEdition | null
 	review:
 		| (Omit<ReviewStateRow, 'requestedAt'> & { requestedAt: number; requestedByName: string })
 		| null
@@ -1148,6 +1153,7 @@ export async function documentState(
 					publishedAt: published.publishedAt?.getTime() ?? null,
 				}
 			: null,
+		printed: document.kind === 'pathway' ? await printedEditionOf(lc.d, document.slug) : null,
 		review: review
 			? {
 					...review,

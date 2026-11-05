@@ -2,7 +2,7 @@
  * The legacy import on the breast cancer pathway (the design-2021 family's exemplar,
  * decision 133): every body the seed writes parses against the content schema; the
  * scaffold is the template's; the placements the visual pass settled hold; citations
- * resolve; the published edition is complete.
+ * resolve; nothing is published, the printed edition staying the record (decision 166).
  *
  * Needs `legacy/extracted/breast-cancer-2nd-edition.model.json` (pnpm legacy:extract).
  */
@@ -47,7 +47,6 @@ describe.skipIf(!existsSync(join(appDir, modelPath)))(
 		it('writes bodies the content schema accepts, everywhere', () => {
 			for (const s of result.sections) if (s.bodyJson) parseBody(s.bodyJson)
 			for (const s of result.legacySections) parseBody(s.bodyJson)
-			for (const s of result.versionSections) if (s.bodyJson) parseBody(s.bodyJson)
 		})
 
 		it('scaffolds the pathway from the template spine and keeps shared sections shared', () => {
@@ -93,8 +92,8 @@ describe.skipIf(!existsSync(join(appDir, modelPath)))(
 				expect(to(`step-${n}/support-and-communication/supportive-care`)).toEqual([
 					`title:${n}/supportive-care`,
 				])
-			// A shared match: version 1 carries the legacy text as the section's divergence;
-			// the draft carries the core text (decision 153).
+			// A shared match: the draft carries the core text; the legacy text stays in the
+			// printed edition, joined to the section by its origin (decision 166).
 			expect(to('step-1/prevention')).toEqual(['diverged:1.1'])
 			expect(to('step-1')).toEqual(['diverged:1'])
 			expect(result.sections.find((s) => s.address === '1.1')?.ownership).toBe('shared')
@@ -240,29 +239,26 @@ describe.skipIf(!existsSync(join(appDir, modelPath)))(
 			for (const id of cited) expect(ids.has(id)).toBe(true)
 		})
 
-		it('publishes the legacy edition as version 1 and opens version 2 as the draft', () => {
-			const [v1, v2] = result.versions
-			expect(v1?.status).toBe('published')
-			expect(v1?.versionNo).toBe(1)
-			expect(v1?.label).toBe('Second edition')
-			expect(v1?.publishedAt?.toISOString().slice(0, 7)).toBe('2021-06')
-			expect(v2?.status).toBe('draft')
-			expect(v2?.versionNo).toBe(2)
-			// Version 1 is the edition in the template's structure (decision 153): one row per
-			// draft section, all the pathway's own; a shared section the edition wrote its own
-			// text for is diverged, one it never touched is hidden.
-			expect(result.versionSections.length).toBe(result.sections.length)
-			const v1Of = (address: string) => result.versionSections.find((s) => s.address === address)
-			expect(v1Of('1')?.hidden).toBe(false)
-			expect(JSON.stringify(v1Of('1')?.bodyJson)).toContain(
+		it('publishes nothing: the printed edition is the record, the migration the draft', () => {
+			// Decision 166: no CMS version claims to be the published edition. The draft is
+			// numbered 2, the print being the pathway's first.
+			expect(result.versions).toHaveLength(1)
+			const [draft] = result.versions
+			expect(draft?.status).toBe('draft')
+			expect(draft?.versionNo).toBe(2)
+			// The print, as the reader holds it, with its edition and date.
+			expect(result.legacyDocument.edition).toBe('Second edition')
+			expect(result.legacyDocument.publicationDate?.slice(0, 7)).toBe('2021-06')
+			expect(result.document.slug).toBe('breast-cancer')
+			// The step's own introduction the edition printed stays in the print, joined to
+			// the step section it belongs to by its origin.
+			const step1 = result.sections.find((s) => s.address === '1')
+			const origins = result.origins.filter((o) => o.sectionId === step1?.id)
+			expect(origins.length).toBeGreaterThan(0)
+			const intro = result.legacySections.find((s) => s.id === origins[0]?.legacySectionId)
+			expect(JSON.stringify(intro?.bodyJson)).toContain(
 				'This step outlines recommendations for the prevention',
 			)
-			expect(v1Of('1.1')?.ownership).toBe('owned')
-			expect(JSON.stringify(v1Of('1.1')?.bodyJson).length).toBeGreaterThan(200)
-			expect(v1Of('3.2.3')?.hidden).toBe(true)
-			for (const s of result.versionSections) expect(s.ownership).toBe('owned')
-			expect(result.legacyDocument.edition).toBe('Second edition')
-			expect(result.document.slug).toBe('breast-cancer')
 		})
 
 		it('records where every placed body came from', () => {

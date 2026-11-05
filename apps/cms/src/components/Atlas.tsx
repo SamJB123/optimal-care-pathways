@@ -23,6 +23,7 @@ import { familyStyle } from '#/lib/family.ts'
 import { ago, monthDate } from '#/lib/labels.ts'
 import {
 	guideLink,
+	legacyLink,
 	partLink,
 	pdfHref,
 	publishedLink,
@@ -31,6 +32,7 @@ import {
 } from '#/lib/links.ts'
 import { documentsClient } from '#/lib/ocp-client.ts'
 import { bandFrom, bandLabel, type SpineBand } from '#/lib/outline.ts'
+import { printedLine } from '#/lib/printed-edition.ts'
 import {
 	type AtlasCellSection,
 	type AtlasRow,
@@ -65,7 +67,12 @@ const FILTERS: { key: Filter; label: string; test: (row: AtlasRow) => boolean }[
 		test: (r) => r.review !== null && r.review.decision === null,
 	},
 	{ key: 'changed', label: 'Changed in the draft', test: (r) => r.draft.changed > 0 },
-	{ key: 'unpublished', label: 'Not yet published', test: (r) => r.published === null },
+	{
+		key: 'unpublished',
+		label: 'Not yet published',
+		// A pathway with a printed edition is published: the print is its record.
+		test: (r) => r.published === null && r.printed === null,
+	},
 	{ key: 'pending', label: 'Awaiting an organisation', test: (r) => r.pending },
 ]
 
@@ -78,14 +85,17 @@ function standing(row: AtlasRow): string {
 	if (r && r.decision === null) return `In review, ${r.decided} of ${r.total} decided`
 	if (r?.decision === 'approved') return 'Review approved'
 	if (r?.decision === 'changes_requested') return 'Changes asked for'
-	if (!row.published) return `${row.draft.sections} sections in the first edition`
+	if (!row.published)
+		return row.printed
+			? `${row.draft.sections} sections migrated from the printed edition`
+			: `${row.draft.sections} sections in the first edition`
 	if (row.draft.changed === 0) return 'Nothing changed since publishing'
 	return `${row.draft.changed} of ${row.draft.sections} sections changed`
 }
 
 function edition(row: AtlasRow): string {
 	const p = row.published
-	if (!p) return 'Not yet published'
+	if (!p) return row.printed ? `${printedLine(row.printed)}, as printed` : 'Not yet published'
 	return `${p.label ?? `Edition ${p.versionNo}`}${p.publishedAt ? ` · ${monthDate(p.publishedAt)}` : ''}`
 }
 
@@ -494,6 +504,16 @@ export function Atlas(props: { snapshot: AtlasSnapshot; onNew?: () => void }) {
 														<Link {...guideLink(row.slug)}>Guide</Link>
 													</Show>
 													<a href={pdfHref(row.slug)}>PDF</a>
+												</Show>
+												<Show when={row.published ? null : row.printed}>
+													{(printed) => (
+														<>
+															<Link {...legacyLink(printed().legacySlug)}>Read</Link>
+															<Show when={printed().pdfUrl}>
+																{(href) => <a href={href()}>PDF</a>}
+															</Show>
+														</>
+													)}
 												</Show>
 											</span>
 										</div>

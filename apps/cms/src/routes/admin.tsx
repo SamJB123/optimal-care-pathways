@@ -151,9 +151,10 @@ function AdminPage() {
 							<div class="ocp-admin-door">
 								<p>
 									{data().admin.pending.length} imported{' '}
-									{data().admin.pending.length === 1 ? 'pathway has' : 'pathways have'} a published
-									edition and a draft but no organisation. Finalising creates each organisation with
-									you as its lead and renders the published edition for the public pages.
+									{data().admin.pending.length === 1 ? 'pathway has' : 'pathways have'} a printed
+									edition and a draft migrated from it, but no organisation. Finalising creates each
+									organisation with you as its lead. Nothing is published: each printed edition
+									stays the record until its pathway publishes its next edition.
 								</p>
 								<ul class="ocp-admin-pending">
 									<For each={data().admin.pending}>{(p) => <li>{p.name}</li>}</For>

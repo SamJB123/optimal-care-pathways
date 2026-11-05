@@ -87,13 +87,16 @@ function LegacyReading(props: { legacy: Legacy }) {
 			}),
 	)
 	const doc = () => props.legacy.document
+	// Until its pathway publishes an edition in the CMS, this printed edition is the
+	// pathway's published record (decision 166), not an archive.
+	const current = () => !props.legacy.pathway?.published
 	return (
 		<ReadingFrame
 			class="ocp-reading-legacy"
 			accent={props.legacy.pathway?.accent ?? null}
 			nav={spine()}
 			navLabel="As printed"
-			kicker="Previous edition, as printed"
+			kicker={current() ? 'Current edition, as printed' : 'Previous edition, as printed'}
 			title={doc().title}
 			editionLine={[
 				doc().edition ?? 'Edition not stated',
@@ -101,7 +104,11 @@ function LegacyReading(props: { legacy: Legacy }) {
 			]
 				.filter((part) => part)
 				.join(' · ')}
-			note="An archival copy: the pathway as its PDF printed it, read section by section. It is not kept up to date."
+			note={
+				current()
+					? 'The published edition of this pathway, as its PDF printed it, read section by section. It is the record until the pathway publishes its next edition.'
+					: 'An archival copy: the pathway as its PDF printed it, read section by section. It is not kept up to date.'
+			}
 			links={
 				<>
 					<Show when={doc().pdfUrl}>{(url) => <a href={url()}>The PDF as printed</a>}</Show>

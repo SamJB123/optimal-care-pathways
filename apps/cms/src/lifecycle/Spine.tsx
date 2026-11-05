@@ -20,6 +20,7 @@ import { createMemo, createSignal, For, Show, useContext } from 'solid-js'
 import { documentName, numberLabel } from '#/lib/labels.ts'
 import { fidelityLink, partLink, previewLink, publishedLink, sectionAnchor } from '#/lib/links.ts'
 import type { SectionWireRow } from '#/lib/live-topics.ts'
+import { printedLine } from '#/lib/printed-edition.ts'
 import { moveSection } from '#/server/structure-fns.ts'
 import {
 	atLeast,
@@ -132,7 +133,10 @@ export function Spine(props: { onRequestReview: () => void }) {
 	const reviewLine = () => {
 		const r = review()
 		const n = `${changes()} section${changes() === 1 ? '' : 's'}`
-		if (!r && !state().published) return `${n} written for the first edition, not yet in review`
+		if (!r && !state().published)
+			return state().printed
+				? `${n} in the draft migrated from the printed edition, not yet in review`
+				: `${n} written for the first edition, not yet in review`
 		if (!r)
 			return changes() > 0 ? `${n} changed, not yet in review` : 'Nothing changed since publishing'
 		if (r.decision === 'approved') return 'Review approved'
@@ -141,9 +145,12 @@ export function Spine(props: { onRequestReview: () => void }) {
 	}
 	const editionLine = () => {
 		const s = state()
-		return s.published
-			? `Edition ${s.published.versionNo}${s.published.label ? `, ${s.published.label}` : ''} published · drafting edition ${s.draft.versionNo}`
-			: `Not yet published · drafting edition ${s.draft.versionNo}`
+		if (s.published)
+			return `Edition ${s.published.versionNo}${s.published.label ? `, ${s.published.label}` : ''} published · drafting edition ${s.draft.versionNo}`
+		// A pathway's printed edition is its published record until it publishes here.
+		if (s.printed)
+			return `${printedLine(s.printed)}, as printed · drafting edition ${s.draft.versionNo}`
+		return `Not yet published · drafting edition ${s.draft.versionNo}`
 	}
 
 	return (

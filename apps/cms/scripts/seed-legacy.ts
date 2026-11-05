@@ -10,7 +10,9 @@
  * The core documents must be seeded first (`pnpm db:seed:build` + apply): a pathway's
  * shared sections point at their rows. Each pathway's organisation does not exist yet:
  * `documents.org_id` is written as `pending:<slug>` and the admin door "finalise legacy
- * imports" creates the organisation and renders the published version's HTML.
+ * imports" creates the organisation. Nothing is published: the printed edition is the
+ * record until the pathway publishes its next edition (decision 166); the draft is the
+ * migration of it into the current template.
  *
  * Rows are `INSERT OR REPLACE` on deterministic ids, so re-running replaces the same rows —
  * which RESETS the pathway's draft to the import. Run it before authors start, or not at all.
@@ -21,7 +23,6 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { getTableColumns, getTableName } from 'drizzle-orm'
 import { getTableConfig, type SQLiteTable } from 'drizzle-orm/sqlite-core'
-import { bodyHash } from '../src/content/diff.ts'
 import { publishableHash } from '../src/content/publish.ts'
 import { type JsonNode, normalBody, parseBody } from '../src/content/schema.ts'
 import { searchText } from '../src/server/search-index.ts'
@@ -152,7 +153,7 @@ const coreBodies = new Map(
 )
 
 /** The import with its change hashes: a draft section's (`publishableHash` of what it
- *  would publish) and each published section's (`bodyHash` of the published body). */
+ *  would publish). */
 async function withHashes(result: LegacyImport): Promise<LegacyImport> {
 	const subject = result.document.subject
 	// Bodies in the schema's normal form (every attribute's default written), as the
@@ -173,12 +174,6 @@ async function withHashes(result: LegacyImport): Promise<LegacyImport> {
 						subject,
 					),
 				}
-			}),
-		),
-		versionSections: await Promise.all(
-			result.versionSections.map(async (vs) => {
-				const bodyJson = normal(vs.bodyJson)
-				return { ...vs, bodyJson, bodyHash: await bodyHash(bodyJson) }
 			}),
 		),
 	}
@@ -212,14 +207,12 @@ const emit = (result: LegacyImport) => {
 				`INSERT INTO section_search (section_id, document_id, title, body) VALUES (${q(s.id)}, ${q(result.document.id)}, ${q([s.printedNumber, s.title].filter(Boolean).join(' '))}, ${q(searchText(s.bodyJson ?? null).slice(0, 60_000))});`,
 			)
 	for (const r of result.references) statements.push(...insert(schema.references, r))
-	for (const v of result.versions) statements.push(...insert(schema.versions, v))
+	// The draft alone (decision 166). A version an earlier seed wrote, such as the
+	// published version 1 made from the migration, goes, and its frozen sections with it.
 	statements.push(
-		`DELETE FROM version_sections WHERE version_id = ${q(result.versions[0]?.id ?? '')};`,
+		`DELETE FROM versions WHERE document_id = ${q(result.document.id)} AND id NOT IN (${result.versions.map((v) => q(v.id ?? '')).join(', ')});`,
 	)
-	for (const vs of result.versionSections) {
-		if (vs.bodyJson) parseBody(vs.bodyJson)
-		statements.push(...insert(schema.versionSections, vs))
-	}
+	for (const v of result.versions) statements.push(...insert(schema.versions, v))
 	statements.push(
 		`DELETE FROM section_origins WHERE section_id IN (${result.sections.map((s) => q(s.id)).join(', ')});`,
 	)
@@ -252,7 +245,7 @@ for (const pathway of targets) {
 	const by = (how: string) => ledger.placements.filter((p) => p.how === how).length
 	console.log(
 		`${pathway.pathwaySlug}: ${result.sections.length} draft sections (${result.sections.filter((s) => s.migrationNote?.startsWith('unplaced')).length} placed by the table as unnumbered subsections, ${result.sections.filter((s) => s.migrationNote?.startsWith('proposed')).length} proposed), ` +
-			`${result.legacySections.length} legacy sections, ${result.versionSections.length} published sections, ${result.references.length} references; ` +
+			`${result.legacySections.length} legacy sections, ${result.references.length} references; ` +
 			`placements: title ${by('title') + by('title-child')}, rule ${by('rule')}, table ${by('table')}, merged ${by('merged')}, timeframe ${by('timeframe')}, resources ${by('resources')}, diverged ${by('diverged')}, provenance ${by('provenance')}, proposed ${by('proposed')}, container headings without text ${by('unplaced')}, derived ${by('derived')}; ` +
 			`citations ${ledger.citations.matched} matched / ${ledger.citations.unmatched.length} unmatched; ${ledger.checkItems} check lists; figure rows ${ledger.timeframes.figureRows} → timeframe boxes ${ledger.timeframes.boxes}; edition ${ledger.edition ?? '?'} ${ledger.publicationDate ?? '?'}`,
 	)

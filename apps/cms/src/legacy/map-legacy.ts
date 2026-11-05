@@ -6,8 +6,10 @@
  *     sections by reference, owned sections as the pathway's draft) with the legacy text
  *     placed into them, and the sections the template has no slot for appended under
  *     the step they came from and flagged (`migration_note`);
- *   - version 1, PUBLISHED, as the legacy edition — every legacy section frozen as it
- *     was printed — and version 2, the open draft;
+ *   - version 2, the draft: the migration of the edition into the current template. No
+ *     version is published: the printed edition is the record until the pathway
+ *     publishes its next edition (decision 166), and version 1 is that print, read in
+ *     the /legacy reader;
  *   - the pathway's REFERENCES, read from the legacy References list, with the body's
  *     author–year citations ("(ACSQHC 2019a)") turned into citation atoms that name them;
  *   - the LEGACY document and its sections, verbatim, for the /legacy reader and the
@@ -83,8 +85,10 @@ export type PlacementHow =
 	 *  table (src/legacy/placements.ts) says: into a template section, or as an unnumbered
 	 *  subsection under one. */
 	| 'table'
-	/** Legacy text of a shared template section: version 1 carries it as a divergence of
-	 *  that section; the draft carries the core text (decisions 153, 157). */
+	/** Legacy text of a shared template section: the draft carries the core text, and the
+	 *  legacy text stays in the printed edition, joined to the section by its origin, to
+	 *  be placed as the pathway's own beside the core text once sections hold blocks of
+	 *  both (decision 166; L-1, U-1). */
 	| 'diverged'
 
 export interface Placement {
@@ -121,8 +125,8 @@ export interface Ledger {
 export interface LegacyImport {
 	document: DocumentInsert
 	sections: SectionInsert[]
+	/** The draft alone: no version is published (decision 166). */
 	versions: VersionInsert[]
-	versionSections: VersionSectionInsert[]
 	references: ReferenceInsert[]
 	legacyDocument: LegacyDocumentInsert
 	legacySections: LegacySectionInsert[]
@@ -1414,24 +1418,18 @@ export function mapLegacy(input: LegacyImportInput): LegacyImport {
 			...(note ? { note } : {}),
 		})
 	}
-	/** Legacy text that belongs to a SHARED template section (decision 153): version 1
-	 *  publishes it as that section's divergence; the draft starts merged back into the
-	 *  core text, the legacy text one diff away. */
-	const divergences = new Map<string, { nodes: JsonNode[]; pages: string[] }>()
+	/** Legacy text that belongs to a SHARED template section: the draft carries the core
+	 *  text; the legacy text stays in the printed edition, joined to the section by its
+	 *  origin and listed in the ledger, for placing as the pathway's own beside the core
+	 *  text once sections hold blocks of both (decision 166). */
 	const diverge = (
 		draft: DraftSection,
 		node: LegacyNode,
-		nodes: JsonNode[],
+		_nodes: JsonNode[],
 		options: { heading?: string | null; note?: string } = {},
 	) => {
 		if (draft.row.ownership !== 'shared')
 			throw new Error(`cannot diverge the owned section '${draft.row.address}'`)
-		const entry = divergences.get(draft.row.address) ?? { nodes: [], pages: [] }
-		entry.nodes.push(
-			...(options.heading ? [headingNode(options.heading, 3), ...nodes] : titleEcho(draft, nodes)),
-		)
-		entry.pages.push(node.pages)
-		divergences.set(draft.row.address, entry)
 		recordOrigin(draft, node)
 		ledger.placements.push({
 			legacyKey: node.key,
@@ -1441,7 +1439,7 @@ export function mapLegacy(input: LegacyImportInput): LegacyImport {
 			...(options.note ? { note: options.note } : {}),
 		})
 	}
-	/** Into an owned section as placed text; into a shared one as version 1's divergence. */
+	/** Into an owned section as placed text; a shared one keeps its core text (`diverge`). */
 	const placeOrDiverge = (
 		draft: DraftSection,
 		node: LegacyNode,
@@ -1546,7 +1544,7 @@ export function mapLegacy(input: LegacyImportInput): LegacyImport {
 		const title = titleOf(node.heading, node.number)
 		const own = nodesOf(node.blocks)
 		// The section above this one that can take draft text: its destination when owned.
-		// A shared destination takes the legacy text as version 1's divergence instead.
+		// A shared destination keeps its core text; the legacy text stays in the print.
 		const host =
 			parentDestination && parentDestination.row.ownership === 'owned' ? parentDestination : null
 		/** The step's Timeframes section, for boxes whose section above is shared core text
@@ -1618,7 +1616,8 @@ export function mapLegacy(input: LegacyImportInput): LegacyImport {
 				return draft
 			}
 			// A shared match: the legacy text goes to the owned child that best names it;
-			// else it is version 1's divergence of the shared section (decision 153).
+			// else the shared section keeps its core text and the legacy text stays in the
+			// print, joined by its origin (decision 166).
 			if (own.length === 0) {
 				provenance(draft, node)
 				return draft
@@ -1643,7 +1642,7 @@ export function mapLegacy(input: LegacyImportInput): LegacyImport {
 				return target
 			}
 			diverge(draft, node, own, {
-				note: `legacy text of the shared ${matched.printedNumber ?? matched.title}: version 1 publishes it as a divergence; the draft carries the core text`,
+				note: `legacy text of the shared ${matched.printedNumber ?? matched.title}: the draft carries the core text; the legacy text stays in the printed edition, to place beside it`,
 			})
 			return draft
 		}
@@ -1762,8 +1761,8 @@ export function mapLegacy(input: LegacyImportInput): LegacyImport {
 				}
 				continue
 			}
-			// The step's own introduction: version 1's divergence of the step section; the
-			// draft starts on the core introduction (decision 157).
+			// The step's own introduction: the draft starts on the core introduction
+			// (decision 157); the edition's stays in the print, joined by its origin.
 			const root = byAddress(String(step))
 			placeOrDiverge(root, stepNode, nodesOf(stepNode.blocks), 'proposed', {
 				note: `the legacy edition's own introduction to Step ${step}`,
@@ -2065,8 +2064,8 @@ export function mapLegacy(input: LegacyImportInput): LegacyImport {
 		// per principle: the legacy edition's own text on each principle goes there.
 		if (chapter.l1 === 'principles-intro' && table.principles) {
 			// The chapter's own opening is this population's (its principles, co-design,
-			// cultural safety): version 1's text for the principles section, as any chapter
-			// whose slot is core text.
+			// cultural safety): legacy text for the principles section, which keeps its core
+			// text, as any chapter whose slot is core text.
 			const home = byAddress('address' in rule ? rule.address : rule.under)
 			const opening = nodesOf(chapter.blocks)
 			if (opening.length > 0) placeOrDiverge(home, chapter, opening, 'diverged')
@@ -2109,7 +2108,7 @@ export function mapLegacy(input: LegacyImportInput): LegacyImport {
 				: byAddress(rule.address)
 		if (rule.how === 'provenance' || destination.row.ownership === 'shared') {
 			// The reference list is derived from the citations; every other chapter whose
-			// template slot is shared core text is version 1's divergence of that slot.
+			// template slot is shared core text keeps that text; the chapter stays in the print.
 			if (chapter.l1 === 'references' || destination.row.ownership === 'owned') {
 				for (const node of flatten([chapter])) provenance(destination, node)
 				continue
@@ -2297,73 +2296,16 @@ export function mapLegacy(input: LegacyImportInput): LegacyImport {
 	})
 
 	// ---- versions ---------------------------------------------------------------------------
-	const v1: VersionInsert = {
-		id: id('version', `legacy:${pathway.pathwaySlug}:1`),
-		documentId,
-		status: 'published',
-		versionNo: 1,
-		label: ledger.edition,
-		releaseNotes: `Imported from the published PDF ${pathway.file}${ledger.edition ? ` (${ledger.edition}` : ''}${ledger.publicationDate ? `${ledger.edition ? ', ' : ' ('}published ${publishedAt?.toLocaleDateString('en-AU', { month: 'long', year: 'numeric' })}` : ''}${ledger.edition || ledger.publicationDate ? ')' : ''}.`,
-		coreVersionId: null,
-		createdBy: actorId,
-		publishedAt,
-		publishedBy: actorId,
-	}
-	const v2: VersionInsert = {
+	// One version: the draft, the migration of the edition into the current template. It is
+	// numbered 2 because the printed edition is the pathway's first: the record, read in the
+	// /legacy reader, until this draft publishes (decision 166). Nothing here is published.
+	const draftVersion: VersionInsert = {
 		id: id('version', `legacy:${pathway.pathwaySlug}:2`),
 		documentId,
 		status: 'draft',
 		versionNo: 2,
 		createdBy: actorId,
 	}
-	// Version 1 is the legacy edition in the template's structure (decision 153): the same
-	// section set as the draft, every section the pathway's own — the legacy text where
-	// it was placed, a shared section's legacy text as its divergence, and a heading alone
-	// where only the parts beneath carried legacy text (the 2026 core text was not part
-	// of the printed edition). Sections the edition never touched are hidden.
-	const addressOfId = new Map([...drafts.values()].map((d) => [d.row.id, d.row.address]))
-	const childrenById = new Map<string | null, DraftSection[]>()
-	for (const d of drafts.values())
-		childrenById.set(d.row.parentId ?? null, [
-			...(childrenById.get(d.row.parentId ?? null) ?? []),
-			d,
-		])
-	const placedNodes = (d: DraftSection): JsonNode[] =>
-		d.contributions.flatMap((c) => (c.heading ? [headingNode(c.heading, 3), ...c.nodes] : c.nodes))
-	const hasLegacyText = (d: DraftSection): boolean =>
-		divergences.has(d.row.address) || (d.row.ownership === 'owned' && d.contributions.length > 0)
-	const visibleIn1 = new Set<string>()
-	const visit = (d: DraftSection): boolean => {
-		let visible = hasLegacyText(d)
-		for (const child of childrenById.get(d.row.id) ?? []) if (visit(child)) visible = true
-		if (visible) visibleIn1.add(d.row.address)
-		return visible
-	}
-	for (const d of childrenById.get(null) ?? []) visit(d)
-	const versionSections: VersionSectionInsert[] = [...drafts.values()].map((d) => {
-		const divergence = divergences.get(d.row.address)
-		return {
-			versionId: v1.id,
-			sectionId: d.row.id,
-			parentAddress: d.row.parentId ? (addressOfId.get(d.row.parentId) ?? null) : null,
-			address: d.row.address,
-			key: d.row.key ?? null,
-			title: d.row.title ?? null,
-			printedNumber: d.row.printedNumber ?? null,
-			orderIndex: d.row.orderIndex,
-			ownership: 'owned',
-			hidden: !visibleIn1.has(d.row.address),
-			pointOfCare: d.row.pointOfCare ?? false,
-			bodyJson: divergence
-				? bodyOf(divergence.nodes)
-				: d.row.ownership === 'owned' && d.contributions.length > 0
-					? bodyOf(placedNodes(d))
-					: bodyOf([]),
-			html: null,
-			markdown: null,
-			lastChangedVersionNo: 1,
-		}
-	})
 
 	const document: DocumentInsert = {
 		id: documentId,
@@ -2393,8 +2335,7 @@ export function mapLegacy(input: LegacyImportInput): LegacyImport {
 	return {
 		document,
 		sections,
-		versions: [v1, v2],
-		versionSections,
+		versions: [draftVersion],
 		references: entries.map((e) => ({
 			id: e.id,
 			documentId,

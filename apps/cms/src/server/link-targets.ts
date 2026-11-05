@@ -10,6 +10,7 @@ import { schema } from '#/db/index.ts'
 import { documentName } from '#/lib/labels.ts'
 import { outlineOrder } from '#/lib/outline.ts'
 import { envOf, requireUser } from './env.ts'
+import { printedEditions } from './printed-editions.ts'
 
 export interface LinkTargetSection {
 	address: string
@@ -20,7 +21,7 @@ export interface LinkTargetSection {
 export interface LinkTargets {
 	/** The Principles document and its readable sections, in reading order. */
 	principles: { slug: string; sections: LinkTargetSection[] } | null
-	/** Every published pathway, by name. */
+	/** Every published pathway, by name: in the CMS, or by its printed edition. */
 	pathways: { slug: string; name: string }[]
 }
 
@@ -60,7 +61,22 @@ export const linkTargets = createServerFn({ method: 'GET' }).handler(
 					.from(schema.sections)
 					.where(eq(schema.sections.documentId, core.id))
 			: []
-		const pathways = published
+		// A pathway whose printed edition is its record is published too: its page opens the
+		// print (decision 166).
+		const printed = await printedEditions(d)
+		const inCms = new Set(published.map((p) => p.slug))
+		const asPrinted = (
+			await d
+				.select({
+					slug: schema.documents.slug,
+					kind: schema.documents.kind,
+					audience: schema.documents.audience,
+					subject: schema.documents.subject,
+				})
+				.from(schema.documents)
+				.where(eq(schema.documents.kind, 'pathway'))
+		).filter((p) => printed.has(p.slug) && !inCms.has(p.slug))
+		const pathways = [...published, ...asPrinted]
 			.map((p) => ({ slug: p.slug, name: documentName(p) }))
 			.sort((a, b) => a.name.localeCompare(b.name, 'en-AU'))
 		// A hidden or apparatus section takes its subtree with it: the published page shows none.

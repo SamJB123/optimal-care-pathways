@@ -8,18 +8,23 @@
  */
 
 import { Notice } from '@aicolab/ui-solid'
-import { createFileRoute } from '@tanstack/solid-router'
+import { createFileRoute, redirect } from '@tanstack/solid-router'
 import { Show } from 'solid-js'
 import { publishedDocumentFull } from '#/api/server-fns.ts'
 import { Masthead } from '#/components/Masthead.tsx'
 import { libraryLink } from '#/lib/links.ts'
 import { PublishedEdition } from '#/published/PublishedEdition.tsx'
+import { printedEditionFor } from '#/server/legacy-fns.ts'
 
 export const Route = createFileRoute('/p/$slug')({
 	loader: async ({ params }) => {
 		try {
 			return { document: await publishedDocumentFull({ data: { slug: params.slug } }), error: null }
 		} catch (error) {
+			// A pathway that has published no edition in the CMS is still published: its
+			// printed edition is the record (decision 166), read in the legacy reader.
+			const printed = await printedEditionFor({ data: { slug: params.slug } })
+			if (printed) throw redirect({ to: '/legacy/$slug', params: { slug: printed.legacySlug } })
 			return { document: null, error: error instanceof Error ? error.message : String(error) }
 		}
 	},

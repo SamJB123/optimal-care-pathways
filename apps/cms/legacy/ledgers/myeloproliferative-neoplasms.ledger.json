@@ -36,7 +36,7 @@
 			"legacyTitle": "1.1 Prevention",
 			"destination": "1.1",
 			"how": "diverged",
-			"note": "legacy text of the shared 1.1: version 1 publishes it as a divergence; the draft carries the core text"
+			"note": "legacy text of the shared 1.1: the draft carries the core text; the legacy text stays in the printed edition, to place beside it"
 		},
 		{
 			"legacyKey": "step-1/risk-factors",
@@ -61,7 +61,7 @@
 			"legacyTitle": "1.4 Early detection",
 			"destination": "1.2",
 			"how": "diverged",
-			"note": "legacy text of the shared 1.2: version 1 publishes it as a divergence; the draft carries the core text"
+			"note": "legacy text of the shared 1.2: the draft carries the core text; the legacy text stays in the printed edition, to place beside it"
 		},
 		{
 			"legacyKey": "step-1/early-detection/screening-recommendations",
@@ -186,14 +186,14 @@
 			"legacyTitle": "3.1 Specialist diagnostic work-up",
 			"destination": "3.1",
 			"how": "diverged",
-			"note": "legacy text of the shared 3.1: version 1 publishes it as a divergence; the draft carries the core text"
+			"note": "legacy text of the shared 3.1: the draft carries the core text; the legacy text stays in the printed edition, to place beside it"
 		},
 		{
 			"legacyKey": "step-3/specialist-diagnostic-work-up/genetic-testing-for-driver-mutations",
 			"legacyTitle": "Genetic testing for driver mutations",
 			"destination": "3.2",
 			"how": "diverged",
-			"note": "legacy text of the shared 3.2: version 1 publishes it as a divergence; the draft carries the core text"
+			"note": "legacy text of the shared 3.2: the draft carries the core text; the legacy text stays in the printed edition, to place beside it"
 		},
 		{
 			"legacyKey": "step-3/specialist-diagnostic-work-up/timeframe-for-completing-investigations",
@@ -206,7 +206,7 @@
 			"legacyTitle": "3.1.2 Genetic testing (family risk)",
 			"destination": "3.2",
 			"how": "diverged",
-			"note": "legacy text of the shared 3.2: version 1 publishes it as a divergence; the draft carries the core text"
+			"note": "legacy text of the shared 3.2: the draft carries the core text; the legacy text stays in the printed edition, to place beside it"
 		},
 		{
 			"legacyKey": "step-3/specialist-diagnostic-work-up/pharmacogenetics",
@@ -712,7 +712,7 @@
 			"legacyTitle": "7.1 Multidisciplinary palliative care",
 			"destination": "7.1.3",
 			"how": "diverged",
-			"note": "legacy text of the shared 7.1.3: version 1 publishes it as a divergence; the draft carries the core text"
+			"note": "legacy text of the shared 7.1.3: the draft carries the core text; the legacy text stays in the printed edition, to place beside it"
 		},
 		{
 			"legacyKey": "step-7/multidisciplinary-palliative-care/more-information",
