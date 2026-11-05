@@ -428,13 +428,13 @@
 			"how": "merged"
 		},
 		{
-			"legacyKey": "step-4/treatment-options/timeframes-for-starting-treatment/urgent-pathway",
+			"legacyKey": "step-4/treatment-options/timeframes-for-starting-treatment/urgent-pathway-2",
 			"legacyTitle": "Urgent pathway",
 			"destination": "4.4",
 			"how": "merged"
 		},
 		{
-			"legacyKey": "step-4/treatment-options/timeframes-for-starting-treatment/standard-pathway",
+			"legacyKey": "step-4/treatment-options/timeframes-for-starting-treatment/standard-pathway-2",
 			"legacyTitle": "Standard pathway",
 			"destination": "4.4",
 			"how": "merged"

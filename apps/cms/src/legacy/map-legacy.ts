@@ -290,9 +290,21 @@ function legacyTree(
 		],
 		['isbn', 'Publication details', imprintAt < 0 ? [] : frontBlocks.slice(imprintAt)],
 	]
+	// A key names one section: a heading the print repeats under one parent (a guide step's
+	// checklist carried over a page, two contributor groups whose names begin alike) keeps the
+	// first section's key and the next its own, "-2", so no section stands in for another.
+	const used = new Set<string>()
+	const unique = (key: string): string => {
+		let k = key
+		let n = 2
+		while (used.has(k)) k = `${key}-${n++}`
+		used.add(k)
+		return k
+	}
 	let order = 0
 	for (const [key, heading, blocks] of front) {
 		if (blocks.length === 0) continue
+		used.add(key)
 		const page = blocks
 			.map((b) => ('page' in b ? b.page : 1))
 			.reduce((a, b) => Math.min(a, b), Number.POSITIVE_INFINITY)
@@ -312,12 +324,14 @@ function legacyTree(
 		})
 	}
 	const visit = (section: Section, parent: LegacyNode | null, index: number): LegacyNode => {
-		const key = parent ? childKeyOf(parent, section) : l1KeyOf(section.headingText)
+		const named = parent ? childKeyOf(parent, section) : l1KeyOf(section.headingText)
+		const key = unique(named)
 		const node: LegacyNode = {
 			id: nodeId(key),
 			key,
 			parentKey: parent?.key ?? null,
-			l1: parent?.l1 ?? key,
+			// The chapter's identity is what its heading names, whatever key it took.
+			l1: parent?.l1 ?? named,
 			level: section.level,
 			orderIndex: index,
 			heading: section.headingText.replace(/\s+/g, ' ').trim(),

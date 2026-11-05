@@ -819,7 +819,7 @@
 			"how": "diverged"
 		},
 		{
-			"legacyKey": "summary/step-1/checklist",
+			"legacyKey": "summary/step-1/checklist-2",
 			"legacyTitle": "Checklist",
 			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-1-prevention-screening-and-early-detection/checklist",
 			"how": "guide"
@@ -1047,7 +1047,7 @@
 			"how": "guide"
 		},
 		{
-			"legacyKey": "summary/step-6/checklist",
+			"legacyKey": "summary/step-6/checklist-2",
 			"legacyTitle": "Checklist",
 			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-6-managing-advanced-or-metastatic-cancer/checklist",
 			"how": "guide"
