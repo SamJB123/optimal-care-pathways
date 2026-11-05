@@ -202,9 +202,8 @@
 		{
 			"legacyKey": "step-3/research-and-clinical-trials",
 			"legacyTitle": "3.4 Research and clinical trials",
-			"destination": "4.3.1",
-			"how": "rule",
-			"note": "standing home for \"Research and clinical trials\""
+			"destination": "3.7",
+			"how": "title"
 		},
 		{
 			"legacyKey": "step-3/prehabilitation-support-and-communication",
@@ -311,9 +310,8 @@
 		{
 			"legacyKey": "step-4/research-and-clinical-trials",
 			"legacyTitle": "4.3 Research and clinical trials",
-			"destination": "4.3.1",
-			"how": "rule",
-			"note": "standing home for \"Research and clinical trials\""
+			"destination": "4.9",
+			"how": "title"
 		},
 		{
 			"legacyKey": "step-4/research-and-clinical-trials/training-experience-and-treatment-centre-characteristics",
@@ -324,7 +322,7 @@
 		{
 			"legacyKey": "step-4/research-and-clinical-trials/hospital-or-treatment-unit-characteristics-for-providing-safe",
 			"legacyTitle": "4.3.2 Hospital or treatment unit characteristics for providing safe and quality care",
-			"destination": "4.3.1",
+			"destination": "4.9",
 			"how": "merged"
 		},
 		{
@@ -545,9 +543,8 @@
 		{
 			"legacyKey": "step-7/research-and-clinical-trials",
 			"legacyTitle": "7.2 Research and clinical trials",
-			"destination": "4.3.1",
-			"how": "rule",
-			"note": "standing home for \"Research and clinical trials\""
+			"destination": "7.4",
+			"how": "title"
 		},
 		{
 			"legacyKey": "step-7/support-and-communication",
@@ -771,7 +768,7 @@
 		{
 			"legacyKey": "front-matter",
 			"legacyTitle": "Front matter",
-			"destination": "optimal-care-pathway-for-people-with/x-edition",
+			"destination": "x-edition",
 			"how": "rule"
 		},
 		{
@@ -783,7 +780,7 @@
 		{
 			"legacyKey": "welcome-and-introduction",
 			"legacyTitle": "Foreword",
-			"destination": "optimal-care-pathway-for-people-with/preface",
+			"destination": "preface",
 			"how": "proposed"
 		},
 		{
@@ -1136,7 +1133,7 @@
 	"checkItems": 0,
 	"notedSections": [
 		{
-			"address": "optimal-care-pathway-for-people-with/preface",
+			"address": "preface",
 			"title": "Preface",
 			"note": "proposed: holds the legacy \"Foreword\"; check it belongs here"
 		},

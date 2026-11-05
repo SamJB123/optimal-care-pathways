@@ -1,6 +1,6 @@
 /**
- * Seeds the three 2026 templates as core-content documents: reads the extracted models
- * (`template/2026/extracted/<key>.model.json`, from `pnpm template:extract`), maps them
+ * Seeds the three templates as core-content documents: reads the extracted models
+ * (`template/<issue>/extracted/<key>.model.json`, from `pnpm template:extract`), maps them
  * to the content schema with `mapTemplate` (the authors' "<hyperlink to be added>" notes
  * resolved into links), checks every body against the schema, and
  * writes one SQL file for wrangler to apply:
@@ -27,7 +27,7 @@ import { hyperlinkTargets } from '../src/template/extract/hyperlinks.ts'
 import { mapTemplate } from '../src/template/extract/map-to-content.ts'
 import type { ExtractedDocument } from '../src/template/extract/model.ts'
 import type { SeedResult } from '../src/template/rows.ts'
-import { TEMPLATES, templateByKey } from '../src/template/templates.ts'
+import { TEMPLATE_ISSUE, TEMPLATES, templateByKey } from '../src/template/templates.ts'
 import { deterministicId } from './ids.ts'
 
 /** Who owns the core documents until the first-run door adopts them. */
@@ -36,7 +36,7 @@ const orgId = 'pending:central'
 /** A section's words in the search index are capped well inside D1's statement size. */
 const SEARCH_CHARS = 60_000
 
-const dataDir = join(import.meta.dirname, '..', 'template', '2026', 'extracted')
+const dataDir = join(import.meta.dirname, '..', 'template', TEMPLATE_ISSUE, 'extracted')
 const read = (key: string): ExtractedDocument =>
 	JSON.parse(readFileSync(join(dataDir, `${key}.model.json`), 'utf8'))
 
@@ -62,6 +62,10 @@ const emit = async (seeded: SeedResult) => {
 		sections: seeded.sections.map((s) => ({ ...s, bodyJson: normalBody(s.bodyJson) })),
 	}
 	const { template: t, document: d } = result
+	// A core document under another id with this slug is an earlier issue's (the July seed
+	// keyed core documents by issue; they are the kind's now): it goes, and its sections,
+	// versions and comments with it, rather than standing beside this one.
+	statements.push(`DELETE FROM documents WHERE slug = ${q(d.slug)} AND id <> ${q(d.id)};`)
 	statements.push(
 		insert('templates', {
 			id: t.id,

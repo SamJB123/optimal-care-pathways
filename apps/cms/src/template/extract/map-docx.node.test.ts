@@ -10,25 +10,18 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { JsonNode } from '#/content/schema.ts'
-import { templateByKey } from '../templates.ts'
+import { TEMPLATE_ISSUE, templateByKey } from '../templates.ts'
 import { type MappedTemplate, mapTemplate } from './map-to-content.ts'
 import { readDocx } from './read-docx.ts'
 
-const sourceDir = join(import.meta.dirname, '..', '..', '..', 'template', '2026-10', 'source')
+const sourceDir = join(import.meta.dirname, '..', '..', '..', 'template', TEMPLATE_ISSUE, 'source')
 
-/** The October issue of a template. The registry still names the July PDFs until the seed
- *  moves to Word (R-1); only the source and the issue differ. */
 const map = (key: string): MappedTemplate => {
-	const bytes = new Uint8Array(readFileSync(join(sourceDir, `${key}.docx`)))
 	const template = templateByKey(key)
+	const bytes = new Uint8Array(readFileSync(join(sourceDir, template.sourceFile)))
 	return mapTemplate({
-		model: readDocx(bytes, `${key}.docx`).model,
-		template: {
-			...template,
-			sourceFile: `${key}.docx`,
-			templateId: template.templateId.replace('2026-07', '2026-10'),
-			label: 'Draft for NCEG review',
-		},
+		model: readDocx(bytes, template.sourceFile).model,
+		template,
 		orgId: 'test-org',
 		id: (kind, key) => `${kind}:${key}`,
 	})

@@ -206,9 +206,8 @@
 		{
 			"legacyKey": "step-3/research-and-clinical-trials",
 			"legacyTitle": "3.4 Research and clinical trials",
-			"destination": "4.3.1",
-			"how": "rule",
-			"note": "standing home for \"Research and clinical trials\""
+			"destination": "3.7",
+			"how": "title"
 		},
 		{
 			"legacyKey": "step-3/support-and-communication",
@@ -354,9 +353,8 @@
 		{
 			"legacyKey": "step-4/research-and-clinical-trials",
 			"legacyTitle": "4.4 Research and clinical trials",
-			"destination": "4.3.1",
-			"how": "rule",
-			"note": "standing home for \"Research and clinical trials\""
+			"destination": "4.9",
+			"how": "title"
 		},
 		{
 			"legacyKey": "step-4/support-and-communication",
@@ -432,9 +430,8 @@
 		{
 			"legacyKey": "step-5/research-and-clinical-trials",
 			"legacyTitle": "5.3 Research and clinical trials",
-			"destination": "4.3.1",
-			"how": "rule",
-			"note": "standing home for \"Research and clinical trials\""
+			"destination": "5.5",
+			"how": "title"
 		},
 		{
 			"legacyKey": "step-5/support-and-communication",
@@ -486,60 +483,59 @@
 		{
 			"legacyKey": "step-6/signs-and-symptoms-of-refractory-or-relapsed-disease",
 			"legacyTitle": "6.1 Signs and symptoms of refractory or relapsed disease",
-			"destination": "6.1",
+			"destination": "6.2",
 			"how": "rule",
 			"note": "standing home for \"Signs and symptoms of refractory or relapsed disease\""
 		},
 		{
 			"legacyKey": "step-6/managing-patients-not-responding-optimally",
 			"legacyTitle": "6.2 Managing patients not responding optimally",
-			"destination": "6.2",
+			"destination": "6.3",
 			"how": "table",
-			"note": "printed as 6.2 under Step 6; its text is this section's — Bone marrow examination and mutational analysis on treatment failure: the template’s Investigating residual, recurrent or metastatic disease."
+			"note": "printed as 6.2 under Step 6; its text is this section's — Bone marrow examination and mutational analysis on treatment failure: the template’s Investigating residual, recurrent or metastatic cancer."
 		},
 		{
 			"legacyKey": "step-6/multidisciplinary-team",
 			"legacyTitle": "6.3 Multidisciplinary team",
-			"destination": "6.3.2",
+			"destination": "6.4.2",
 			"how": "title"
 		},
 		{
 			"legacyKey": "step-6/treatment",
 			"legacyTitle": "6.4 Treatment",
-			"destination": "6.4",
+			"destination": "6.5",
 			"how": "rule",
 			"note": "standing home for \"Treatment\""
 		},
 		{
 			"legacyKey": "step-6/advance-care-planning",
 			"legacyTitle": "6.5 Advance care planning",
-			"destination": "6.7",
+			"destination": "6.8",
 			"how": "title"
 		},
 		{
 			"legacyKey": "step-6/advance-care-planning/more-information",
 			"legacyTitle": "More information",
-			"destination": "6.7",
+			"destination": "6.8",
 			"how": "resources"
 		},
 		{
 			"legacyKey": "step-6/palliative-care",
 			"legacyTitle": "6.6 Palliative care",
-			"destination": "6.6",
+			"destination": "6.7",
 			"how": "title"
 		},
 		{
 			"legacyKey": "step-6/palliative-care/more-information",
 			"legacyTitle": "More information",
-			"destination": "6.6",
+			"destination": "6.7",
 			"how": "resources"
 		},
 		{
 			"legacyKey": "step-6/research-and-clinical-trials",
 			"legacyTitle": "6.7 Research and clinical trials",
-			"destination": "4.3.1",
-			"how": "rule",
-			"note": "standing home for \"Research and clinical trials\""
+			"destination": "6.10",
+			"how": "title"
 		},
 		{
 			"legacyKey": "step-6/support-and-communication",
@@ -597,9 +593,8 @@
 		{
 			"legacyKey": "step-7/research-and-clinical-trials",
 			"legacyTitle": "7.2 Research and clinical trials",
-			"destination": "4.3.1",
-			"how": "rule",
-			"note": "standing home for \"Research and clinical trials\""
+			"destination": "7.4",
+			"how": "title"
 		},
 		{
 			"legacyKey": "step-7/support-and-communication",
@@ -889,19 +884,19 @@
 		{
 			"legacyKey": "front-matter",
 			"legacyTitle": "Front matter",
-			"destination": "optimal-care-pathway-for-people-with/x-edition",
+			"destination": "x-edition",
 			"how": "rule"
 		},
 		{
 			"legacyKey": "acknowledgement",
 			"legacyTitle": "Statement of acknowledgement",
-			"destination": "optimal-care-pathway-for-people-with/preface/statement-of-acknowledgement",
+			"destination": "preface/statement-of-acknowledgement",
 			"how": "diverged"
 		},
 		{
 			"legacyKey": "isbn",
 			"legacyTitle": "Publication details",
-			"destination": "optimal-care-pathway-for-people-with/preface/publication-details",
+			"destination": "preface/publication-details",
 			"how": "rule"
 		},
 		{
@@ -913,7 +908,7 @@
 		{
 			"legacyKey": "welcome-and-introduction",
 			"legacyTitle": "Welcome and introduction",
-			"destination": "optimal-care-pathway-for-people-with/preface",
+			"destination": "preface",
 			"how": "proposed"
 		},
 		{
@@ -1416,7 +1411,7 @@
 	"checkItems": 31,
 	"notedSections": [
 		{
-			"address": "optimal-care-pathway-for-people-with/preface",
+			"address": "preface",
 			"title": "Preface",
 			"note": "proposed: holds the legacy \"Welcome and introduction\"; check it belongs here"
 		},

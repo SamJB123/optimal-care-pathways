@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { mapTemplate } from '#/template/extract/map-to-content.ts'
 import type { ExtractedDocument } from '#/template/extract/model.ts'
-import { TEMPLATES } from '#/template/templates.ts'
+import { TEMPLATE_ISSUE, TEMPLATES } from '#/template/templates.ts'
 import { deterministicId } from '../../scripts/ids.ts'
 import { annotateChanges } from './diff.ts'
 import { publishBody } from './publish.ts'
@@ -18,7 +18,7 @@ import { type JsonNode, parseBody } from './schema.ts'
 const readModel = (key: string): ExtractedDocument =>
 	JSON.parse(
 		readFileSync(
-			new URL(`../../template/2026/extracted/${key}.model.json`, import.meta.url),
+			new URL(`../../template/${TEMPLATE_ISSUE}/extracted/${key}.model.json`, import.meta.url),
 			'utf8',
 		),
 	)
@@ -57,7 +57,7 @@ describe('publishable bodies and first-publication diffs over the seeded templat
 				id: deterministicId,
 			})
 			const instructions = mapped.sections.filter((s) =>
-				/(^|\/)instructions-for-developers(\/|$)/.test(s.address),
+				/(^|\/)instructions-for(-ocp)?-developers(\/|$)/.test(s.address),
 			)
 			if (template.kind === 'principles') return
 			expect(instructions.length).toBeGreaterThan(0)

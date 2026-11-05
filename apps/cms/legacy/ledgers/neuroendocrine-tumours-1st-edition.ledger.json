@@ -223,9 +223,8 @@
 		{
 			"legacyKey": "step-3/research-and-clinical-trials",
 			"legacyTitle": "3.5 Research and clinical trials",
-			"destination": "4.3.1",
-			"how": "rule",
-			"note": "standing home for \"Research and clinical trials\""
+			"destination": "3.7",
+			"how": "title"
 		},
 		{
 			"legacyKey": "step-3/support-and-communication",
@@ -478,9 +477,8 @@
 		{
 			"legacyKey": "step-4/research-and-clinical-trials",
 			"legacyTitle": "4.4 Research and clinical trials",
-			"destination": "4.3.1",
-			"how": "rule",
-			"note": "standing home for \"Research and clinical trials\""
+			"destination": "4.9",
+			"how": "title"
 		},
 		{
 			"legacyKey": "step-4/support-and-communication",
@@ -563,9 +561,8 @@
 		{
 			"legacyKey": "step-5/research-and-clinical-trials",
 			"legacyTitle": "5.3 Research and clinical trials",
-			"destination": "4.3.1",
-			"how": "rule",
-			"note": "standing home for \"Research and clinical trials\""
+			"destination": "5.5",
+			"how": "title"
 		},
 		{
 			"legacyKey": "step-5/support-and-communication",
@@ -617,7 +614,7 @@
 		{
 			"legacyKey": "step-6/signs-and-symptoms-of-metastatic-disease",
 			"legacyTitle": "6.1 Signs and symptoms of metastatic disease",
-			"destination": "6.1",
+			"destination": "6.2",
 			"how": "rule",
 			"note": "standing home for \"Signs and symptoms of metastatic disease\""
 		},
@@ -625,19 +622,19 @@
 			"legacyKey": "step-6/managing-metastatic-disease",
 			"legacyTitle": "6.2 Managing metastatic disease",
 			"destination": "6.4",
-			"how": "rule",
+			"how": "diverged",
 			"note": "standing home for \"Managing metastatic disease\""
 		},
 		{
 			"legacyKey": "step-6/multidisciplinary-team",
 			"legacyTitle": "6.3 Multidisciplinary team",
-			"destination": "6.3.2",
+			"destination": "6.4.2",
 			"how": "title"
 		},
 		{
 			"legacyKey": "step-6/treatment",
 			"legacyTitle": "6.4 Treatment",
-			"destination": "6.4",
+			"destination": "6.5",
 			"how": "rule",
 			"note": "standing home for \"Treatment\""
 		},
@@ -651,51 +648,50 @@
 		{
 			"legacyKey": "step-6/associated-conditions/carcinoid-syndrome",
 			"legacyTitle": "Carcinoid syndrome",
-			"destination": "6.4/carcinoid-syndrome",
+			"destination": "6.5/carcinoid-syndrome",
 			"how": "table"
 		},
 		{
 			"legacyKey": "step-6/associated-conditions/carcinoid-crisis",
 			"legacyTitle": "Carcinoid crisis",
-			"destination": "6.4/carcinoid-crisis",
+			"destination": "6.5/carcinoid-crisis",
 			"how": "table"
 		},
 		{
 			"legacyKey": "step-6/associated-conditions/carcinoid-heart-disease",
 			"legacyTitle": "Carcinoid heart disease",
-			"destination": "6.4/carcinoid-heart-disease",
+			"destination": "6.5/carcinoid-heart-disease",
 			"how": "table"
 		},
 		{
 			"legacyKey": "step-6/advance-care-planning",
 			"legacyTitle": "6.6 Advance care planning",
-			"destination": "6.7",
+			"destination": "6.8",
 			"how": "title"
 		},
 		{
 			"legacyKey": "step-6/advance-care-planning/more-information",
 			"legacyTitle": "More information",
-			"destination": "6.7",
+			"destination": "6.8",
 			"how": "resources"
 		},
 		{
 			"legacyKey": "step-6/palliative-care",
 			"legacyTitle": "6.7 Palliative care",
-			"destination": "6.6",
+			"destination": "6.7",
 			"how": "title"
 		},
 		{
 			"legacyKey": "step-6/palliative-care/more-information",
 			"legacyTitle": "More information",
-			"destination": "6.6",
+			"destination": "6.7",
 			"how": "resources"
 		},
 		{
 			"legacyKey": "step-6/research-and-clinical-trials",
 			"legacyTitle": "6.8 Research and clinical trials",
-			"destination": "4.3.1",
-			"how": "rule",
-			"note": "standing home for \"Research and clinical trials\""
+			"destination": "6.10",
+			"how": "title"
 		},
 		{
 			"legacyKey": "step-6/support-and-communication",
@@ -753,9 +749,8 @@
 		{
 			"legacyKey": "step-7/research-and-clinical-trials",
 			"legacyTitle": "7.2 Research and clinical trials",
-			"destination": "4.3.1",
-			"how": "rule",
-			"note": "standing home for \"Research and clinical trials\""
+			"destination": "7.4",
+			"how": "title"
 		},
 		{
 			"legacyKey": "step-7/support-and-communication",
@@ -1075,19 +1070,19 @@
 		{
 			"legacyKey": "front-matter",
 			"legacyTitle": "Front matter",
-			"destination": "optimal-care-pathway-for-people-with/x-edition",
+			"destination": "x-edition",
 			"how": "rule"
 		},
 		{
 			"legacyKey": "acknowledgement",
 			"legacyTitle": "Statement of acknowledgement",
-			"destination": "optimal-care-pathway-for-people-with/preface/statement-of-acknowledgement",
+			"destination": "preface/statement-of-acknowledgement",
 			"how": "diverged"
 		},
 		{
 			"legacyKey": "isbn",
 			"legacyTitle": "Publication details",
-			"destination": "optimal-care-pathway-for-people-with/preface/publication-details",
+			"destination": "preface/publication-details",
 			"how": "rule"
 		},
 		{
@@ -1099,7 +1094,7 @@
 		{
 			"legacyKey": "welcome-and-introduction",
 			"legacyTitle": "Welcome and introduction",
-			"destination": "optimal-care-pathway-for-people-with/preface",
+			"destination": "preface",
 			"how": "proposed"
 		},
 		{
@@ -1585,7 +1580,7 @@
 	"checkItems": 40,
 	"notedSections": [
 		{
-			"address": "optimal-care-pathway-for-people-with/preface",
+			"address": "preface",
 			"title": "Preface",
 			"note": "proposed: holds the legacy \"Welcome and introduction\"; check it belongs here"
 		},
@@ -1600,19 +1595,19 @@
 			"note": "proposed: timeframes of Step 3 whose section is shared core text; move each into its section"
 		},
 		{
-			"address": "6.4/carcinoid-syndrome",
+			"address": "6.5/carcinoid-syndrome",
 			"title": "Carcinoid syndrome",
-			"note": "unplaced: unnumbered under Step 6; placed under 6.4 — The print grouped the carcinoid conditions as \"Associated conditions\" of metastatic disease; the template has no such section. They are recognised and treated as part of treating metastatic disease, so subsections of 6.4."
+			"note": "unplaced: unnumbered under Step 6; placed under 6.5 — The print grouped the carcinoid conditions as \"Associated conditions\" of metastatic disease; the template has no such section. They are recognised and treated as part of treating metastatic disease, so subsections of 6.5."
 		},
 		{
-			"address": "6.4/carcinoid-crisis",
+			"address": "6.5/carcinoid-crisis",
 			"title": "Carcinoid crisis",
-			"note": "unplaced: unnumbered under Step 6; placed under 6.4 — A complication of metastatic NETs the print filed under \"Associated conditions\", which the template lacks; recognised and prevented as part of treating metastatic disease, so a subsection of 6.4 beside Carcinoid syndrome."
+			"note": "unplaced: unnumbered under Step 6; placed under 6.5 — A complication of metastatic NETs the print filed under \"Associated conditions\", which the template lacks; recognised and prevented as part of treating metastatic disease, so a subsection of 6.5 beside Carcinoid syndrome."
 		},
 		{
-			"address": "6.4/carcinoid-heart-disease",
+			"address": "6.5/carcinoid-heart-disease",
 			"title": "Carcinoid heart disease",
-			"note": "unplaced: unnumbered under Step 6; placed under 6.4 — A complication of metastatic NETs the print filed under \"Associated conditions\", which the template lacks; treated (SSAs, valve surgery) as part of treating metastatic disease, so a subsection of 6.4 beside Carcinoid syndrome."
+			"note": "unplaced: unnumbered under Step 6; placed under 6.5 — A complication of metastatic NETs the print filed under \"Associated conditions\", which the template lacks; treated (SSAs, valve surgery) as part of treating metastatic disease, so a subsection of 6.5 beside Carcinoid syndrome."
 		},
 		{
 			"address": "find-out-more/appendix-a-supportive-care-domains",

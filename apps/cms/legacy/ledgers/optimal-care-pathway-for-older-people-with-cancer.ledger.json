@@ -187,13 +187,12 @@
 			"legacyKey": "step-3/specialist-diagnostic-work-up",
 			"legacyTitle": "3.1 Specialist diagnostic work-up",
 			"destination": "3.1",
-			"how": "diverged",
-			"note": "legacy text of the shared 3.1: version 1 publishes it as a divergence; the draft carries the core text"
+			"how": "title"
 		},
 		{
 			"legacyKey": "step-3/specialist-diagnostic-work-up/timeframe-for-completing-investigations",
 			"legacyTitle": "3.1.1 Timeframe for completing investigations",
-			"destination": "3/timeframes",
+			"destination": "3.1",
 			"how": "timeframe"
 		},
 		{
@@ -230,7 +229,7 @@
 			"legacyKey": "step-3/treatment-planning",
 			"legacyTitle": "3.4 Treatment planning",
 			"destination": "3.5",
-			"how": "provenance"
+			"how": "title"
 		},
 		{
 			"legacyKey": "step-3/treatment-planning/key-considerations-beyond-treatment-recommendations",
@@ -273,9 +272,8 @@
 		{
 			"legacyKey": "step-3/research-and-clinical-trials",
 			"legacyTitle": "3.5 Research and clinical trials",
-			"destination": "4.3.1",
-			"how": "rule",
-			"note": "standing home for \"Research and clinical trials\""
+			"destination": "3.7",
+			"how": "title"
 		},
 		{
 			"legacyKey": "step-3/support-and-communication",
@@ -389,7 +387,7 @@
 			"legacyKey": "step-4/treatment-intent",
 			"legacyTitle": "4.1 Treatment intent",
 			"destination": "4.1",
-			"how": "diverged",
+			"how": "rule",
 			"note": "standing home for \"Treatment intent\""
 		},
 		{
@@ -461,9 +459,8 @@
 		{
 			"legacyKey": "step-4/research-and-clinical-trials",
 			"legacyTitle": "4.4 Research and clinical trials",
-			"destination": "4.3.1",
-			"how": "rule",
-			"note": "standing home for \"Research and clinical trials\""
+			"destination": "4.9",
+			"how": "title"
 		},
 		{
 			"legacyKey": "step-4/support-and-communication",
@@ -508,13 +505,13 @@
 		{
 			"legacyKey": "step-4/geriatric-medicine-and-aged-care",
 			"legacyTitle": "4.6 Geriatric medicine and aged care",
-			"destination": "4.10/geriatric-medicine-and-aged-care",
+			"destination": "4.8/geriatric-medicine-and-aged-care",
 			"how": "table"
 		},
 		{
 			"legacyKey": "step-4/geriatric-medicine-and-aged-care/more-information",
 			"legacyTitle": "More information",
-			"destination": "4.10/geriatric-medicine-and-aged-care",
+			"destination": "4.8/geriatric-medicine-and-aged-care",
 			"how": "resources"
 		},
 		{
@@ -528,8 +525,7 @@
 			"legacyKey": "step-5/transitioning-from-active-treatment",
 			"legacyTitle": "5.1 Transitioning from active treatment",
 			"destination": "5.1",
-			"how": "diverged",
-			"note": "legacy text of the shared 5.1: version 1 publishes it as a divergence; the draft carries the core text"
+			"how": "title"
 		},
 		{
 			"legacyKey": "step-5/rehabilitation",
@@ -559,9 +555,8 @@
 		{
 			"legacyKey": "step-5/research-and-clinical-trials",
 			"legacyTitle": "5.3 Research and clinical trials",
-			"destination": "4.3.1",
-			"how": "rule",
-			"note": "standing home for \"Research and clinical trials\""
+			"destination": "5.5",
+			"how": "title"
 		},
 		{
 			"legacyKey": "step-5/support-and-communication",
@@ -612,7 +607,7 @@
 		{
 			"legacyKey": "step-6/signs-and-symptoms-of-metastatic-disease",
 			"legacyTitle": "6.1 Signs and symptoms of metastatic disease",
-			"destination": "6.1",
+			"destination": "6.2",
 			"how": "rule",
 			"note": "standing home for \"Signs and symptoms of metastatic disease\""
 		},
@@ -620,52 +615,51 @@
 			"legacyKey": "step-6/managing-metastatic-disease",
 			"legacyTitle": "6.2 Managing metastatic disease",
 			"destination": "6.4",
-			"how": "rule",
+			"how": "diverged",
 			"note": "standing home for \"Managing metastatic disease\""
 		},
 		{
 			"legacyKey": "step-6/multidisciplinary-team",
 			"legacyTitle": "6.3 Multidisciplinary team",
-			"destination": "6.3.2",
+			"destination": "6.4.2",
 			"how": "title"
 		},
 		{
 			"legacyKey": "step-6/treatment",
 			"legacyTitle": "6.4 Treatment",
-			"destination": "6.4",
+			"destination": "6.5",
 			"how": "rule",
 			"note": "standing home for \"Treatment\""
 		},
 		{
 			"legacyKey": "step-6/advance-care-planning",
 			"legacyTitle": "6.5 Advance care planning",
-			"destination": "6.7",
+			"destination": "6.8",
 			"how": "title"
 		},
 		{
 			"legacyKey": "step-6/advance-care-planning/more-information",
 			"legacyTitle": "More information",
-			"destination": "6.7",
+			"destination": "6.8",
 			"how": "resources"
 		},
 		{
 			"legacyKey": "step-6/palliative-care",
 			"legacyTitle": "6.6 Palliative care",
-			"destination": "6.6",
+			"destination": "6.7",
 			"how": "title"
 		},
 		{
 			"legacyKey": "step-6/palliative-care/more-information",
 			"legacyTitle": "More information",
-			"destination": "6.6",
+			"destination": "6.7",
 			"how": "resources"
 		},
 		{
 			"legacyKey": "step-6/research-and-clinical-trials",
 			"legacyTitle": "6.7 Research and clinical trials",
-			"destination": "4.3.1",
-			"how": "rule",
-			"note": "standing home for \"Research and clinical trials\""
+			"destination": "6.10",
+			"how": "title"
 		},
 		{
 			"legacyKey": "step-6/support-and-communication",
@@ -703,13 +697,13 @@
 		{
 			"legacyKey": "step-6/geriatric-medicine-and-aged-care",
 			"legacyTitle": "6.9 Geriatric medicine and aged care",
-			"destination": "6.5/geriatric-medicine-and-aged-care",
+			"destination": "6.6/geriatric-medicine-and-aged-care",
 			"how": "table"
 		},
 		{
 			"legacyKey": "step-6/geriatric-medicine-and-aged-care/more-information",
 			"legacyTitle": "More information",
-			"destination": "6.5/geriatric-medicine-and-aged-care",
+			"destination": "6.6/geriatric-medicine-and-aged-care",
 			"how": "resources"
 		},
 		{
@@ -728,9 +722,8 @@
 		{
 			"legacyKey": "step-7/research-and-clinical-trials",
 			"legacyTitle": "7.2 Research and clinical trials",
-			"destination": "4.3.1",
-			"how": "rule",
-			"note": "standing home for \"Research and clinical trials\""
+			"destination": "7.4",
+			"how": "title"
 		},
 		{
 			"legacyKey": "step-7/support-and-communication",
@@ -787,8 +780,7 @@
 			"legacyKey": "step-7/voluntary-assisted-dying",
 			"legacyTitle": "7.4 Voluntary assisted dying",
 			"destination": "7.3",
-			"how": "diverged",
-			"note": "legacy text of the shared 7.3: version 1 publishes it as a divergence; the draft carries the core text"
+			"how": "title"
 		},
 		{
 			"legacyKey": "summary",
@@ -1093,19 +1085,19 @@
 		{
 			"legacyKey": "front-matter",
 			"legacyTitle": "Front matter",
-			"destination": "optimal-care-pathway-for-with-cancer/x-edition",
+			"destination": "x-edition",
 			"how": "rule"
 		},
 		{
 			"legacyKey": "acknowledgement",
 			"legacyTitle": "Statement of acknowledgement",
-			"destination": "contents/preface/statement-of-acknowledgement",
+			"destination": "preface/statement-of-acknowledgement",
 			"how": "diverged"
 		},
 		{
 			"legacyKey": "isbn",
 			"legacyTitle": "Publication details",
-			"destination": "contents/preface/publication-details",
+			"destination": "preface/publication-details",
 			"how": "rule"
 		},
 		{
@@ -1117,8 +1109,8 @@
 		{
 			"legacyKey": "welcome-and-introduction",
 			"legacyTitle": "Welcome and introduction",
-			"destination": "optimal-care-pathway-for-with-cancer/welcome-and-introduction",
-			"how": "proposed"
+			"destination": "preface",
+			"how": "diverged"
 		},
 		{
 			"legacyKey": "intent",
@@ -1147,181 +1139,181 @@
 		{
 			"legacyKey": "principle-1",
 			"legacyTitle": "Principle 1: Patient-centred care",
-			"destination": "principles-for-optimal-cancer-care/population-based-considerations-for-the-principles-for-optimal/person-centred-care",
+			"destination": "population-based-considerations-for-the-principles-for-optimal/person-centred-care",
 			"how": "proposed"
 		},
 		{
 			"legacyKey": "principle-1/definition-of-older-people",
 			"legacyTitle": "Definition of ‘older’ people",
-			"destination": "principles-for-optimal-cancer-care/population-based-considerations-for-the-principles-for-optimal/person-centred-care",
+			"destination": "population-based-considerations-for-the-principles-for-optimal/person-centred-care",
 			"how": "merged"
 		},
 		{
 			"legacyKey": "principle-1/patient-centred-care",
 			"legacyTitle": "Patient-centred care",
-			"destination": "principles-for-optimal-cancer-care/population-based-considerations-for-the-principles-for-optimal/person-centred-care",
+			"destination": "population-based-considerations-for-the-principles-for-optimal/person-centred-care",
 			"how": "merged"
 		},
 		{
 			"legacyKey": "principle-1/family-and-carer-inclusive-care",
 			"legacyTitle": "Family and carer-inclusive care",
-			"destination": "principles-for-optimal-cancer-care/population-based-considerations-for-the-principles-for-optimal/person-centred-care",
+			"destination": "population-based-considerations-for-the-principles-for-optimal/person-centred-care",
 			"how": "merged"
 		},
 		{
 			"legacyKey": "principle-1/age-friendly-care",
 			"legacyTitle": "Age-friendly care",
-			"destination": "principles-for-optimal-cancer-care/population-based-considerations-for-the-principles-for-optimal/person-centred-care",
+			"destination": "population-based-considerations-for-the-principles-for-optimal/person-centred-care",
 			"how": "merged"
 		},
 		{
 			"legacyKey": "principle-1/shared-care",
 			"legacyTitle": "Shared care",
-			"destination": "principles-for-optimal-cancer-care/population-based-considerations-for-the-principles-for-optimal/person-centred-care",
+			"destination": "population-based-considerations-for-the-principles-for-optimal/person-centred-care",
 			"how": "merged"
 		},
 		{
 			"legacyKey": "principle-1/informed-choice-and-consent",
 			"legacyTitle": "Informed choice and consent",
-			"destination": "principles-for-optimal-cancer-care/population-based-considerations-for-the-principles-for-optimal/person-centred-care",
+			"destination": "population-based-considerations-for-the-principles-for-optimal/person-centred-care",
 			"how": "merged"
 		},
 		{
 			"legacyKey": "principle-1/referral-choices-and-informed-financial-consent",
 			"legacyTitle": "Referral choices and informed financial consent",
-			"destination": "principles-for-optimal-cancer-care/population-based-considerations-for-the-principles-for-optimal/person-centred-care",
+			"destination": "population-based-considerations-for-the-principles-for-optimal/person-centred-care",
 			"how": "merged"
 		},
 		{
 			"legacyKey": "principle-2",
 			"legacyTitle": "Principle 2: Safe and quality care",
-			"destination": "principles-for-optimal-cancer-care/population-based-considerations-for-the-principles-for-optimal/safe-and-quality-care",
+			"destination": "population-based-considerations-for-the-principles-for-optimal/safe-and-quality-care",
 			"how": "proposed"
 		},
 		{
 			"legacyKey": "principle-2/professional-development-in-cancer-care-for-older-people",
 			"legacyTitle": "Professional development in cancer care for older people",
-			"destination": "principles-for-optimal-cancer-care/population-based-considerations-for-the-principles-for-optimal/safe-and-quality-care",
+			"destination": "population-based-considerations-for-the-principles-for-optimal/safe-and-quality-care",
 			"how": "merged"
 		},
 		{
 			"legacyKey": "principle-2/data-driven-quality-care",
 			"legacyTitle": "Data-driven quality care",
-			"destination": "principles-for-optimal-cancer-care/population-based-considerations-for-the-principles-for-optimal/safe-and-quality-care",
+			"destination": "population-based-considerations-for-the-principles-for-optimal/safe-and-quality-care",
 			"how": "merged"
 		},
 		{
 			"legacyKey": "principle-2/patient-reported-experience-and-outcome-measures",
 			"legacyTitle": "Patient-reported experience and outcome measures",
-			"destination": "principles-for-optimal-cancer-care/population-based-considerations-for-the-principles-for-optimal/safe-and-quality-care",
+			"destination": "population-based-considerations-for-the-principles-for-optimal/safe-and-quality-care",
 			"how": "merged"
 		},
 		{
 			"legacyKey": "principle-3",
 			"legacyTitle": "Principle 3: Multidisciplinary care",
-			"destination": "principles-for-optimal-cancer-care/population-based-considerations-for-the-principles-for-optimal/multidisciplinary-care",
+			"destination": "population-based-considerations-for-the-principles-for-optimal/multidisciplinary-care",
 			"how": "proposed"
 		},
 		{
 			"legacyKey": "principle-4",
 			"legacyTitle": "Principle 4: Supportive care",
-			"destination": "principles-for-optimal-cancer-care/population-based-considerations-for-the-principles-for-optimal/supportive-care",
+			"destination": "population-based-considerations-for-the-principles-for-optimal/supportive-care",
 			"how": "proposed"
 		},
 		{
 			"legacyKey": "principle-4/supportive-care-needs-of-family-and-carers",
 			"legacyTitle": "Supportive care needs of family and carers",
-			"destination": "principles-for-optimal-cancer-care/population-based-considerations-for-the-principles-for-optimal/supportive-care",
+			"destination": "population-based-considerations-for-the-principles-for-optimal/supportive-care",
 			"how": "merged"
 		},
 		{
 			"legacyKey": "principle-4/the-role-of-health-professionals-in-supportive-care",
 			"legacyTitle": "The role of health professionals in supportive care",
-			"destination": "principles-for-optimal-cancer-care/population-based-considerations-for-the-principles-for-optimal/supportive-care",
+			"destination": "population-based-considerations-for-the-principles-for-optimal/supportive-care",
 			"how": "merged"
 		},
 		{
 			"legacyKey": "principle-4/geriatric-screening-and-assessment-in-supportive-care",
 			"legacyTitle": "Geriatric screening and assessment in supportive care",
-			"destination": "principles-for-optimal-cancer-care/population-based-considerations-for-the-principles-for-optimal/supportive-care",
+			"destination": "population-based-considerations-for-the-principles-for-optimal/supportive-care",
 			"how": "merged"
 		},
 		{
 			"legacyKey": "principle-4/health-services",
 			"legacyTitle": "Health services",
-			"destination": "principles-for-optimal-cancer-care/population-based-considerations-for-the-principles-for-optimal/supportive-care",
+			"destination": "population-based-considerations-for-the-principles-for-optimal/supportive-care",
 			"how": "merged"
 		},
 		{
 			"legacyKey": "principle-4/key-review-points",
 			"legacyTitle": "Key review points",
-			"destination": "principles-for-optimal-cancer-care/population-based-considerations-for-the-principles-for-optimal/supportive-care",
+			"destination": "population-based-considerations-for-the-principles-for-optimal/supportive-care",
 			"how": "merged"
 		},
 		{
 			"legacyKey": "principle-5",
 			"legacyTitle": "Principle 5: Care coordination",
-			"destination": "principles-for-optimal-cancer-care/population-based-considerations-for-the-principles-for-optimal/navigation-and-care-coordination",
+			"destination": "population-based-considerations-for-the-principles-for-optimal/navigation-and-care-coordination",
 			"how": "proposed"
 		},
 		{
 			"legacyKey": "principle-5/care-coordination-for-older-people-with-cancer",
 			"legacyTitle": "Care coordination for older people with cancer",
-			"destination": "principles-for-optimal-cancer-care/population-based-considerations-for-the-principles-for-optimal/navigation-and-care-coordination",
+			"destination": "population-based-considerations-for-the-principles-for-optimal/navigation-and-care-coordination",
 			"how": "merged"
 		},
 		{
 			"legacyKey": "principle-6",
 			"legacyTitle": "Principle 6: Communication",
-			"destination": "principles-for-optimal-cancer-care/population-based-considerations-for-the-principles-for-optimal/communication",
+			"destination": "population-based-considerations-for-the-principles-for-optimal/communication",
 			"how": "proposed"
 		},
 		{
 			"legacyKey": "principle-6/age-inclusive-language",
 			"legacyTitle": "Age-inclusive language",
-			"destination": "principles-for-optimal-cancer-care/population-based-considerations-for-the-principles-for-optimal/communication",
+			"destination": "population-based-considerations-for-the-principles-for-optimal/communication",
 			"how": "merged"
 		},
 		{
 			"legacyKey": "principle-6/enhancing-communication",
 			"legacyTitle": "Enhancing communication",
-			"destination": "principles-for-optimal-cancer-care/population-based-considerations-for-the-principles-for-optimal/communication",
+			"destination": "population-based-considerations-for-the-principles-for-optimal/communication",
 			"how": "merged"
 		},
 		{
 			"legacyKey": "principle-6/families-and-carers",
 			"legacyTitle": "Families and carers",
-			"destination": "principles-for-optimal-cancer-care/population-based-considerations-for-the-principles-for-optimal/communication",
+			"destination": "population-based-considerations-for-the-principles-for-optimal/communication",
 			"how": "merged"
 		},
 		{
 			"legacyKey": "principle-6/substitute-decision-makers",
 			"legacyTitle": "Substitute decision-makers",
-			"destination": "principles-for-optimal-cancer-care/population-based-considerations-for-the-principles-for-optimal/communication",
+			"destination": "population-based-considerations-for-the-principles-for-optimal/communication",
 			"how": "merged"
 		},
 		{
 			"legacyKey": "principle-6/communication-skills-training",
 			"legacyTitle": "Communication skills training",
-			"destination": "principles-for-optimal-cancer-care/population-based-considerations-for-the-principles-for-optimal/communication",
+			"destination": "population-based-considerations-for-the-principles-for-optimal/communication",
 			"how": "merged"
 		},
 		{
 			"legacyKey": "principle-6/telehealth",
 			"legacyTitle": "Telehealth",
-			"destination": "principles-for-optimal-cancer-care/population-based-considerations-for-the-principles-for-optimal/communication",
+			"destination": "population-based-considerations-for-the-principles-for-optimal/communication",
 			"how": "merged"
 		},
 		{
 			"legacyKey": "principle-7",
 			"legacyTitle": "Principle 7: Research and clinical trials",
-			"destination": "principles-for-optimal-cancer-care/population-based-considerations-for-the-principles-for-optimal/research-and-clinical-trials",
+			"destination": "population-based-considerations-for-the-principles-for-optimal/research-and-clinical-trials",
 			"how": "proposed"
 		},
 		{
 			"legacyKey": "principle-7/education-and-training",
 			"legacyTitle": "Education and training",
-			"destination": "principles-for-optimal-cancer-care/population-based-considerations-for-the-principles-for-optimal/research-and-clinical-trials",
+			"destination": "population-based-considerations-for-the-principles-for-optimal/research-and-clinical-trials",
 			"how": "merged"
 		},
 		{
@@ -1832,37 +1824,37 @@
 	"checkItems": 44,
 	"notedSections": [
 		{
-			"address": "principles-for-optimal-cancer-care/population-based-considerations-for-the-principles-for-optimal/person-centred-care",
+			"address": "population-based-considerations-for-the-principles-for-optimal/person-centred-care",
 			"title": "Person-centred care",
 			"note": "proposed: holds the legacy \"Principle 1: Patient-centred care\" as this population’s considerations for the principle; check it belongs here"
 		},
 		{
-			"address": "principles-for-optimal-cancer-care/population-based-considerations-for-the-principles-for-optimal/safe-and-quality-care",
+			"address": "population-based-considerations-for-the-principles-for-optimal/safe-and-quality-care",
 			"title": "Safe and quality care",
 			"note": "proposed: holds the legacy \"Principle 2: Safe and quality care\" as this population’s considerations for the principle; check it belongs here"
 		},
 		{
-			"address": "principles-for-optimal-cancer-care/population-based-considerations-for-the-principles-for-optimal/multidisciplinary-care",
+			"address": "population-based-considerations-for-the-principles-for-optimal/multidisciplinary-care",
 			"title": "Multidisciplinary care",
 			"note": "proposed: holds the legacy \"Principle 3: Multidisciplinary care\" as this population’s considerations for the principle; check it belongs here"
 		},
 		{
-			"address": "principles-for-optimal-cancer-care/population-based-considerations-for-the-principles-for-optimal/supportive-care",
+			"address": "population-based-considerations-for-the-principles-for-optimal/supportive-care",
 			"title": "Supportive care",
 			"note": "proposed: holds the legacy \"Principle 4: Supportive care\" as this population’s considerations for the principle; check it belongs here"
 		},
 		{
-			"address": "principles-for-optimal-cancer-care/population-based-considerations-for-the-principles-for-optimal/navigation-and-care-coordination",
+			"address": "population-based-considerations-for-the-principles-for-optimal/navigation-and-care-coordination",
 			"title": "Navigation and care coordination",
 			"note": "proposed: holds the legacy \"Principle 5: Care coordination\" as this population’s considerations for the principle; check it belongs here"
 		},
 		{
-			"address": "principles-for-optimal-cancer-care/population-based-considerations-for-the-principles-for-optimal/communication",
+			"address": "population-based-considerations-for-the-principles-for-optimal/communication",
 			"title": "Communication",
 			"note": "proposed: holds the legacy \"Principle 6: Communication\" as this population’s considerations for the principle; check it belongs here"
 		},
 		{
-			"address": "principles-for-optimal-cancer-care/population-based-considerations-for-the-principles-for-optimal/research-and-clinical-trials",
+			"address": "population-based-considerations-for-the-principles-for-optimal/research-and-clinical-trials",
 			"title": "Research and clinical trials",
 			"note": "proposed: holds the legacy \"Principle 7: Research and clinical trials\" as this population’s considerations for the principle; check it belongs here"
 		},
@@ -1875,11 +1867,6 @@
 			"address": "about-this-population-group/key-considerations-for-delivery-of-optimal-cancer-care",
 			"title": "Key considerations for delivery of optimal cancer care",
 			"note": "proposed: holds the legacy \"Further considerations\"; check it belongs here"
-		},
-		{
-			"address": "3/timeframes",
-			"title": "Timeframes",
-			"note": "proposed: timeframes of Step 3 whose section is shared core text; move each into its section"
 		},
 		{
 			"address": "4.1/personalised-treatment-plans",
@@ -1927,9 +1914,9 @@
 			"note": "unplaced: unnumbered under Step 4; placed under 4.2 — A geriatric assessment domain (the print’s \"Optimising health, functioning and supports for older people\"): assessing social support before prescribing treatment is optimising the person for treatment, the template’s 4.2, so a subsection there."
 		},
 		{
-			"address": "4.10/geriatric-medicine-and-aged-care",
+			"address": "4.8/geriatric-medicine-and-aged-care",
 			"title": "Geriatric medicine and aged care",
-			"note": "unplaced: printed as 4.6 under Step 4; placed under 4.10 — Referral to geriatric medicine and aged care services is a health service characteristic for this population (the template’s 4.10), and a topic of its own, so a subsection there."
+			"note": "unplaced: printed as 4.6 under Step 4; placed under 4.8 — Referral to geriatric medicine and aged care services is a health service characteristic for this population (the template’s 4.8), and a topic of its own, so a subsection there."
 		},
 		{
 			"address": "5/supportive-care/carer-needs",
@@ -1937,14 +1924,9 @@
 			"note": "unplaced: printed as 5.4.4 under Step 5; placed under Supportive care — The needs of carers, who are often older themselves: supportive care after treatment, a topic of its own, so a subsection there."
 		},
 		{
-			"address": "6.5/geriatric-medicine-and-aged-care",
+			"address": "6.6/geriatric-medicine-and-aged-care",
 			"title": "Geriatric medicine and aged care",
-			"note": "unplaced: printed as 6.9 under Step 6; placed under 6.5 — Geriatric and aged care services for people with advanced disease: a subsection of Supporting health and wellbeing for people with advanced disease."
-		},
-		{
-			"address": "optimal-care-pathway-for-with-cancer/welcome-and-introduction",
-			"title": "Welcome and introduction",
-			"note": "proposed: holds the legacy \"Welcome and introduction\"; check it belongs here"
+			"note": "unplaced: printed as 6.9 under Step 6; placed under 6.6 — Geriatric and aged care services for people with advanced disease: a subsection of Supporting health and wellbeing for people with advanced or metastatic cancer."
 		},
 		{
 			"address": "about-this-population-group/key-considerations-for-delivery-of-optimal-cancer-care/age-friendly-cancer-care",

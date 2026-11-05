@@ -31,7 +31,7 @@ import { type LegacyImport, mapLegacy } from '../src/legacy/map-legacy.ts'
 import { hyperlinkTargets } from '../src/template/extract/hyperlinks.ts'
 import { mapTemplate } from '../src/template/extract/map-to-content.ts'
 import type { ExtractedDocument } from '../src/template/extract/model.ts'
-import { TEMPLATES } from '../src/template/templates.ts'
+import { TEMPLATE_ISSUE, TEMPLATES } from '../src/template/templates.ts'
 import { deterministicId } from './ids.ts'
 
 const args = process.argv.slice(2)
@@ -69,7 +69,7 @@ const principles = TEMPLATES.find((t) => t.kind === 'principles')
 if (!principles) throw new Error('the Principles template is not catalogued')
 const hyperlinks = hyperlinkTargets(
 	mapTemplate({
-		model: readModel('template/2026/extracted', principles.key),
+		model: readModel(`template/${TEMPLATE_ISSUE}/extracted`, principles.key),
 		template: principles,
 		orgId: 'central',
 		id: deterministicId,
@@ -80,7 +80,7 @@ const cores = new Map(
 	TEMPLATES.filter((t) => t.kind !== 'principles').map((t) => [
 		t.kind,
 		mapTemplate({
-			model: readModel('template/2026/extracted', t.key),
+			model: readModel(`template/${TEMPLATE_ISSUE}/extracted`, t.key),
 			template: t,
 			orgId: 'central',
 			id: deterministicId,

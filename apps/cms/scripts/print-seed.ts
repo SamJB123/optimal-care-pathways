@@ -17,7 +17,7 @@ import { join } from 'node:path'
 import type { JsonMark, JsonNode } from '../src/content/schema.ts'
 import { mapTemplate } from '../src/template/extract/map-to-content.ts'
 import type { ExtractedDocument } from '../src/template/extract/model.ts'
-import { templateByKey } from '../src/template/templates.ts'
+import { TEMPLATE_ISSUE, templateByKey } from '../src/template/templates.ts'
 import { deterministicId } from './ids.ts'
 
 const [key, ...rest] = process.argv.slice(2)
@@ -28,7 +28,7 @@ if (!key) {
 const template = templateByKey(key)
 const model: ExtractedDocument = JSON.parse(
 	readFileSync(
-		join(import.meta.dirname, '..', 'template', '2026', 'extracted', `${key}.model.json`),
+		join(import.meta.dirname, '..', 'template', TEMPLATE_ISSUE, 'extracted', `${key}.model.json`),
 		'utf8',
 	),
 )

@@ -15,11 +15,11 @@ import { LEGACY_PATHWAYS } from '../src/legacy/catalogue.ts'
 import { type HyperlinkRule, hyperlinkTargets } from '../src/template/extract/hyperlinks.ts'
 import { type MappedTemplate, mapTemplate } from '../src/template/extract/map-to-content.ts'
 import type { ExtractedDocument } from '../src/template/extract/model.ts'
-import { TEMPLATES, templateByKey } from '../src/template/templates.ts'
+import { TEMPLATE_ISSUE, TEMPLATES, templateByKey } from '../src/template/templates.ts'
 import { deterministicId } from './ids.ts'
 
 const orgId = 'pending:central'
-const dataDir = join(import.meta.dirname, '..', 'template', '2026', 'extracted')
+const dataDir = join(import.meta.dirname, '..', 'template', TEMPLATE_ISSUE, 'extracted')
 const read = (key: string): ExtractedDocument =>
 	JSON.parse(readFileSync(join(dataDir, `${key}.model.json`), 'utf8'))
 

@@ -9,7 +9,7 @@ import { Doc } from '@y/y'
 import { describe, expect, it } from 'vitest'
 import { mapTemplate } from '#/template/extract/map-to-content.ts'
 import type { ExtractedDocument } from '#/template/extract/model.ts'
-import { TEMPLATES } from '#/template/templates.ts'
+import { TEMPLATE_ISSUE, TEMPLATES } from '#/template/templates.ts'
 import { deterministicId } from '../../scripts/ids.ts'
 import { type JsonNode, parseBody } from './schema.ts'
 import { bodyFromRoot, hydrateRoot, replaceRoot } from './yjs.ts'
@@ -17,7 +17,7 @@ import { bodyFromRoot, hydrateRoot, replaceRoot } from './yjs.ts'
 const readModel = (key: string): ExtractedDocument =>
 	JSON.parse(
 		readFileSync(
-			new URL(`../../template/2026/extracted/${key}.model.json`, import.meta.url),
+			new URL(`../../template/${TEMPLATE_ISSUE}/extracted/${key}.model.json`, import.meta.url),
 			'utf8',
 		),
 	)

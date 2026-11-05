@@ -218,9 +218,8 @@
 		{
 			"legacyKey": "step-3/research-and-clinical-trials",
 			"legacyTitle": "3.5 Research and clinical trials",
-			"destination": "4.3.1",
-			"how": "rule",
-			"note": "standing home for \"Research and clinical trials\""
+			"destination": "3.7",
+			"how": "title"
 		},
 		{
 			"legacyKey": "step-3/support-and-communication",
@@ -419,9 +418,8 @@
 		{
 			"legacyKey": "step-4/research-and-clinical-trials",
 			"legacyTitle": "4.4 Research and clinical trials",
-			"destination": "4.3.1",
-			"how": "rule",
-			"note": "standing home for \"Research and clinical trials\""
+			"destination": "4.9",
+			"how": "title"
 		},
 		{
 			"legacyKey": "step-4/support-and-communication",
@@ -498,9 +496,8 @@
 		{
 			"legacyKey": "step-5/research-and-clinical-trials",
 			"legacyTitle": "5.3 Research and clinical trials",
-			"destination": "4.3.1",
-			"how": "rule",
-			"note": "standing home for \"Research and clinical trials\""
+			"destination": "5.5",
+			"how": "title"
 		},
 		{
 			"legacyKey": "step-5/support-and-communication",
@@ -552,83 +549,82 @@
 		{
 			"legacyKey": "step-6/recurrent-residual-metastatic-and-oligometastatic-disease",
 			"legacyTitle": "6.1 Recurrent, residual, metastatic and oligometastatic disease",
-			"destination": "6.1",
+			"destination": "6.5",
 			"how": "title"
 		},
 		{
 			"legacyKey": "step-6/recurrent-residual-metastatic-and-oligometastatic-disease/recurrent-disease",
 			"legacyTitle": "6.1.1 Recurrent disease",
-			"destination": "6.1",
+			"destination": "6.5",
 			"how": "title"
 		},
 		{
 			"legacyKey": "step-6/recurrent-residual-metastatic-and-oligometastatic-disease/residual-disease",
 			"legacyTitle": "6.1.2 Residual disease",
-			"destination": "6.1",
+			"destination": "6.5",
 			"how": "title"
 		},
 		{
 			"legacyKey": "step-6/recurrent-residual-metastatic-and-oligometastatic-disease/metastatic-disease",
 			"legacyTitle": "6.1.3 Metastatic disease",
-			"destination": "6.1",
+			"destination": "6.5",
 			"how": "title"
 		},
 		{
 			"legacyKey": "step-6/recurrent-residual-metastatic-and-oligometastatic-disease/metastatic-disease/managing-metastatic-disease",
 			"legacyTitle": "Managing metastatic disease",
 			"destination": "6.4",
-			"how": "rule",
+			"how": "diverged",
 			"note": "standing home for \"Managing metastatic disease\""
 		},
 		{
 			"legacyKey": "step-6/recurrent-residual-metastatic-and-oligometastatic-disease/oligometastatic-disease",
 			"legacyTitle": "6.1.4 Oligometastatic disease",
-			"destination": "6.1",
+			"destination": "6.5",
 			"how": "merged"
 		},
 		{
 			"legacyKey": "step-6/multidisciplinary-team",
 			"legacyTitle": "6.2 Multidisciplinary team",
-			"destination": "6.3.2",
+			"destination": "6.4.2",
 			"how": "title"
 		},
 		{
 			"legacyKey": "step-6/treatment",
 			"legacyTitle": "6.3 Treatment",
-			"destination": "6.4",
+			"destination": "6.5",
 			"how": "rule",
 			"note": "standing home for \"Treatment\""
 		},
 		{
 			"legacyKey": "step-6/advance-care-planning",
 			"legacyTitle": "6.4 Advance care planning",
-			"destination": "6.7",
+			"destination": "6.8",
 			"how": "title"
 		},
 		{
 			"legacyKey": "step-6/advance-care-planning/more-information",
 			"legacyTitle": "More information",
-			"destination": "6.7",
+			"destination": "6.8",
 			"how": "resources"
 		},
 		{
 			"legacyKey": "step-6/palliative-care",
 			"legacyTitle": "6.5 Palliative care",
-			"destination": "6.6",
+			"destination": "6.7",
 			"how": "title"
 		},
 		{
 			"legacyKey": "step-6/palliative-care/more-information",
 			"legacyTitle": "More information",
-			"destination": "6.6",
+			"destination": "6.7",
 			"how": "resources"
 		},
 		{
 			"legacyKey": "step-6/research-and-clinical-trials",
 			"legacyTitle": "6.6 Research and clinical trials",
-			"destination": "4.3.1",
-			"how": "rule",
-			"note": "standing home for \"Research and clinical trials\""
+			"destination": "6.10",
+			"how": "title"
 		},
 		{
 			"legacyKey": "step-6/support-and-communication",
@@ -686,9 +682,8 @@
 		{
 			"legacyKey": "step-7/research-and-clinical-trials",
 			"legacyTitle": "7.2 Research and clinical trials",
-			"destination": "4.3.1",
-			"how": "rule",
-			"note": "standing home for \"Research and clinical trials\""
+			"destination": "7.4",
+			"how": "title"
 		},
 		{
 			"legacyKey": "step-7/support-and-communication",
@@ -972,19 +967,19 @@
 		{
 			"legacyKey": "front-matter",
 			"legacyTitle": "Front matter",
-			"destination": "optimal-care-pathway-for-people-with/x-edition",
+			"destination": "x-edition",
 			"how": "rule"
 		},
 		{
 			"legacyKey": "acknowledgement",
 			"legacyTitle": "Statement of acknowledgement",
-			"destination": "optimal-care-pathway-for-people-with/preface/statement-of-acknowledgement",
+			"destination": "preface/statement-of-acknowledgement",
 			"how": "diverged"
 		},
 		{
 			"legacyKey": "isbn",
 			"legacyTitle": "Publication details",
-			"destination": "optimal-care-pathway-for-people-with/preface/publication-details",
+			"destination": "preface/publication-details",
 			"how": "rule"
 		},
 		{
@@ -996,7 +991,7 @@
 		{
 			"legacyKey": "welcome-and-introduction",
 			"legacyTitle": "Welcome and introduction",
-			"destination": "optimal-care-pathway-for-people-with/preface",
+			"destination": "preface",
 			"how": "proposed"
 		},
 		{
@@ -1485,7 +1480,7 @@
 	"checkItems": 40,
 	"notedSections": [
 		{
-			"address": "optimal-care-pathway-for-people-with/preface",
+			"address": "preface",
 			"title": "Preface",
 			"note": "proposed: holds the legacy \"Welcome and introduction\"; check it belongs here"
 		},

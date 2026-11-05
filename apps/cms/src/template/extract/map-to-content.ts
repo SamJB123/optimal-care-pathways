@@ -1945,7 +1945,9 @@ function placeholderHighlightsOnly(model: ExtractedDocument): ExtractedDocument 
 export function mapTemplate(input: MapInput): MappedTemplate {
 	const { template, orgId, id } = input
 	const model = placeholderHighlightsOnly(input.model)
-	const documentId = id('document', `${template.templateId}:core`)
+	// Ids are the kind's, not the issue's: the core document and a section that keeps its
+	// address are the same rows from one template issue to the next.
+	const documentId = id('document', `core:${template.kind}`)
 	const learned = learnGrammar(model)
 	const stats = emptyStats()
 	const placed = placeSections(model)
@@ -1956,7 +1958,7 @@ export function mapTemplate(input: MapInput): MappedTemplate {
 		anchors: new Map(
 			placed.flatMap((p) => (p.section.anchors ?? []).map((a) => [a, p.address] as const)),
 		),
-		referenceId: (n) => id('reference', `${template.templateId}:${n}`),
+		referenceId: (n) => id('reference', `core:${template.kind}:${n}`),
 		footnotes: model.footnotes,
 		figureSrc: (figure) =>
 			figure.media
@@ -1996,7 +1998,7 @@ export function mapTemplate(input: MapInput): MappedTemplate {
 		accent: headingColourOf(model),
 	}
 
-	const sectionId = (p: Placed) => id('section', `${template.templateId}:${p.address}`)
+	const sectionId = (p: Placed) => id('section', `core:${template.kind}:${p.address}`)
 	const sections: SectionRow[] = placed.map((p) => {
 		// Only the contents page itself: a real section printed after it at a lower level
 		// (the population template's Preface) nests under it in Word's outline but is not

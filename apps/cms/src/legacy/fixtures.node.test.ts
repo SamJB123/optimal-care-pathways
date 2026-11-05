@@ -21,7 +21,7 @@ import { deterministicId } from '../../scripts/ids.ts'
 import { mapTemplate } from '../template/extract/map-to-content.ts'
 import type { Block, ExtractedDocument, Section } from '../template/extract/model.ts'
 import { openPdf } from '../template/extract/pdf-page.ts'
-import { TEMPLATES } from '../template/templates.ts'
+import { TEMPLATE_ISSUE, TEMPLATES } from '../template/templates.ts'
 import { auditCoverage } from './audit.ts'
 import { LEGACY_PATHWAYS } from './catalogue.ts'
 import { mapLegacy } from './map-legacy.ts'
@@ -37,7 +37,7 @@ const cores = new Map(
 		t.kind,
 		() =>
 			mapTemplate({
-				model: read(`template/2026/extracted/${t.key}.model.json`),
+				model: read(`template/${TEMPLATE_ISSUE}/extracted/${t.key}.model.json`),
 				template: t,
 				orgId: 'central',
 				id: deterministicId,

@@ -14,6 +14,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Block, ExtractedDocument, Section, TextRun } from '../src/template/extract/model.ts'
+import { TEMPLATE_ISSUE } from '../src/template/templates.ts'
 
 const [name, ...rest] = process.argv.slice(2)
 if (!name) {
@@ -29,7 +30,7 @@ const to = range?.[1] ?? range?.[0] ?? Number.POSITIVE_INFINITY
 const modelPath =
 	name === '--legacy'
 		? join(import.meta.dirname, '..', 'legacy', 'extracted', `${rest[0] ?? ''}.model.json`)
-		: join(import.meta.dirname, '..', 'template', '2026', 'extracted', `${name}.model.json`)
+		: join(import.meta.dirname, '..', 'template', TEMPLATE_ISSUE, 'extracted', `${name}.model.json`)
 const model: ExtractedDocument = JSON.parse(readFileSync(modelPath, 'utf8'))
 
 const BODY_COLOURS = new Set(['#000000', '#414042', '#0f1e64'])

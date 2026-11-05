@@ -10,7 +10,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { type JsonMark, type JsonNode, parseBody } from '#/content/schema.ts'
 import { LEGACY_PATHWAYS } from '#/legacy/catalogue.ts'
-import { TEMPLATES, templateByKey } from '../templates.ts'
+import { TEMPLATE_ISSUE, TEMPLATES, templateByKey } from '../templates.ts'
 import {
 	type HyperlinkTargets,
 	hyperlinkTargets,
@@ -343,8 +343,16 @@ describe('rewriting a body', () => {
 	})
 })
 
-describe('the 2026 templates', () => {
-	const dataDir = join(import.meta.dirname, '..', '..', '..', 'template', '2026', 'extracted')
+describe('the October 2026 templates', () => {
+	const dataDir = join(
+		import.meta.dirname,
+		'..',
+		'..',
+		'..',
+		'template',
+		TEMPLATE_ISSUE,
+		'extracted',
+	)
 	const read = (key: string): ExtractedDocument =>
 		JSON.parse(readFileSync(join(dataDir, `${key}.model.json`), 'utf8'))
 	const id = (kind: string, key: string) => `${kind}:${key}`
@@ -358,11 +366,13 @@ describe('the 2026 templates', () => {
 	)
 
 	it('finds every note, text and See also entry alike, and resolves all but the uncertain', () => {
-		// Principles, cancer template, population template.
-		expect(mapped.map((m) => m.hyperlinks.length)).toEqual([25, 59, 65])
+		// Principles, cancer template, population template. Among those left: the drafts' own
+		// slips, which the resolver refuses rather than guesses ("6.9 Advance Care Planning",
+		// which is 6.8 since Key definitions became 6.1; "Step 6: End-of-life care", Step 7).
+		expect(mapped.map((m) => m.hyperlinks.length)).toEqual([26, 96, 96])
 		expect(
 			mapped.map((m) => m.hyperlinks.filter((h) => h.resolution.outcome === 'resolved').length),
-		).toEqual([21, 54, 52])
+		).toEqual([21, 76, 77])
 	})
 
 	it('leaves in the text only the notes left as is, and every body stays valid', () => {
@@ -379,7 +389,7 @@ describe('the 2026 templates', () => {
 				return n + count
 			}, 0),
 		)
-		expect(printed).toEqual([4, 3, 11])
+		expect(printed).toEqual([5, 18, 15])
 		for (const m of mapped)
 			for (const s of m.sections) expect(() => parseBody(s.bodyJson)).not.toThrow()
 	})

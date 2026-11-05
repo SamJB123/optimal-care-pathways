@@ -834,6 +834,9 @@ function titleTokens(title: string, subject: string): Set<string> {
 	)
 	const tokens = title
 		.toLowerCase()
+		// The October templates name the role the editions call the general practitioner
+		// "the primary healthcare provider" (2.2, 3.6, 4.6, 5.4, 6.9, 7.2.4).
+		.replace(/\bprimary health ?care providers?\b/g, 'general practitioner')
 		.replace(/\bgp'?s?\b/g, 'general practitioner')
 		.replace(/\bmdt\b/g, 'multidisciplinary team')
 		// "work-up", "work up" and "workup" are one word.
@@ -862,6 +865,17 @@ interface Candidate {
 	tokens: Set<string>
 }
 
+/** Names the editions print for template sections the October issue retitled more than
+ *  a word: a legacy "Staging" heading is 3.3's, though October calls it "Staging, grading
+ *  and / or risk stratification". (The general practitioner's sections, renamed for the
+ *  primary healthcare provider, are matched through `titleTokens`.) */
+const EARLIER_TITLES: Record<string, readonly string[]> = {
+	'1.2.1': ['Population-based screening recommendations'],
+	'1.2.2': ['Surveillance recommendations'],
+	'3.3': ['Staging'],
+	'6.4.1': ['Advanced disease states and treatment intent'],
+}
+
 /** The template section of the same step a legacy title matches, or null. */
 function matchTitle(
 	title: string,
@@ -874,13 +888,20 @@ function matchTitle(
 	// A one-word legacy title ("Treatment") names only a one- or two-word section — unless
 	// exactly one section of the step carries the word at all ("Screening" and 1.2.1
 	// Population-based screening recommendations).
+	// Sections, not candidates: a section can be a candidate under more than one name.
 	const [only] = tokens
 	const carrying =
-		tokens.size === 1 && only !== undefined ? candidates.filter((c) => c.tokens.has(only)) : []
+		tokens.size === 1 && only !== undefined
+			? [...new Set(candidates.filter((c) => c.tokens.has(only)).map((c) => c.row))]
+			: []
 	for (const c of candidates) {
 		const score = titleScore(tokens, c.tokens)
 		if (score.containment < 0.6 || score.jaccard < 0.25) continue
-		if (tokens.size === 1 && c.tokens.size > 2 && !(carrying.length === 1 && carrying[0] === c))
+		if (
+			tokens.size === 1 &&
+			c.tokens.size > 2 &&
+			!(carrying.length === 1 && carrying[0] === c.row)
+		)
 			continue
 		// The closer title wins; between equals, the shorter (the more specific) one.
 		if (
@@ -1017,9 +1038,9 @@ const CANCER_NON_STEP: NonStepTable = {
 /** The population template's own section for the Principles' population considerations,
  *  addressed as the template addresses it: made from its printed heading by the same
  *  rule, never a typed copy that drifts when that rule changes. */
-const POPULATION_CONSIDERATIONS = `principles-for-optimal-cancer-care/${templateAddressSegment(
+const POPULATION_CONSIDERATIONS = templateAddressSegment(
 	'Population-based considerations for the Principles for Optimal Cancer Care',
-)}`
+)
 
 const POPULATION_NON_STEP: NonStepTable = {
 	rules: {
@@ -1441,20 +1462,17 @@ export function mapLegacy(input: LegacyImportInput): LegacyImport {
 
 	// ---- standing homes (decisions 154–156) ------------------------------------------------
 	// Headings the legacy editions repeat that the template has no section for, and where
-	// the template's own instructions put their content: research and clinical trials in
-	// 4.3.1's Clinical trials panel; communication with patients, carers and families in
-	// the step's Supportive care; the general practitioner's in the step's GP section.
-	const GP_SECTION: Record<number, string> = { 3: '3.6', 4: '4.6', 5: '5.4', 6: '6.8', 7: '7.2.4' }
+	// the template's own instructions put their content: communication with patients,
+	// carers and families in the step's Supportive care; the general practitioner's in the
+	// step's primary healthcare provider section. Research and clinical trials needs no
+	// rule: the October templates give every step a section of that name, which the title
+	// match finds.
+	const GP_SECTION: Record<number, string> = { 3: '3.6', 4: '4.6', 5: '5.4', 6: '6.9', 7: '7.2.4' }
 	const STANDING_HOMES: {
 		test: RegExp
 		home: (step: number) => string | null
 		heading: (title: string, step: number) => string | null
 	}[] = [
-		{
-			test: /^research and clinical trials$/i,
-			home: () => '4.3.1',
-			heading: (title, step) => `${title} (Step ${step})`,
-		},
 		{
 			test: /^communication with the (?:general practitioner|gp|person.s general practitioner)/i,
 			home: (step) => GP_SECTION[step] ?? `${step}/supportive-care`,
@@ -1485,7 +1503,7 @@ export function mapLegacy(input: LegacyImportInput): LegacyImport {
 		{ test: /^supportive therapies$/i, home: () => '4/supportive-care', heading: (title) => title },
 		{
 			test: /^signs and symptoms (?:of|or) (?:relapsed|recurrent|metastatic|residual|refractory|progressive)/i,
-			home: () => '6.1',
+			home: () => '6.2',
 			heading: (title) => title,
 		},
 		{
@@ -1493,7 +1511,7 @@ export function mapLegacy(input: LegacyImportInput): LegacyImport {
 			home: () => '6.4',
 			heading: (title) => title,
 		},
-		{ test: /^treatment$/i, home: (step) => (step === 6 ? '6.4' : null), heading: () => null },
+		{ test: /^treatment$/i, home: (step) => (step === 6 ? '6.5' : null), heading: () => null },
 	]
 	const standingHome = (
 		title: string,
@@ -1509,10 +1527,16 @@ export function mapLegacy(input: LegacyImportInput): LegacyImport {
 	}
 
 	// ---- the steps ------------------------------------------------------------------------
+	// A section is a candidate under its title and under any earlier name it had.
 	const stepCandidates = (step: number): Candidate[] =>
 		coreRows
 			.filter((s) => s.stepNumber === step && s.address !== String(step))
-			.map((row) => ({ row, tokens: titleTokens(row.title ?? '', pathway.subject) }))
+			.flatMap((row) =>
+				[row.title ?? '', ...(EARLIER_TITLES[row.address] ?? [])].map((title) => ({
+					row,
+					tokens: titleTokens(title, pathway.subject),
+				})),
+			)
 
 	/** Where a legacy node's OWN blocks go, given the draft section its title matched (or
 	 *  its parent's destination), returning the section that received them. */

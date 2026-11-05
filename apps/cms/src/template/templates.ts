@@ -1,23 +1,28 @@
 /**
- * The three 2026 templates: which PDF each is, what kind of core document it seeds, and
- * the issue it was consulted as. One registry for the extractor, the figure renderer, the
- * mapper and the seed.
+ * The three templates as Cancer Australia issued them in October 2026 (decision 159: the
+ * Word files are the source): which file each is, what kind of core document it seeds,
+ * and the issue. One registry for the extractor, the mapper and the seed.
  */
 
 import type { TemplateKind } from '#/db/schema.ts'
+
+/** The issue the registry names: its files sit under template/<issue>/ (source/, the Word
+ *  files; extracted/, the models `pnpm template:extract` writes). */
+export const TEMPLATE_ISSUE = '2026-10'
 
 export interface TemplateInfo {
 	/** The key scripts take and the extracted files are named by. */
 	key: string
 	kind: TemplateKind
-	/** The PDF under template/2026/source. */
+	/** The Word file under template/<issue>/source. */
 	sourceFile: string
-	/** As printed on the consultation draft. */
+	/** When Cancer Australia issued it. */
 	issuedOn: string
 	/** What the issue is, as the template row records it ("Draft for NCEG review"); a
 	 *  consultation draft when unset. */
 	label?: string
-	/** `templates.id`: kind and issue month. */
+	/** `templates.id`: kind and issue month. The core document it seeds is the kind's, the
+	 *  same document from one issue to the next. */
 	templateId: string
 	/** The core document's slug and subject placeholder. */
 	coreSlug: string
@@ -65,8 +70,8 @@ const STEPS_MAP = {
 	node: 'pathwayMap',
 } as const
 
-/** The 2026 pathway templates' schematic: seven steps in two columns, 6 beside 4 and 5
- *  and fed from 3, 7 under 6, Life after cancer under 5. */
+/** The pathway templates' schematic: seven steps in two columns, 6 beside 4 and 5 and fed
+ *  from 3, 7 under 6, Life after cancer under 5. October draws 3 and 4 both ways. */
 const PATHWAY_MAP: PathwayMapTopology = {
 	steps: [
 		{ step: 1, column: 1, row: 1 },
@@ -81,7 +86,7 @@ const PATHWAY_MAP: PathwayMapTopology = {
 	edges: [
 		{ from: 'step-1', to: 'step-2', route: 'down' },
 		{ from: 'step-2', to: 'step-3', route: 'down' },
-		{ from: 'step-3', to: 'step-4', route: 'down' },
+		{ from: 'step-3', to: 'step-4', route: 'down', kind: 'both' },
 		{ from: 'step-4', to: 'step-5', route: 'down' },
 		{ from: 'step-5', to: 'life-after-cancer', route: 'down' },
 		{ from: 'step-3', to: 'step-6', route: 'elbow' },
@@ -95,13 +100,16 @@ const PATHWAY_MAP: PathwayMapTopology = {
 		'Optimal care is not always linear and is shaped by cancer type, stage of disease, and the person’s circumstances, needs and preferences.',
 }
 
+/** Sent to the National Cancer Expert Group for review on 7 October 2026. */
+const OCTOBER = { issuedOn: '7 October 2026', label: 'Draft for NCEG review' } as const
+
 export const TEMPLATES: readonly TemplateInfo[] = [
 	{
 		key: 'principles',
 		kind: 'principles',
-		sourceFile: 'Attachment-A-Principles-for-Optimal-Cancer-Care_1784775997.pdf',
-		issuedOn: '20 July 2026',
-		templateId: 'principles-2026-07',
+		sourceFile: 'principles.docx',
+		...OCTOBER,
+		templateId: 'principles-2026-10',
 		coreSlug: 'principles',
 		coreSubject: 'optimal cancer care',
 		derived: [],
@@ -110,10 +118,9 @@ export const TEMPLATES: readonly TemplateInfo[] = [
 	{
 		key: 'cancer-template',
 		kind: 'cancer',
-		sourceFile:
-			'Attachment-B-Optimal-Care-Pathway-for-people-with-x-cancer-template_1784776024.pdf',
-		issuedOn: '20 July 2026',
-		templateId: 'cancer-2026-07',
+		sourceFile: 'cancer-template.docx',
+		...OCTOBER,
+		templateId: 'cancer-2026-10',
 		coreSlug: 'core-cancer',
 		coreSubject: '[cancer type]',
 		derived: [TIMEFRAME_SNAPSHOT, STEPS_MAP],
@@ -122,13 +129,13 @@ export const TEMPLATES: readonly TemplateInfo[] = [
 	{
 		key: 'population-template',
 		kind: 'population',
-		sourceFile:
-			'Attachment-C-Optimal-care-pathway-for-X-population-group-with-cancer-template_1784776049.pdf',
-		issuedOn: '20 July 2026',
-		templateId: 'population-2026-07',
+		sourceFile: 'population-template.docx',
+		...OCTOBER,
+		templateId: 'population-2026-10',
 		coreSlug: 'core-population',
 		coreSubject: '[population group]',
-		derived: [TIMEFRAME_SNAPSHOT, STEPS_MAP],
+		// The October population template has no snapshot of timeframes.
+		derived: [STEPS_MAP],
 		map: PATHWAY_MAP,
 	},
 ]

@@ -14,7 +14,7 @@ import { deterministicId } from '../../scripts/ids.ts'
 import { type JsonNode, parseBody } from '../content/schema.ts'
 import { mapTemplate } from '../template/extract/map-to-content.ts'
 import type { ExtractedDocument } from '../template/extract/model.ts'
-import { templateByKey } from '../template/templates.ts'
+import { TEMPLATE_ISSUE, templateByKey } from '../template/templates.ts'
 import { LEGACY_PATHWAYS, legacyBySlug } from './catalogue.ts'
 import { type LegacyImport, mapLegacy } from './map-legacy.ts'
 import { LEGACY_PLACEMENTS, placementFor, requirePlacement } from './placements.ts'
@@ -30,7 +30,7 @@ describe.skipIf(!existsSync(join(appDir, modelPath)))(
 		const pathway = legacyBySlug('breast-cancer-2nd-edition')
 		if (!pathway) throw new Error('catalogue entry missing')
 		const core = mapTemplate({
-			model: read('template/2026/extracted/cancer-template.model.json'),
+			model: read(`template/${TEMPLATE_ISSUE}/extracted/cancer-template.model.json`),
 			template: templateByKey('cancer-template'),
 			orgId: 'central',
 			id: deterministicId,
@@ -86,8 +86,8 @@ describe.skipIf(!existsSync(join(appDir, modelPath)))(
 			expect(to('step-3/performance-status')).toEqual(['title:3.4'])
 			expect(to('step-4/treatment-options/surgery')).toEqual(['title:4.4.1'])
 			expect(to('step-4/treatment-options/radiation-therapy')).toEqual(['title:4.4.2'])
-			expect(to('step-6/advance-care-planning')).toEqual(['title:6.7'])
-			expect(to('step-6/palliative-care')).toEqual(['title:6.6'])
+			expect(to('step-6/advance-care-planning')).toEqual(['title:6.8'])
+			expect(to('step-6/palliative-care')).toEqual(['title:6.7'])
 			// Every step's supportive care goes to the template's per-step section.
 			for (const n of [2, 3, 4, 5, 6, 7])
 				expect(to(`step-${n}/support-and-communication/supportive-care`)).toEqual([
@@ -103,9 +103,10 @@ describe.skipIf(!existsSync(join(appDir, modelPath)))(
 					(s) => s.address === '1/introduction' || s.address === '1.1/prevention',
 				),
 			).toBe(false)
-			// Standing homes (decisions 154–156): research into 4.3.1, patient communication into
-			// the step's supportive care, the GP's into the step's GP section.
-			expect(to('step-3/research-and-clinical-trials')).toEqual(['rule:4.3.1'])
+			// Research into the step's own Research and clinical trials (October gives every
+			// step one); standing homes (decisions 155–156): patient communication into the
+			// step's supportive care, the GP's into the step's primary healthcare provider section.
+			expect(to('step-3/research-and-clinical-trials')).toEqual(['title:3.7'])
 			expect(
 				to('step-3/support-and-communication/communication-with-patients-carers-and-families'),
 			).toEqual(['rule:3/supportive-care'])
@@ -143,7 +144,7 @@ describe.skipIf(!existsSync(join(appDir, modelPath)))(
 
 		it('names a template section of the right audience in every placements row', () => {
 			const population = mapTemplate({
-				model: read('template/2026/extracted/population-template.model.json'),
+				model: read(`template/${TEMPLATE_ISSUE}/extracted/population-template.model.json`),
 				template: templateByKey('population-template'),
 				orgId: 'central',
 				id: deterministicId,

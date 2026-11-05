@@ -1,5 +1,5 @@
 /**
- * Where each legacy section the 2026 template has no numbered place for goes.
+ * Where each legacy section the October 2026 template has no numbered place for goes.
  *
  * The template's rule (Attachment B and C, p.2 "What you can and cannot change"):
  * numbered headings and subheadings cannot be changed or reordered; a pathway may add
@@ -62,8 +62,8 @@ export const LEGACY_PLACEMENTS: LegacyPlacement[] = [
 		printed: '4.7',
 		title: 'Place of care',
 		kind: 'under',
-		home: '4.10',
-		why: 'Outreach, ACCHS-based and telehealth care for regional and remote people is a health service characteristic for this population (the template’s 4.10); the template has no place-of-care section, so a subsection there.',
+		home: '4.8',
+		why: 'Outreach, ACCHS-based and telehealth care for regional and remote people is a health service characteristic for this population (the template’s 4.8); the template has no place-of-care section, so a subsection there.',
 	},
 	{
 		pathway: 'aboriginal-and-torres-strait-islander-people-with-cancer',
@@ -71,7 +71,7 @@ export const LEGACY_PLACEMENTS: LegacyPlacement[] = [
 		title: 'Traditional healing',
 		kind: 'under',
 		home: '4.5',
-		why: 'A treatment option outside the numbered modalities (the cancer template lists complementary therapies under 4.5; the population template has no such subsection), so a subsection of Other treatment options.',
+		why: 'A treatment option outside the numbered modalities, and a practice of its own rather than one of the complementary therapies 4.5.5 covers, so a subsection of Other treatment options.',
 	},
 	{
 		pathway: 'aboriginal-and-torres-strait-islander-people-with-cancer',
@@ -150,16 +150,16 @@ export const LEGACY_PLACEMENTS: LegacyPlacement[] = [
 		printed: '4.4',
 		title: 'Place of care',
 		kind: 'under',
-		home: '4.10',
-		why: 'Care directed by a specialist AYA centre is a health service characteristic for this population (the template’s 4.10); no place-of-care section exists, so a subsection there.',
+		home: '4.8',
+		why: 'Care directed by a specialist AYA centre is a health service characteristic for this population (the template’s 4.8); no place-of-care section exists, so a subsection there.',
 	},
 	{
 		pathway: 'adolescents-and-young-adults-with-cancer',
 		printed: '6.1',
 		title: 'Signs and symptoms',
 		kind: 'into',
-		home: '6.1',
-		why: 'How recurrence presents: the template’s Detecting residual, recurrent or metastatic disease.',
+		home: '6.2',
+		why: 'How recurrence presents: the template’s Detecting residual, recurrent or metastatic cancer.',
 	},
 
 	// ---- AL amyloidosis ---------------------------------------------------------------
@@ -272,8 +272,8 @@ export const LEGACY_PLACEMENTS: LegacyPlacement[] = [
 		printed: '6.2',
 		title: 'Managing patients not responding optimally',
 		kind: 'into',
-		home: '6.2',
-		why: 'Bone marrow examination and mutational analysis on treatment failure: the template’s Investigating residual, recurrent or metastatic disease.',
+		home: '6.3',
+		why: 'Bone marrow examination and mutational analysis on treatment failure: the template’s Investigating residual, recurrent or metastatic cancer.',
 	},
 
 	// ---- Endometrial cancer -----------------------------------------------------------
@@ -376,24 +376,24 @@ export const LEGACY_PLACEMENTS: LegacyPlacement[] = [
 		printed: null,
 		title: 'Carcinoid syndrome',
 		kind: 'under',
-		home: '6.4',
-		why: 'The print grouped the carcinoid conditions as "Associated conditions" of metastatic disease; the template has no such section. They are recognised and treated as part of treating metastatic disease, so subsections of 6.4.',
+		home: '6.5',
+		why: 'The print grouped the carcinoid conditions as "Associated conditions" of metastatic disease; the template has no such section. They are recognised and treated as part of treating metastatic disease, so subsections of 6.5.',
 	},
 	{
 		pathway: 'neuroendocrine-tumours',
 		printed: null,
 		title: 'Carcinoid crisis',
 		kind: 'under',
-		home: '6.4',
-		why: 'A complication of metastatic NETs the print filed under "Associated conditions", which the template lacks; recognised and prevented as part of treating metastatic disease, so a subsection of 6.4 beside Carcinoid syndrome.',
+		home: '6.5',
+		why: 'A complication of metastatic NETs the print filed under "Associated conditions", which the template lacks; recognised and prevented as part of treating metastatic disease, so a subsection of 6.5 beside Carcinoid syndrome.',
 	},
 	{
 		pathway: 'neuroendocrine-tumours',
 		printed: null,
 		title: 'Carcinoid heart disease',
 		kind: 'under',
-		home: '6.4',
-		why: 'A complication of metastatic NETs the print filed under "Associated conditions", which the template lacks; treated (SSAs, valve surgery) as part of treating metastatic disease, so a subsection of 6.4 beside Carcinoid syndrome.',
+		home: '6.5',
+		why: 'A complication of metastatic NETs the print filed under "Associated conditions", which the template lacks; treated (SSAs, valve surgery) as part of treating metastatic disease, so a subsection of 6.5 beside Carcinoid syndrome.',
 	},
 
 	// ---- Older people with cancer (population) ----------------------------------------
@@ -474,8 +474,8 @@ export const LEGACY_PLACEMENTS: LegacyPlacement[] = [
 		printed: '4.6',
 		title: 'Geriatric medicine and aged care',
 		kind: 'under',
-		home: '4.10',
-		why: 'Referral to geriatric medicine and aged care services is a health service characteristic for this population (the template’s 4.10), and a topic of its own, so a subsection there.',
+		home: '4.8',
+		why: 'Referral to geriatric medicine and aged care services is a health service characteristic for this population (the template’s 4.8), and a topic of its own, so a subsection there.',
 	},
 	{
 		pathway: 'older-people-with-cancer',
@@ -490,8 +490,8 @@ export const LEGACY_PLACEMENTS: LegacyPlacement[] = [
 		printed: '6.9',
 		title: 'Geriatric medicine and aged care',
 		kind: 'under',
-		home: '6.5',
-		why: 'Geriatric and aged care services for people with advanced disease: a subsection of Supporting health and wellbeing for people with advanced disease.',
+		home: '6.6',
+		why: 'Geriatric and aged care services for people with advanced disease: a subsection of Supporting health and wellbeing for people with advanced or metastatic cancer.',
 	},
 
 	// ---- Sarcoma (bone and soft tissue tumours) ---------------------------------------
