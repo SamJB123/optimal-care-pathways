@@ -785,6 +785,12 @@ PDFs. Where a decision below changes an earlier one, the earlier entry says so.
        and one whose frame they removed, keeping what it held (`unwrapped`: a developer box
        whose pen row and frame they deleted). A one-cell row they wrote text and then
        subsections into keeps its frame round the text.
+     - THEIR SNAPSHOT. A printed table in a derived section (decision 50) whose words they
+       wrote is theirs, kept as written, and no derived table is printed beside it:
+       colorectal's snapshot holds timeframes in none of its boxes (neoadjuvant radiation
+       therapy within 3 weeks of the MDM, chemotherapy, the survivorship care plan), which
+       the derived view had dropped. The template's own example table is still the derived
+       view's place.
      - THEIR FILE. A pathway drafted in Word exports onto that Word file
        (`documents.word_file`), the template behind it, so each block is written with its
        own paragraph, row, style and numbering (181); a block a pathway wrote takes no

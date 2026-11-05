@@ -2678,7 +2678,24 @@ export function mapTemplate(input: MapInput): MappedTemplate {
 		// template-declared derived section keeps its prose and boxes but its printed table
 		// (the snapshot schematic) or figure (the steps schematic) is replaced by the node
 		// the CMS renders from the document.
-		const derived = template.derived.find((d) => d.address === p.address)
+		// In a pathway's Word file (a redraft), a printed table whose words its drafters wrote
+		// (a snapshot with their own timeframes) is their content, kept as written (decision
+		// 187); the template's own example table is still the derived view's place.
+		const declared = template.derived.find((d) => d.address === p.address)
+		const tableWords = (blocks: readonly Block[]): string[] =>
+			blocks.flatMap((b) =>
+				b.kind === 'table'
+					? b.rows.flatMap((r) =>
+							r.cells.flatMap((c) =>
+								c.blocks.flatMap((x) => (x.kind === 'paragraph' && x.paraId ? [x.paraId] : [])),
+							),
+						)
+					: [],
+			)
+		const draftersTable =
+			templateWords !== null &&
+			tableWords(p.section.blocks).some((id) => templateWords.get(id) !== ownWords.get(id))
+		const derived = declared && !draftersTable ? declared : undefined
 		// The template's own instructions to its developers: there the instruction colour
 		// demonstrates the convention, it marks nothing.
 		const sg: Grammar = INSTRUCTIONS_SUBTREE.test(p.address) ? { ...g, demonstration: true } : g

@@ -420,26 +420,7 @@ export const ROUND_TRIP_EXCEPTIONS: readonly RoundTripException[] = [
 		['missing'],
 		'7D625FF2, 4207BB21, 3DA2B056, 2553BACC, 1831D8A3, 4B50A55A, 6FE45A1D, 2662045F, 194E717A, 71641B4D, 28784BD7, 2A023C1E, 32C9098A, 657FC746, 720CC7F4, 6F5FE1AF, 4C61F521, 6505C4E2, 295F0066, 3C9F0AEB, 3C72A640, 1560A6AA, 37E69130, 235CB894, 3721CCF3, 26C04F2F, 3AAA8DCC, 3C0EAF24, 1A61BE5D, 32D0B7CC, 0C27E7ED, 71F92844, 7E8AA93E, 288BA922, 10E44FB3, 21D25168, 1C89D248, 6E54E347, 49A013CD, 1D2486CD, 1D542C75, 413A5102, 2CA9D105, 09C473A1, 50948D8D, 6E073E8D, 26F78961, 015E2648, 13EF5C0B, 60AADB33, 15A82AA1, 6F781E47, 6E2E880B, 0A2610C0, 715D47E0, 229B4A12, 45A55615, 72E44868, 3ABAA362, 251ACC22, 1015EC8D, 3420998A, 61AF2570, 173C1F85, 7891DF05, 0F25BB61, 359235C1, 45250BD3, 394367E8, 69F60958, 1ED15B8C, 60B1D6E2, 218D91D1, 4F1FC01D, 1019F36D, 4E9C5CBC, 5F9E84B7, 5F565A50',
 	),
-	...each(
-		'colorectal-cancer',
-		'50',
-		SNAPSHOT,
-		['missing'],
-		'26B63EE2, 776BDA4C, 3320410A, 32C13841, 64EC446E, 283C199B, 773EA229, 004D8EC2, 673951B8, 4A5DB9B2, 64390985, 02841ADA, 1B07E032, 1E775D0A, 6D59475D, 2EA6485B, 6E3BE994, 7E708EF1, 7D4BDC8F, 194250E4, 372EAE10, 5F374415, 17982AF0, 6AD28D2D, 256B33B4, 5C7E8FA5, 4DB3BFE3',
-	),
-	...each(
-		'colorectal-cancer',
-		'50',
-		SNAPSHOT,
-		['extra'],
-		// The derived snapshot the export prints after "Snapshot of optimal timeframes"
-		// (26060DDE): its caption, then its rows, each by its place after that paragraph (the
-		// document's own timeframes: its guide's are its guide's file's).
-		[1, ...Array.from({ length: 38 }, (_, k) => k + 6)]
-			.map((n) => `export 26060DDE+${n}`)
-			.join(', '),
-	),
-	...each('colorectal-cancer', '50', SNAPSHOT, ['order'], '77CD0887, 26060DDE'),
+	// (Its snapshot of timeframes is its drafters' own table, kept as they wrote it: 187.)
 	...each(
 		'colorectal-cancer',
 		'178',
