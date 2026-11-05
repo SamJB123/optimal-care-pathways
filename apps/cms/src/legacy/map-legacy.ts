@@ -989,19 +989,10 @@ interface NonStepTable {
 const CANCER_NON_STEP: NonStepTable = {
 	rules: {
 		contents: { address: 'contents', how: 'derived' },
-		'front-matter': { address: 'optimal-care-pathway-for-people-with/x-edition', how: 'rule' },
-		'welcome-and-introduction': {
-			address: 'optimal-care-pathway-for-people-with/preface',
-			how: 'proposed',
-		},
-		acknowledgement: {
-			address: 'optimal-care-pathway-for-people-with/preface/statement-of-acknowledgement',
-			how: 'provenance',
-		},
-		isbn: {
-			address: 'optimal-care-pathway-for-people-with/preface/publication-details',
-			how: 'rule',
-		},
+		'front-matter': { address: 'x-edition', how: 'rule' },
+		'welcome-and-introduction': { address: 'preface', how: 'proposed' },
+		acknowledgement: { address: 'preface/statement-of-acknowledgement', how: 'provenance' },
+		isbn: { address: 'preface/publication-details', how: 'rule' },
 		intent: {
 			address: 'about-optimal-care-pathways/intent-of-the-optimal-care-pathways',
 			how: 'provenance',
@@ -1033,19 +1024,13 @@ const POPULATION_CONSIDERATIONS = `principles-for-optimal-cancer-care/${template
 const POPULATION_NON_STEP: NonStepTable = {
 	rules: {
 		contents: { address: 'contents', how: 'derived' },
-		'front-matter': { address: 'optimal-care-pathway-for-with-cancer/x-edition', how: 'rule' },
-		// The population template's preface is apparatus under its contents: the legacy
-		// welcome letter sits under the title section, where the cancer template's preface is.
-		'welcome-and-introduction': {
-			under: 'optimal-care-pathway-for-with-cancer',
-			title: 'Welcome and introduction',
-			how: 'proposed',
-		},
-		acknowledgement: {
-			address: 'contents/preface/statement-of-acknowledgement',
-			how: 'provenance',
-		},
-		isbn: { address: 'contents/preface/publication-details', how: 'rule' },
+		'front-matter': { address: 'x-edition', how: 'rule' },
+		// The population template's Preface, which Word nests under its contents page, is a
+		// section of its own (the mapper unnests it): the welcome letter goes there, as it
+		// does in a cancer pathway.
+		'welcome-and-introduction': { address: 'preface', how: 'proposed' },
+		acknowledgement: { address: 'preface/statement-of-acknowledgement', how: 'provenance' },
+		isbn: { address: 'preface/publication-details', how: 'rule' },
 		intent: {
 			address: 'about-optimal-care-pathways/intent-of-the-optimal-care-pathways',
 			how: 'provenance',

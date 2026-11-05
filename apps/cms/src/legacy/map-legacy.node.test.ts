@@ -209,9 +209,7 @@ describe.skipIf(!existsSync(join(appDir, modelPath)))(
 			expect(
 				result.sections.find((s) => s.address === 'optimal-care-pathway-for-people-with')?.title,
 			).toBe('Optimal care pathway for people with breast cancer')
-			const edition = result.sections.find(
-				(s) => s.address === 'optimal-care-pathway-for-people-with/x-edition',
-			)
+			const edition = result.sections.find((s) => s.address === 'x-edition')
 			expect(edition?.title).toBe('Second edition')
 			const text = JSON.stringify(edition?.bodyJson)
 			expect(text).not.toContain('Second edition')

@@ -27,7 +27,7 @@ import type { ColorFamily, JsonMark, JsonNode } from '#/content/schema.ts'
 import type { Ownership } from '#/db/schema.ts'
 import { addressSegment } from '../../lib/outline.ts'
 import type { DocumentRow, ReferenceRow, SectionRow, SeedResult, TemplateRow } from '../rows.ts'
-import { figureUrl, type TemplateInfo } from '../templates.ts'
+import { figureUrl, mediaUrl, type TemplateInfo } from '../templates.ts'
 import {
 	type HyperlinkOccurrence,
 	type HyperlinkTargets,
@@ -88,8 +88,9 @@ interface Grammar {
 	anchors: Map<string, string>
 	referenceId: (number: number) => string
 	footnotes: ExtractedDocument['footnotes']
-	/** Where a rendered figure is served from, by page and per-page index. */
-	figureUrl: (page: number, index: number) => string
+	/** Where a figure is served from: a Word figure's own file, or a rendered PDF figure by
+	 *  page and per-page index. */
+	figureSrc: (figure: Figure) => string
 	stats: SeedResult['stats']
 	/** Each content figure's per-page index (see `contentFigures`). */
 	figureIndex: Map<Figure, number>
@@ -129,9 +130,10 @@ const isIcon = (figure: Figure): boolean => {
 	return b[2] - b[0] <= 40 && b[3] - b[1] <= 40
 }
 
-/** Two figures drawn on one line: on the same page, their boxes overlapping vertically
- *  by more than half the shorter one. */
+/** Two figures drawn on one line: from Word, in the same paragraph; from a PDF, on the
+ *  same page with their boxes overlapping vertically by more than half the shorter one. */
 const sameLine = (a: Figure, b: Figure): boolean => {
+	if (a.line !== undefined && b.line !== undefined) return a.line === b.line
 	if (a.page !== b.page || !a.bbox || !b.bbox) return false
 	const overlap = Math.min(a.bbox[3], b.bbox[3]) - Math.max(a.bbox[1], b.bbox[1])
 	return overlap > 0.5 * Math.min(a.bbox[3] - a.bbox[1], b.bbox[3] - b.bbox[1])
@@ -731,15 +733,14 @@ function blockNodes(
 					row.push(next)
 					i++
 				}
+				// A Windows metafile (the cover's logo placeholder) is one no browser shows: the
+				// reader has warned of it, and the page shows nothing rather than a broken image.
 				const images = row
 					.filter((figure) => options.keepIcons || !isIcon(figure))
+					.filter((figure) => !/\.(emf|wmf)$/i.test(figure.media ?? ''))
 					.map((figure): JsonNode => {
 						g.stats.figures++
-						const index = g.figureIndex.get(figure) ?? 0
-						return {
-							type: 'image',
-							attrs: { src: g.figureUrl(figure.page, index), alt: figure.alt },
-						}
+						return { type: 'image', attrs: { src: g.figureSrc(figure), alt: figure.alt } }
 					})
 				const [first] = images
 				if (!first) break
@@ -1507,7 +1508,7 @@ function iconRowsList(rows: TableRow[], g: Grammar): JsonNode[] | null {
 			type: 'list',
 			attrs: {
 				kind: 'bullet',
-				icon: icon ? g.figureUrl(icon.page, g.figureIndex.get(icon) ?? 0) : '',
+				icon: icon ? g.figureSrc(icon) : '',
 			},
 			content,
 		}
@@ -1716,11 +1717,15 @@ function headingColourOf(model: ExtractedDocument): string | null {
 }
 
 const APPARATUS = /^(contents|cancer-specific-template|population-based-template|core-content)$/
-/** The template's instructions to its developers, wherever the title page puts them
- *  ("optimal-care-pathway-for-people-with/instructions-for-developers/…"): part of the
- *  template as printed, never a section of a pathway (whose drafters read it in their
- *  margin by reference). */
-const INSTRUCTIONS_SUBTREE = /(^|\/)instructions-for-developers(\/|$)/
+/** The template's instructions to its developers ("instructions-for-ocp-developers/…" in
+ *  the October cancer template, "instructions-for-developers/…" in the population one):
+ *  part of the template as printed, never a section of a pathway (whose drafters read it
+ *  in their margin by reference). */
+const INSTRUCTIONS_SUBTREE = /(^|\/)instructions-for(-ocp)?-developers(\/|$)/
+
+/** An author's "<hyperlink to be added>" note, which the October population template puts
+ *  in its principle headings: never part of a title or an address. */
+const HEADING_NOTES = /\s*<\s*hyperlink[^>]*>/gi
 
 interface Placed {
 	section: Section
@@ -1729,6 +1734,26 @@ interface Placed {
 	canonical: boolean
 	stepNumber: number | null
 	orderIndex: number
+}
+
+/** The title page and the contents page are not parents, though Word's outline makes them
+ *  so: what follows the title at a lower level (the edition line, the instructions, the
+ *  cancer template's Preface, the Principles' Contents) and what follows Contents (the
+ *  population template's Preface) are sections in their own right, at the top. Both
+ *  templates then address their front matter alike ("x-edition", "preface/…"). */
+function frontMatterUnnested(model: ExtractedDocument): Section[] {
+	const cover = model.sections.find((s) => s.headingText.trim() === model.title.trim())
+	const out: Section[] = []
+	const place = (s: Section) => {
+		if (s !== cover && !/^contents$/i.test(s.headingText.trim())) {
+			out.push(s)
+			return
+		}
+		out.push({ ...s, children: [] })
+		for (const child of s.children) place(child)
+	}
+	for (const s of model.sections) place(s)
+	return out
 }
 
 /** Addresses: the printed number for numbered sections under a step, the step number for
@@ -1763,10 +1788,9 @@ function placeSections(model: ExtractedDocument): Placed[] {
 				stepNumber = Number(numbered.split('.')[0])
 			} else {
 				const slug = templateAddressSegment(
-					section.headingText.replace(
-						/^Step \d+:?\s*/i,
-						(m) => `${m.trim().replace(/:$/, '').toLowerCase()} `,
-					),
+					section.headingText
+						.replace(HEADING_NOTES, '')
+						.replace(/^Step \d+:?\s*/i, (m) => `${m.trim().replace(/:$/, '').toLowerCase()} `),
 				)
 				address = parent ? `${parent.address}/${slug}` : slug
 			}
@@ -1776,7 +1800,7 @@ function placeSections(model: ExtractedDocument): Placed[] {
 			visit(section.children, entry)
 		})
 	}
-	visit(model.sections, null)
+	visit(frontMatterUnnested(model), null)
 	return placed
 }
 
@@ -1785,6 +1809,8 @@ const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\
 /** The PDF pages a section's own blocks span (children are sections of their own):
  *  "13" or "13-14". */
 function sourcePagesOf(section: Section): string {
+	// A Word source has no pages; its provenance is the paragraph id (T-10).
+	if (section.page === 0) return ''
 	let last = section.page
 	const visit = (blocks: Block[]) => {
 		for (const b of blocks) {
@@ -1801,9 +1827,8 @@ function sourcePagesOf(section: Section): string {
 /** The heading without its printed number ("1.1 Prevention" → "Prevention", "Step 1:
  *  Treatment" → "Treatment"); the number is kept on the row's own column. */
 function titleOf(headingText: string, number: string | null): string | null {
-	const title = number
-		? headingText.replace(new RegExp(`^${escapeRegExp(number)}:?\\s*`), '')
-		: headingText
+	const text = headingText.replace(HEADING_NOTES, '')
+	const title = number ? text.replace(new RegExp(`^${escapeRegExp(number)}:?\\s*`), '') : text
 	return title.trim() || null
 }
 
@@ -1872,6 +1897,7 @@ export function createBlockMapper(
 	for (const p of allParagraphs([...model.front, ...allBlocks(model.sections)]))
 		for (const r of p.runs) colours.add(r.colour)
 	const stats = emptyStats()
+	const figureIndex = new Map(contentFigures(model).map(({ figure, index }) => [figure, index]))
 	const g: Grammar = {
 		instruction: new Set(),
 		body: colours,
@@ -1880,9 +1906,9 @@ export function createBlockMapper(
 		anchors: new Map(),
 		referenceId: options.referenceId ?? ((n) => String(n)),
 		footnotes: model.footnotes,
-		figureUrl: options.figureUrl,
+		figureSrc: (figure) => options.figureUrl(figure.page, figureIndex.get(figure) ?? 0),
 		stats,
-		figureIndex: new Map(contentFigures(model).map(({ figure, index }) => [figure, index])),
+		figureIndex,
 		notedResources: new Set(),
 	}
 	return {
@@ -1892,12 +1918,38 @@ export function createBlockMapper(
 	}
 }
 
+/** The template's placeholder highlight is the run background most highlighted text
+ *  carries (yellow, by its own legend). Any other highlight is editorial, such as Cancer
+ *  Australia's cyan "highlight these as additions", and not part of the template: it is
+ *  set aside so it neither marks a slot nor makes a section the pathway's own. */
+function placeholderHighlightsOnly(model: ExtractedDocument): ExtractedDocument {
+	const runsOf = (m: ExtractedDocument): TextRun[] => [
+		...allParagraphs([...m.front, ...allBlocks(m.sections)]).flatMap((p) => p.runs),
+		...m.footnotes.flatMap((f) => allParagraphs(f.blocks).flatMap((p) => p.runs)),
+		...m.endnotes.flatMap((e) => e.runs),
+		...(function headings(list: Section[]): TextRun[] {
+			return list.flatMap((s) => [...s.heading, ...headings(s.children)])
+		})(m.sections),
+	]
+	const weight = new Map<string, number>()
+	for (const r of runsOf(model))
+		if (r.background) weight.set(r.background, (weight.get(r.background) ?? 0) + r.text.length)
+	if (weight.size <= 1) return model
+	const placeholder = [...weight.entries()].sort((a, b) => b[1] - a[1])[0]?.[0]
+	const clean = structuredClone(model)
+	for (const r of runsOf(clean))
+		if (r.background && r.background !== placeholder) r.background = null
+	return clean
+}
+
 export function mapTemplate(input: MapInput): MappedTemplate {
-	const { model, template, orgId, id } = input
+	const { template, orgId, id } = input
+	const model = placeholderHighlightsOnly(input.model)
 	const documentId = id('document', `${template.templateId}:core`)
 	const learned = learnGrammar(model)
 	const stats = emptyStats()
 	const placed = placeSections(model)
+	const figureIndex = new Map(contentFigures(model).map(({ figure, index }) => [figure, index]))
 	const g: Grammar = {
 		...learned,
 		headings: placed.map((p) => ({ page: p.section.page, y: p.section.y, address: p.address })),
@@ -1906,9 +1958,12 @@ export function mapTemplate(input: MapInput): MappedTemplate {
 		),
 		referenceId: (n) => id('reference', `${template.templateId}:${n}`),
 		footnotes: model.footnotes,
-		figureUrl: (page, index) => figureUrl(template.key, page, index),
+		figureSrc: (figure) =>
+			figure.media
+				? mediaUrl(template.key, figure.media)
+				: figureUrl(template.key, figure.page, figureIndex.get(figure) ?? 0),
 		stats,
-		figureIndex: new Map(contentFigures(model).map(({ figure, index }) => [figure, index])),
+		figureIndex,
 		notedResources: new Set(),
 	}
 	// A step's cross-reference is checked against this document's own sections.
@@ -1924,7 +1979,7 @@ export function mapTemplate(input: MapInput): MappedTemplate {
 	const templateRow: TemplateRow = {
 		id: template.templateId,
 		kind: template.kind,
-		label: `Public consultation draft, ${template.issuedOn}`,
+		label: template.label ?? `Public consultation draft, ${template.issuedOn}`,
 		sourceFile: template.sourceFile,
 		issuedOn: template.issuedOn,
 		pageCount: model.pages,
@@ -1943,7 +1998,10 @@ export function mapTemplate(input: MapInput): MappedTemplate {
 
 	const sectionId = (p: Placed) => id('section', `${template.templateId}:${p.address}`)
 	const sections: SectionRow[] = placed.map((p) => {
-		const apparatus = APPARATUS.test(p.address) || p.parent?.address === 'contents'
+		// Only the contents page itself: a real section printed after it at a lower level
+		// (the population template's Preface) nests under it in Word's outline but is not
+		// apparatus.
+		const apparatus = APPARATUS.test(p.address)
 		// The contents page is a derived view of the section tree, never content; a
 		// template-declared derived section keeps its prose and boxes but its printed table
 		// (the snapshot schematic) or figure (the steps schematic) is replaced by the node
@@ -1999,9 +2057,7 @@ export function mapTemplate(input: MapInput): MappedTemplate {
 			instructions: INSTRUCTIONS_SUBTREE.test(p.address),
 			bodyJson,
 			sourcePages: sourcePagesOf(p.section),
-			icon: p.section.icon
-				? figureUrl(template.key, p.section.icon.page, g.figureIndex.get(p.section.icon) ?? 0)
-				: null,
+			icon: p.section.icon ? g.figureSrc(p.section.icon) : null,
 			titleCitations: p.section.heading.flatMap((r) => {
 				if (r.endnote === null) return []
 				g.stats.citations++

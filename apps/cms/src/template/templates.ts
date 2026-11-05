@@ -14,6 +14,9 @@ export interface TemplateInfo {
 	sourceFile: string
 	/** As printed on the consultation draft. */
 	issuedOn: string
+	/** What the issue is, as the template row records it ("Draft for NCEG review"); a
+	 *  consultation draft when unset. */
+	label?: string
 	/** `templates.id`: kind and issue month. */
 	templateId: string
 	/** The core document's slug and subject placeholder. */
@@ -140,3 +143,8 @@ export function templateByKey(key: string): TemplateInfo {
 /** Where a template's rendered figures live, as a URL path the app serves statically. */
 export const figureUrl = (key: string, page: number, index: number): string =>
 	`/template-figures/${key}/p${page}-${index}.png`
+
+/** Where a Word template's embedded figure is served: its own file, under the template's
+ *  figure folder ("word/media/image30.png" → "/template-figures/<key>/image30.png"). */
+export const mediaUrl = (key: string, media: string): string =>
+	`/template-figures/${key}/${media.split('/').pop()}`
