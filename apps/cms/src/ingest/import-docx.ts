@@ -91,8 +91,13 @@ export interface DocxImportReport {
 		/** Citations placed, and those placed in a block whose other words are core's. */
 		cited: number
 		citedOnCoreText: number
-		/** Comments whose citation stands at its block's end: the block's words before the
-		 *  range end are not the Word paragraph's. */
+		/** Author-date citations typed in the text that the comments' citations replaced. */
+		markers: number
+		/** How each name in them found its reference: its own comment, the same name commented
+		 *  elsewhere, the correction list. */
+		names: { byComment: number; bySameName: number; byCorrection: number }
+		/** Comments not placed: the block's words before the range end are not the Word
+		 *  paragraph's. */
 		atBlockEnd: string[]
 		/** Reference comments anchored in a paragraph that became no block. */
 		unplaced: string[]
@@ -124,29 +129,47 @@ const citationKey = (text: string): string =>
 		.replace(/\s+/g, ' ')
 		.trim()
 
-/** Inline content with a node inserted after the first `offset` characters of its text
- *  (a text node split there, its marks on both halves). */
-function insertedAt(content: JsonNode[], offset: number, node: JsonNode): JsonNode[] {
+/** Inline content with the characters `from`–`to` of its text replaced by `nodes` (the text
+ *  nodes either side split there, their marks kept on what remains). */
+function replacedRange(
+	content: readonly JsonNode[],
+	from: number,
+	to: number,
+	nodes: readonly JsonNode[],
+): JsonNode[] {
 	const out: JsonNode[] = []
 	let seen = 0
-	let done = false
-	for (const n of content) {
-		const length = n.type === 'text' ? (n.text ?? '').length : 0
-		if (!done && seen + length > offset && n.type === 'text') {
-			const cut = offset - seen
-			const text = n.text ?? ''
-			if (cut > 0) out.push({ ...n, text: text.slice(0, cut) })
-			out.push(node)
-			out.push({ ...n, text: text.slice(cut) })
-			done = true
-		} else if (!done && seen + length === offset && length > 0) {
-			out.push(n)
-			out.push(node)
-			done = true
-		} else out.push(n)
-		seen += length
+	let inserted = false
+	const insert = () => {
+		if (!inserted) out.push(...nodes)
+		inserted = true
 	}
-	if (!done) out.push(node)
+	for (const n of content) {
+		if (n.type !== 'text') {
+			// Anything not text inside the replaced words goes with them.
+			if (seen >= from && seen < to && !(seen === from && !inserted)) continue
+			if (seen >= to) insert()
+			out.push(n)
+			continue
+		}
+		const text = n.text ?? ''
+		const start = seen
+		const end = seen + text.length
+		seen = end
+		if (end <= from) {
+			out.push(n)
+			continue
+		}
+		if (start >= to) {
+			insert()
+			out.push(n)
+			continue
+		}
+		if (start < from) out.push({ ...n, text: text.slice(0, from - start) })
+		insert()
+		if (end > to) out.push({ ...n, text: text.slice(to - start) })
+	}
+	insert()
 	return out
 }
 
@@ -410,13 +433,40 @@ export function importDocx(input: DocxImportInput): DocxImport {
 		added: 0,
 		cited: 0,
 		citedOnCoreText: 0,
+		markers: 0,
+		names: { byComment: 0, bySameName: 0, byCorrection: 0 },
 		atBlockEnd: [],
 		unplaced: [],
 	}
 	const addedRefs = new Map<string, ReferenceInsert>()
-	const citeAt = new Map<
+	/** A reference the redraft gives that the published edition does not have, added once. */
+	const addRef = (adds: { citation: string; url: string | null }): string => {
+		const key = citationKey(adds.citation)
+		let ref = addedRefs.get(key)
+		if (!ref) {
+			ref = {
+				id: id('reference', `import:${slug}:comment:${key}`),
+				documentId: draft.document.id,
+				citation: adds.citation,
+				url: adds.url,
+				printedNumber: null,
+			}
+			addedRefs.set(key, ref)
+			pathwayRefs.push(ref)
+		}
+		return ref.id
+	}
+	const publishedOrRefuse = (citation: string, what: string): string => {
+		const ref = publishedOf(citation)
+		if (!ref)
+			throw new Error(
+				`corrections.ts: ${what} of ${slug} cites a reference the published edition does not have: "${citation.slice(0, 60)}"`,
+			)
+		return ref
+	}
+	const citingIn = new Map<
 		string,
-		{ referenceId: string; before: string | null; comment: string }[]
+		{ comment: string; refs: string[]; before: string | null; quote: string }[]
 	>()
 	for (const c of input.comments) {
 		if (c.id === legendId || audiencesOf(c, legend, legendId).length > 0) continue
@@ -437,31 +487,10 @@ export function importDocx(input: DocxImportInput): DocxImport {
 				commentReferences.notes++
 				continue
 			}
-			if ('cites' in listed)
-				refs = listed.cites.map((citation) => {
-					const ref = publishedOf(citation)
-					if (!ref)
-						throw new Error(
-							`corrections.ts: comment ${c.id} of ${slug} cites a reference the published edition does not have: "${citation.slice(0, 60)}"`,
-						)
-					return ref
-				})
-			else {
-				const key = citationKey(listed.adds.citation)
-				let ref = addedRefs.get(key)
-				if (!ref) {
-					ref = {
-						id: id('reference', `import:${slug}:comment:${key}`),
-						documentId: draft.document.id,
-						citation: listed.adds.citation,
-						url: listed.adds.url,
-						printedNumber: null,
-					}
-					addedRefs.set(key, ref)
-					pathwayRefs.push(ref)
-				}
-				refs = [ref.id]
-			}
+			refs =
+				'cites' in listed
+					? listed.cites.map((citation) => publishedOrRefuse(citation, `comment ${c.id}`))
+					: [addRef(listed.adds)]
 		} else if (c.parent) continue
 		else
 			throw new Error(
@@ -472,35 +501,158 @@ export function importDocx(input: DocxImportInput): DocxImport {
 			commentReferences.unplaced.push(c.id)
 			continue
 		}
-		for (const referenceId of refs) {
-			citeAt.set(at.blockId, [
-				...(citeAt.get(at.blockId) ?? []),
-				{ referenceId, before: c.before, comment: c.id },
-			])
-			commentReferences.cited++
-			if (coreIdSet.has(at.blockId)) commentReferences.citedOnCoreText++
-		}
+		citingIn.set(at.blockId, [
+			...(citingIn.get(at.blockId) ?? []),
+			{ comment: c.id, refs, before: c.before, quote: c.quote },
+		])
 	}
-	commentReferences.added = addedRefs.size
-	// Each citation where its comment's range ends: the block's words before it are the Word
-	// paragraph's words before the range end. Where they are not, at the block's end, and
-	// reported.
-	const citing = (node: JsonNode): JsonNode => {
-		const blockId = idOf(node)
-		const cites = blockId ? citeAt.get(blockId) : undefined
-		let content = node.content?.map(citing)
-		if (cites && content && contentSchema.nodes[node.type]?.isTextblock) {
-			for (const cite of cites) {
-				const citation: JsonNode = { type: 'citation', attrs: { referenceId: cite.referenceId } }
-				const text = content.map((n) => (n.type === 'text' ? (n.text ?? '') : '')).join('')
-				if (cite.before !== null && text.startsWith(cite.before))
-					content = insertedAt(content, cite.before.length, citation)
-				else {
-					commentReferences.atBlockEnd.push(cite.comment)
-					content = [...content, citation]
-				}
+
+	// Each comment's citation stands where the drafters typed it (decision 185). The comment's
+	// range is Word's record of which words are a citation; they are in the drafters'
+	// author-date notation: "(Ball et al. 2022; Mowat et al. 2021)" round the range or right
+	// after it, or a name ending in its year that the range covers ("… Working Party 2023").
+	// Those words become the citations, each keeping its name as typed. A name no comment of
+	// its own gives takes the reference of the same name commented elsewhere in the document,
+	// else the correction list's; anything else stops the import.
+	const textOf = (content: readonly JsonNode[]) =>
+		content.map((n) => (n.type === 'text' ? (n.text ?? '') : '')).join('')
+	const blocksById = new Map<string, JsonNode>()
+	for (const body of bodies.values())
+		walkNodes(body, (n) => {
+			const blockId = idOf(n)
+			if (blockId && contentSchema.nodes[n.type]?.isTextblock) blocksById.set(blockId, n)
+		})
+	interface Marker {
+		blockId: string
+		from: number
+		to: number
+		names: { label: string; from: number; to: number; comments: string[] }[]
+		/** Comments on the words just before it (the citation follows them). */
+		before: string[]
+	}
+	const markerAt = (text: string, end: number, quote: string, blockId: string): Marker | null => {
+		const group = (open: number): Marker | null => {
+			const close = text.indexOf(')', open)
+			if (close < 0) return null
+			const names: Marker['names'] = []
+			let at = open + 1
+			for (const label of text.slice(open + 1, close).split('; ')) {
+				names.push({ label, from: at, to: at + label.length, comments: [] })
+				at += label.length + 2
+			}
+			const from = open > 0 && text[open - 1] === ' ' ? open - 1 : open
+			return { blockId, from, to: close + 1, names, before: [] }
+		}
+		const open = text.lastIndexOf('(', end - 1)
+		if (open >= 0 && !text.slice(open, Math.max(open, end - 1)).includes(')')) return group(open)
+		const following = /^ ?\(/.exec(text.slice(end))
+		if (following) return group(end + following[0].length - 1)
+		const name = quote.trim()
+		if (/\d{4}[a-z]?$/.test(name) && text.slice(end - name.length, end) === name) {
+			const start = end - name.length
+			const from = start > 0 && text[start - 1] === ' ' ? start - 1 : start
+			return {
+				blockId,
+				from,
+				to: end,
+				names: [{ label: name, from: start, to: end, comments: [] }],
+				before: [],
 			}
 		}
+		return null
+	}
+	const markers = new Map<string, Marker>()
+	const refsOf = new Map<string, string[]>()
+	for (const [blockId, cites] of citingIn) {
+		const block = blocksById.get(blockId)
+		const text = textOf(block?.content ?? [])
+		for (const cite of cites) {
+			refsOf.set(cite.comment, cite.refs)
+			if (cite.before === null || !text.startsWith(cite.before)) {
+				commentReferences.atBlockEnd.push(cite.comment)
+				continue
+			}
+			const end = cite.before.length
+			const found = markerAt(text, end, cite.quote, blockId)
+			if (!found)
+				throw new Error(
+					`comment ${cite.comment} of ${slug} cites, but no author-date citation is typed where it ends: …${text.slice(Math.max(0, end - 60), end)}‸${text.slice(end, end + 30)}…`,
+				)
+			const key = `${blockId}@${found.from}`
+			const marker = markers.get(key) ?? found
+			markers.set(key, marker)
+			const name = marker.names.find((n) => end >= n.from && end <= n.to + 1)
+			if (name) name.comments.push(cite.comment)
+			else marker.before.push(cite.comment)
+		}
+	}
+	// A name's reference: its own comments', else the same name's commented elsewhere, else
+	// the correction list's.
+	const byName = new Map<string, Set<string>>()
+	for (const m of markers.values())
+		for (const n of m.names)
+			for (const comment of n.comments)
+				for (const ref of refsOf.get(comment) ?? [])
+					byName.set(n.label, new Set([...(byName.get(n.label) ?? []), ref]))
+	const namesResolved = { byComment: 0, bySameName: 0, byCorrection: 0 }
+	const refsOfName = (label: string, own: string[]): string[] => {
+		const mine = [...new Set(own.flatMap((c) => refsOf.get(c) ?? []))]
+		if (mine.length > 0) {
+			namesResolved.byComment++
+			return mine
+		}
+		const decided = corrections.names[label]
+		if (decided) {
+			namesResolved.byCorrection++
+			return 'cites' in decided
+				? decided.cites.map((citation) => publishedOrRefuse(citation, `name "${label}"`))
+				: [addRef(decided.adds)]
+		}
+		const same = [...(byName.get(label) ?? [])]
+		if (same.length === 1) {
+			namesResolved.bySameName++
+			return same
+		}
+		throw new Error(
+			same.length > 1
+				? `"${label}" in ${slug} is commented with ${same.length} different references; decide it in corrections.ts (names)`
+				: `"${label}" in ${slug} is typed as a citation no comment gives a reference for; decide it in corrections.ts (names)`,
+		)
+	}
+	const citationsIn = new Map<string, { from: number; to: number; nodes: JsonNode[] }[]>()
+	for (const m of markers.values()) {
+		const nodes: JsonNode[] = []
+		const refs = new Set<string>()
+		for (const n of m.names)
+			for (const referenceId of refsOfName(n.label, n.comments)) {
+				refs.add(referenceId)
+				nodes.push({ type: 'citation', attrs: { referenceId, authorDate: n.label } })
+			}
+		// The comments just before it give what it cites, and nothing else.
+		for (const comment of m.before)
+			for (const ref of refsOf.get(comment) ?? [])
+				if (!refs.has(ref))
+					throw new Error(
+						`comment ${comment} of ${slug} gives a reference the citation after it does not name`,
+					)
+		commentReferences.cited += nodes.length
+		if (coreIdSet.has(m.blockId)) commentReferences.citedOnCoreText += nodes.length
+		citationsIn.set(m.blockId, [
+			...(citationsIn.get(m.blockId) ?? []),
+			{ from: m.from, to: m.to, nodes },
+		])
+	}
+	commentReferences.markers = markers.size
+	commentReferences.names = namesResolved
+	commentReferences.added = addedRefs.size
+	const citing = (node: JsonNode): JsonNode => {
+		const blockId = idOf(node)
+		const here = blockId ? citationsIn.get(blockId) : undefined
+		let content = node.content?.map(citing)
+		if (here && content)
+			// From the last, so each earlier place keeps its offsets.
+			for (const p of [...here].sort((a, b) => b.from - a.from))
+				content = replacedRange(content, p.from, p.to, p.nodes)
 		return content ? { ...node, content } : node
 	}
 	for (const [sectionId, body] of bodies) bodies.set(sectionId, citing(body))

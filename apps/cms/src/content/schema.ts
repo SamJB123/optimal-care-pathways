@@ -166,6 +166,10 @@ export interface GuidanceAttrs {
 
 export interface CitationAttrs {
 	referenceId: string
+	/** The words a redraft typed for it, author-date ("Cancer Australia 2020b"), kept as
+	 *  they were (decision 185): what the author-date style prints. Null for one Word
+	 *  numbered itself. */
+	authorDate: string | null
 }
 
 export interface PlaceholderAttrs {
@@ -542,16 +546,26 @@ const defineCitation = () =>
 		group: 'inline',
 		atom: true,
 		selectable: true,
-		attrs: { referenceId: { validate: 'string' } },
+		attrs: {
+			referenceId: { validate: 'string' },
+			authorDate: { default: null, validate: 'string|null' },
+		},
 		parseDOM: [
 			{
 				tag: 'sup[data-ocp="citation"]',
-				getAttrs: (element) => ({ referenceId: attr(element, 'data-reference-id') }),
+				getAttrs: (element) => ({
+					referenceId: attr(element, 'data-reference-id'),
+					authorDate: element.getAttribute('data-author-date'),
+				}),
 			},
 		],
 		toDOM: (node) => [
 			'sup',
-			{ 'data-ocp': 'citation', 'data-reference-id': String(node.attrs.referenceId) },
+			{
+				'data-ocp': 'citation',
+				'data-reference-id': String(node.attrs.referenceId),
+				...(node.attrs.authorDate ? { 'data-author-date': String(node.attrs.authorDate) } : {}),
+			},
 		],
 	})
 
@@ -1083,17 +1097,18 @@ function jsonAttr(value: unknown, where: string): JsonAttr {
 	throw new Error(`[content] ${where} holds an attribute that is not JSON: ${String(value)}`)
 }
 
+/** Attributes a node writes only when set. */
+const OMITTED_WHEN_NULL = new Set(['blockId', 'source', 'layer', 'content', 'authorDate'])
+
 function jsonAttrs(
 	attrs: Readonly<Record<string, unknown>>,
 	where: string,
 ): Record<string, JsonAttr> | undefined {
 	// A block without an id, a source or a layer writes none of them, a note without its
-	// Word-set words writes no `content`, and an entry whose address is not a slot writes no
-	// `urlSlot`, so bodies read as they did before.
+	// Word-set words no `content`, a citation Word numbered itself no `authorDate`, and an
+	// entry whose address is not a slot no `urlSlot`, so bodies read as they did before.
 	const entries = Object.entries(attrs).filter(
-		([k, v]) =>
-			!((k === 'blockId' || k === 'source' || k === 'layer' || k === 'content') && v === null) &&
-			!(k === 'urlSlot' && v !== true),
+		([k, v]) => !(OMITTED_WHEN_NULL.has(k) && v === null) && !(k === 'urlSlot' && v !== true),
 	)
 	return entries.length === 0
 		? undefined

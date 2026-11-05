@@ -147,13 +147,19 @@ describe.skipIf(!present(OLDER_PEOPLE))('the older people redraft, imported from
 		expect(lostWords(imported, core, OLDER_PEOPLE.subject)).toEqual([])
 	})
 
-	it('acts on every reference in a comment, each where Word’s range ends (183 as amended)', () => {
+	it('puts every reference in a comment in place of the words typed for it (183 as amended, 185)', () => {
 		const r = imported.report.commentReferences
 		expect(r.unplaced).toEqual([])
 		expect(r.atBlockEnd).toEqual([])
 		expect(r.listed).toBe(16)
 		expect(r.notes).toBe(15)
-		expect(r.added).toBe(0)
+		// van Walree et al. 2019, which no comment gives (corrections.ts, names).
+		expect(r.added).toBe(1)
+		expect(r.markers).toBe(161)
+		expect(r.cited).toBe(211)
+		// Hayes et al. 2019 once and van Walree et al. 2019 twice by correction; ten names
+		// by the same name commented elsewhere.
+		expect(r.names).toEqual({ byComment: 198, bySameName: 10, byCorrection: 3 })
 	})
 
 	it('joins the retyped Pharmacogenetics heading to core’s section by its correction', () => {
@@ -215,10 +221,10 @@ describe.skipIf(!present(COLORECTAL))('the colorectal redraft, imported from Wor
 		expect(lostWords(imported, core, COLORECTAL.subject)).toEqual([])
 	})
 
-	it('acts on every reference in a comment, each where Word’s range ends (183 as amended)', () => {
+	it('puts every reference in a comment in place of the words typed for it (183 as amended, 185)', () => {
 		const r = imported.report.commentReferences
 		// Every uncoloured comment is a published reference or listed in corrections.ts (the
-		// import refuses otherwise); each citation stands where its range ends.
+		// import refuses otherwise).
 		expect(r.unplaced).toEqual([])
 		expect(r.atBlockEnd).toEqual([])
 		expect(r.listed).toBe(12)
@@ -226,6 +232,23 @@ describe.skipIf(!present(COLORECTAL))('the colorectal redraft, imported from Wor
 		// "Updated 2023" (three comments, one reference), Scottish Government 2025, AIHW
 		// 2018c, Ball 2022, Mowat 2021, Pin-Vieito 2021.
 		expect(r.added).toBe(6)
+		expect(r.markers).toBe(19)
+		expect(r.cited).toBe(22)
+		// The two names after "distress", whose comments sit on the word before them.
+		expect(r.names).toEqual({ byComment: 20, bySameName: 0, byCorrection: 2 })
+		// "… in 2020 (Cancer Australia 2020b)." reads "… in 2020¹²." and the citation keeps
+		// the drafters' words.
+		let paragraph: JsonNode | undefined
+		for (const body of imported.full.values())
+			walkNodes(body, (n) => {
+				if (n.attrs?.source === '4FB6BC1E') paragraph = n
+			})
+		const words = (paragraph?.content ?? []).map((n) => n.text ?? '').join('')
+		expect(words).toContain('the fourth most commonly diagnosed cancer in 2020.')
+		expect(words).not.toContain('(Cancer Australia 2020b)')
+		expect(paragraph?.content?.find((n) => n.type === 'citation')?.attrs?.authorDate).toBe(
+			'Cancer Australia 2020b',
+		)
 		const scottish = imported.references.filter((ref) =>
 			ref.citation.startsWith('Scottish Government 2025'),
 		)

@@ -34,12 +34,17 @@ export interface RedraftCorrections {
 	/** Uncoloured top-level comments whose words are not a published reference's, by Word
 	 *  comment id. The import refuses a redraft with one not listed here. */
 	comments: Readonly<Record<string, CommentReading>>
+	/** Author-date names in the redraft's text that no comment gives a reference for, by the
+	 *  name as typed (decision 185): the reference decided here. The import refuses a name
+	 *  it cannot resolve. */
+	names: Readonly<Record<string, Exclude<CommentReading, { note: true }>>>
 }
 
 export const NO_REDRAFT_CORRECTIONS: RedraftCorrections = {
 	sections: {},
 	headingTails: {},
 	comments: {},
+	names: {},
 }
 
 const PHARMACOGENETICS =
@@ -49,6 +54,8 @@ const NOTE = { note: true } as const
 
 const CCA_GUIDELINES_2019 =
 	'Cancer Council Australia Colorectal Cancer Guidelines Working Party 2019, Clinical practice guidelines for the prevention, early detection and management of colorectal cancer, Cancer Council Australia, Sydney, viewed 9 December 2019, <https://wiki.cancer.org.au/australia/Guidelines:Colorectal_cancer>.'
+const EL_SHAMI_2015 =
+	'El-Shami K, Oeffinger KC, Erb NL, Willis A, Bretsch JK, Pratt-Chapman ML, et al. 2015, ‘American Cancer Society colorectal cancer survivorship care guidelines’, CA: A Cancer Journal for Clinicians, vol. 65, pp. 427–455.'
 const CCA_GUIDELINES_UPDATED = {
 	adds: {
 		citation:
@@ -107,15 +114,26 @@ export const REDRAFT_CORRECTIONS: Readonly<Record<string, RedraftCorrections>> =
 				why: 'Not in the published edition. "communitybased" in the comment lost its hyphen where the PDF wrapped it.',
 			},
 			'148': {
-				cites: [
-					CCA_GUIDELINES_2019,
-					'El-Shami K, Oeffinger KC, Erb NL, Willis A, Bretsch JK, Pratt-Chapman ML, et al. 2015, ‘American Cancer Society colorectal cancer survivorship care guidelines’, CA: A Cancer Journal for Clinicians, vol. 65, pp. 427–455.',
-				],
+				cites: [CCA_GUIDELINES_2019, EL_SHAMI_2015],
 				why: 'The comment names two published references by author and year: "Cancer Council Australia Colorectal Cancer Guidelines Working Party 2019; El-Shami et al. 2015".',
 			},
 			'130': NOTE, // "See MD Table - there was an agreement to update this core text slightly"
 			'208': NOTE, // "Add to glossary"
 			'209': NOTE, // "Add to glossary"
+		},
+		// "… higher risk of psychological distress (Cancer Council Australia Colorectal Cancer
+		// Guidelines Working Party 2019; El-Shami et al. 2015)": its three comments sit on
+		// "distress", just before it, not on the names. Comment 148's words are these two names
+		// in this order; 146 and 147 give their full references.
+		names: {
+			'Cancer Council Australia Colorectal Cancer Guidelines Working Party 2019': {
+				cites: [CCA_GUIDELINES_2019],
+				why: 'Comments 146 and 148 on "distress", just before the citation.',
+			},
+			'El-Shami et al. 2015': {
+				cites: [EL_SHAMI_2015],
+				why: 'Comments 147 (the reply to 146) and 148 on "distress", just before the citation.',
+			},
 		},
 	},
 	'older-people-with-cancer': {
@@ -143,6 +161,25 @@ export const REDRAFT_CORRECTIONS: Readonly<Record<string, RedraftCorrections>> =
 			'358': NOTE,
 			'361': NOTE, // "Need link if including"
 			'431': NOTE, // "Consider adding ‘Advance care planning’ link from OCP - pg 38" (done)
+		},
+		names: {
+			// "lower rates of systemic therapy for cancer (Hayes et al. 2019; Logan et al. 2022)"
+			'Hayes et al. 2019': {
+				cites: [
+					'Hayes L, Forrest L, Adams J, Hidajat M et al. 2019, ‘Age-related inequalities in colon cancer treatment persist over time: a population-based analysis’, Journal of Epidemiology and Community Health, vol. 73, no. 1, pp. 34–41.',
+				],
+				why: 'The published list has two Hayes et al. 2019. The sentence is about lower rates of treatment by age: Hayes L et al. is that study (age-related inequalities in colon cancer treatment); Hayes SC et al. is the exercise position statement, which the thread on comment 75 found says nothing of systemic therapy. The thread took Hayes L for unlisted; it is listed.',
+			},
+			// "frailty screening using a validated tool such as the G8 (Bellera et al. 2012; van
+			// Walree et al. 2019)", twice
+			'van Walree et al. 2019': {
+				adds: {
+					citation:
+						'van Walree IC, Scheepers E, van Huis-Tanja L, Emmelot-Vonk MH et al. 2019, ‘A systematic review on the association of the G8 with geriatric assessment, prognosis and course of treatment in older patients with cancer’, Journal of Geriatric Oncology, vol. 10, no. 6, pp. 847–858.',
+					url: 'https://doi.org/10.1016/j.jgo.2019.04.016',
+				},
+				why: 'No comment gives it and the published list has none. Of the two van Walree et al. 2019 papers on the G8 (both Journal of Geriatric Oncology 10(6), checked on PubMed 2026-11-06), the sentence cites the G8 as a validated tool beside its original evaluation (Bellera et al. 2012): the systematic review of its association with geriatric assessment and outcomes (PMID 31078444), not the development of a self-reported version (PMID 31477512).',
+			},
 		},
 	},
 }

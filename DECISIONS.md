@@ -416,7 +416,7 @@ Formatting, accuracy and structure are "a really, really high priority"; visual 
   session-derived. The CMS's D1 presence mirror for the atlas is a deviation from
   room-service — an atlas-level presence room (hive pattern) is the likely replacement (open question).
 
-## Decisions 158–184: Word templates, block-level layering, pathway updates, derived cross-references, block ids, metadata-first classification, instructions as metadata, every link note resolved, slot fills own their block, the Word export's template file and direct formatting, imported comments' audiences and references, an import that guesses nothing and corrects through a list (2026-11-05/06)
+## Decisions 158–185: Word templates, block-level layering, pathway updates, derived cross-references, block ids, metadata-first classification, instructions as metadata, every link note resolved, slot fills own their block, the Word export's template file and direct formatting, imported comments' audiences and references, an import that guesses nothing and corrects through a list, citations as data with their style a setting (2026-11-05/06)
 
 Prompted by Cancer Australia's October 2026 template drafts (Word files, sent to NCEG for
 review; CAPS meets 18 November) and by two pathway redrafts its supplier made in Word on
@@ -712,6 +712,25 @@ PDFs. Where a decision below changes an earlier one, the earlier entry says so.
        - Older people: the retyped 3.2.3 Pharmacogenetics heading is core's section.
        - The comments (183 as amended): colorectal 6 new references, 1 naming two
          published ones, 3 notes; older people 1 naming a published one, 15 notes.
+185. A CITATION IS DATA; ITS STYLE IS A SETTING (owner, 2026-11-06; V-8, I-1). The redrafts
+     cite in author-date words ("(Cancer Australia 2020b)"), the full reference in a comment.
+     Older people comment 109 (Alison Evans, 22 Oct, for the digitisation team) says the main
+     references "will change in due course to author and date"; the October templates still
+     cite with numbered endnotes ("Include references as Endnotes", population template).
+     - Each typed citation becomes the citation it is, by one rule, for any redraft: a
+       comment's range is Word's record of which words are a citation, and they are in the
+       drafters' author-date notation ("(A 2020; B 2021)" round or right after the range, or
+       a name ending in its year that the range covers), read as Cancer Australia's other
+       typed notation is (176). A name with no comment of its own takes the reference of the
+       same name commented elsewhere in the document; the correction list decides the rest,
+       with its reason (Hayes et al. 2019, van Walree et al. 2019, colorectal's "distress"
+       pair). Anything else stops the import. The drafters' words are kept on each citation
+       (lossless), for the author-date style to print. Colorectal: 19 typed citations, 22
+       citations; older people: 161, 211.
+     - Nothing found is passed on as a question for someone else: we resolve it, with the
+       evidence, in the correction list (owner, 2026-11-06: "We are the developers").
+     - A document prints every citation in one style: numbered now, as the October templates
+       do; author-date when Cancer Australia switches, as a setting, not a rewrite.
 - Process (owner, 2026-11-05): Cancer Australia responds to the implementation, not to a
   list of proposals.
 
