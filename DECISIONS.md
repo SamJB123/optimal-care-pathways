@@ -416,7 +416,7 @@ Formatting, accuracy and structure are "a really, really high priority"; visual 
   session-derived. The CMS's D1 presence mirror for the atlas is a deviation from
   room-service — an atlas-level presence room (hive pattern) is the likely replacement (open question).
 
-## Decisions 158–178: Word templates, block-level layering, pathway updates, derived cross-references, block ids, metadata-first classification, instructions as metadata, every link note resolved (2026-11-05)
+## Decisions 158–179: Word templates, block-level layering, pathway updates, derived cross-references, block ids, metadata-first classification, instructions as metadata, every link note resolved, slot fills own their block (2026-11-05)
 
 Prompted by Cancer Australia's October 2026 template drafts (Word files, sent to NCEG for
 review; CAPS meets 18 November) and by two pathway redrafts its supplier made in Word on
@@ -634,6 +634,12 @@ PDFs. Where a decision below changes an earlier one, the earlier entry says so.
        - "Guide to Best Cancer Care for [X]" is part of its slot: each pathway supplies
          its guide's address with the [X] it fills, and the editor requires it before
          publishing.
+179. A SLOT FILL OWNS ITS BLOCK (owner, 2026-11-05; the grain of 161). When a pathway
+     fills a slot inside a core sentence ("x% of cases of [cancer type] will present as an
+     emergency"), the filled paragraph becomes the pathway's fill of that block, not just
+     the slot's words. If core later rewords the sentence, the pathway sees the old and new
+     core text (164) and decides. Subject placeholders ("[cancer type]", "[population
+     group]") are not slots: they fill from the document and keep the block a reference.
 - Process (owner, 2026-11-05): Cancer Australia responds to the implementation, not to a
   list of proposals.
 
