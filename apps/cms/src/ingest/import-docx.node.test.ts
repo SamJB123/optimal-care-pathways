@@ -86,10 +86,14 @@ function importRedraft(r: Redraft): {
 	})
 	const bytes = new Uint8Array(readFileSync(r.file))
 	const comments = readDocxComments(bytes)
+	const redraft = readDocx(bytes, r.file, redraftReadOptions(r.templateKey, r.slug))
+	const templateFile = join(appDir, `template/${TEMPLATE_ISSUE}/source/${template.sourceFile}`)
 	const imported = importDocx({
 		slug: r.slug,
 		subject: r.subject,
-		redraft: readDocx(bytes, r.file, redraftReadOptions(r.templateKey, r.slug)).model,
+		redraft: redraft.model,
+		media: redraft.media,
+		templateMedia: readDocx(new Uint8Array(readFileSync(templateFile)), templateFile).media,
 		comments,
 		template,
 		core,
@@ -245,6 +249,18 @@ describe.skipIf(!present(COLORECTAL))('the colorectal redraft, imported from Wor
 
 	it('is lossless: every drafted word of every section reads in the CMS as Word has it', () => {
 		expect(lostWords(imported, core, COLORECTAL.subject)).toEqual([])
+	})
+
+	it('puts the original figure in place of the snip pasted from the PDF (I-3)', () => {
+		expect(imported.report.figures.replaced).toBe(1)
+		const srcs: string[] = []
+		for (const body of imported.full.values())
+			walkNodes(body, (n) => {
+				if (n.type === 'image' && typeof n.attrs?.src === 'string') srcs.push(n.attrs.src)
+			})
+		expect(srcs).toContain('/redraft-figures/colorectal-cancer/ifobt-triage.png')
+		// Nothing of the redraft's own is served from the template's figures.
+		expect(srcs.filter((s) => s.includes('/cancer-template/image39'))).toEqual([])
 	})
 
 	it('puts every reference in a comment in place of the words typed for it (183 as amended, 185)', () => {

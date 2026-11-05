@@ -43,6 +43,11 @@ export interface RedraftCorrections {
 	 *  the pathway's; each raised letter in the same section, a citation of it; the list
 	 *  leaves the text, the References list holding it. */
 	letteredReferences: Readonly<Record<string, string>>
+	/** Pictures the redraft embeds of its own (I-3), by the Word media file it embeds them
+	 *  as: the figure that stands for each — the original a snip was pasted in place of —
+	 *  served as the pathway's own, with where it was drawn from. The import refuses a picture
+	 *  of the redraft's own this does not name. */
+	figures: Readonly<Record<string, { src: string; alt: string; from: string; why: string }>>
 }
 
 export const NO_REDRAFT_CORRECTIONS: RedraftCorrections = {
@@ -51,6 +56,7 @@ export const NO_REDRAFT_CORRECTIONS: RedraftCorrections = {
 	comments: {},
 	names: {},
 	letteredReferences: {},
+	figures: {},
 }
 
 const PHARMACOGENETICS =
@@ -142,6 +148,15 @@ export const REDRAFT_CORRECTIONS: Readonly<Record<string, RedraftCorrections>> =
 			},
 		},
 		letteredReferences: {},
+		figures: {
+			// 2.2's iFOBT panel: the triage flowchart, pasted as a screenshot.
+			'word/media/image39.png': {
+				src: '/redraft-figures/colorectal-cancer/ifobt-triage.png',
+				alt: 'Of 1000 patients with moderate-risk symptoms who have an iFOBT: after a negative iFOBT, roughly 2–3 patients (0.2–0.3%) will have bowel cancer; after a positive iFOBT, roughly 80–100 patients (8–10%) will have bowel cancer.',
+				from: 'colorectal-cancer-2nd-edition_migration copy.pdf (background_material/20261105/colorectal_cancer_update), page 33, its drawing at x 190–502 pt, y 410–503 pt, rendered at three times (216 dpi)',
+				why: 'Comment 105 on the picture: "Snip only from OCP PDF - will need original". The PDF draws the flowchart as vectors, so the original is the drawing itself: rendered from it, it replaces the screenshot.',
+			},
+		},
 	},
 	'older-people-with-cancer': {
 		sections: { '45A00B2E': { core: '05FDA88F', why: PHARMACOGENETICS } },
@@ -194,6 +209,7 @@ export const REDRAFT_CORRECTIONS: Readonly<Record<string, RedraftCorrections>> =
 			'7C30555F':
 				'Comment 109 (for the digitisation team): "the appendix has a separate ref list for these … I’ve used a, b, c instead of 1,2,3 to avoid confusion with main template references (noting these will change in due course to author and date)". The table’s raised letters cite this list; as the document’s own references they are numbered with the rest, and print author–date when the document does.',
 		},
+		figures: {},
 	},
 }
 

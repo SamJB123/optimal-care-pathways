@@ -290,11 +290,17 @@ for (const pathway of targets) {
 		const template = TEMPLATES.find((t) => t.kind === pathway.audience)
 		if (!template) throw new Error(`no template for ${pathway.audience}`)
 		const bytes = new Uint8Array(readFileSync(redraftPath))
+		const read = readDocx(bytes, redraftPath, redraftReadOptions(template.key, pathway.pathwaySlug))
+		// The template's own media, which tell its figures carried in the redraft from the
+		// redraft's own (I-3).
+		const templatePath = join(appDir, 'template', TEMPLATE_ISSUE, 'source', template.sourceFile)
+		const templateMedia = readDocx(new Uint8Array(readFileSync(templatePath)), templatePath).media
 		const imported = importDocx({
 			slug: pathway.pathwaySlug,
 			subject: pathway.subject,
-			redraft: readDocx(bytes, redraftPath, redraftReadOptions(template.key, pathway.pathwaySlug))
-				.model,
+			redraft: read.model,
+			media: read.media,
+			templateMedia,
 			comments: readDocxComments(bytes),
 			template,
 			core,

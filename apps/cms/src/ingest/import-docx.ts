@@ -37,7 +37,7 @@ import type { HyperlinkTargets } from '#/template/extract/hyperlinks.ts'
 import { type MappedTemplate, mapTemplate } from '#/template/extract/map-to-content.ts'
 import type { Block as ExtractedBlock, ExtractedDocument } from '#/template/extract/model.ts'
 import type { SectionRow as CoreSectionRow } from '#/template/rows.ts'
-import { QRG_PART, type TemplateInfo } from '#/template/templates.ts'
+import { mediaUrl, QRG_PART, type TemplateInfo } from '#/template/templates.ts'
 import { redraftCorrections } from './corrections.ts'
 import type { DocxComment } from './docx-comments.ts'
 import { type Audience, audiencesOf, LEGENDS, legendComment } from './legends.ts'
@@ -50,6 +50,10 @@ export interface DocxImportInput {
 	slug: string
 	subject: string
 	redraft: ExtractedDocument
+	/** The redraft's embedded media, and its template's, by path ("word/media/image4.svg"):
+	 *  what tells a picture the template's own file from one of the redraft's (I-3). */
+	media: ReadonlyMap<string, Uint8Array>
+	templateMedia: ReadonlyMap<string, Uint8Array>
 	comments: DocxComment[]
 	template: TemplateInfo
 	/** The template's core document, as seeded (its ids are the database's). */
@@ -106,6 +110,9 @@ export interface DocxImportReport {
 	/** Lettered lists that were a table's references (V-4): their items as references, the
 	 *  raised letters as citations. */
 	lettered: { lists: number; references: number; citations: number; unconverted: string[] }
+	/** Pictures (I-3): core's by provenance, the template's own files by their bytes, and the
+	 *  redraft's own replaced by what stands for them. */
+	figures: { core: number; template: number; replaced: number }
 }
 
 export interface DocxImport {
@@ -755,6 +762,53 @@ export function importDocx(input: DocxImportInput): DocxImport {
 		bodies.set(holderId, cited(holderBody)[0] ?? holderBody)
 	}
 
+	// ---- pictures (I-3) ------------------------------------------------------------------
+	// A picture core's by provenance is core's figure, served from the template's own files.
+	// Any other is the redraft's own: the figure the correction list names for it (the
+	// original a snip was pasted in place of). The mapper served the redraft's media under
+	// the template's folder, which holds the template's files, not the redraft's: a picture
+	// the list does not name stops the import.
+	const figures = { core: 0, template: 0, replaced: 0 }
+	const decidedFigure = (src: string) =>
+		Object.entries(corrections.figures).find(
+			([media]) => mediaUrl(input.template.key, media) === src,
+		)?.[1]
+	/** The redraft's media file a picture's src was made from. */
+	const mediaOf = (src: string): string | undefined =>
+		[...input.media.keys()].find((m) => mediaUrl(input.template.key, m) === src)
+	const sameBytes = (a: Uint8Array | undefined, b: Uint8Array | undefined): boolean =>
+		!!a && !!b && a.length === b.length && a.every((byte, i) => byte === b[i])
+	const pictured = (node: JsonNode): JsonNode => {
+		if (node.type === 'image') {
+			const blockId = idOf(node)
+			const core = blockId ? coreById.get(blockId) : undefined
+			const src = typeof node.attrs?.src === 'string' ? node.attrs.src : ''
+			if (core?.type === 'image') {
+				figures.core++
+				return {
+					...node,
+					attrs: { ...node.attrs, src: core.attrs?.src ?? src, alt: core.attrs?.alt ?? '' },
+				}
+			}
+			// The template's own file, carried in the redraft (written in the template's file):
+			// the same bytes under the same name. Served from the template's figures, as it is.
+			const media = mediaOf(src)
+			if (media && sameBytes(input.media.get(media), input.templateMedia.get(media))) {
+				figures.template++
+				return node
+			}
+			const decided = decidedFigure(src)
+			if (!decided)
+				throw new Error(
+					`corrections.ts: ${slug}'s redraft embeds a picture of its own (${src}) the figures list does not name; decide what stands for it`,
+				)
+			figures.replaced++
+			return { ...node, attrs: { ...node.attrs, src: decided.src, alt: decided.alt } }
+		}
+		return node.content ? { ...node, content: node.content.map(pictured) } : node
+	}
+	for (const [sectionId, body] of bodies) bodies.set(sectionId, pictured(body))
+
 	// ---- the draft's sections ------------------------------------------------------------
 	const report: DocxImportReport['sections'] = { layered: 0, asCore: 0, hidden: 0, added: 0 }
 	const invalid: string[] = []
@@ -939,6 +993,7 @@ export function importDocx(input: DocxImportInput): DocxImport {
 			},
 			commentReferences,
 			lettered,
+			figures,
 		},
 	}
 }
