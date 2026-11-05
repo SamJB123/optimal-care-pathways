@@ -31,3 +31,7 @@ routeTree.gen.ts
 
 # Legacy pathway extractions: regenerated from public/legacy-sources by `pnpm legacy:extract`
 apps/cms/legacy/extracted/
+
+# Correspondence and material received from Cancer Australia and Cancer Council: emails,
+# confidential drafts and working analyses. Never committed, whatever the repo's visibility.
+background_material/

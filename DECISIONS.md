@@ -1,7 +1,7 @@
 # Decisions
 
 The decisions behind this CMS, made by the project owner (mostly as multiple-choice
-rounds, 2026-09-22 → 2026-09-25), with their reasons. Moved here from an AI
+rounds, 2026-09-22 → 2026-09-25, and 2026-11-05), with their reasons. Moved here from an AI
 assistant's working notes on 2026-10-07 so they live with the code. Build history
 is in git; this file records what was decided and why.
 
@@ -78,6 +78,7 @@ was consciously decided here.
 3. Shared sections included BY REFERENCE from a core-content document per template (own
    lifecycle); a pathway may DIVERGE a shared section (flagged, revertable).
 4. The QRG is a DERIVED VIEW of the pathway via point-of-care tags, never a second document.
+   (Derivation superseded by 168: the QRG is an authored part.)
 5. Pathway drafters/reviewers/viewers per pathway; reviewers approve; a central Cancer
    Australia publisher group releases and owns core content.
 6. Every publish = an immutable numbered version snapshotting every section (shared ones
@@ -122,6 +123,7 @@ was consciously decided here.
     text to the central group; "Diverge" copies into an owned section, flagged, revertable.
 27. ONE WorkspaceShell (ui-solid); central members also see core content + all pathways.
 28. Point-of-care toggle on each check item; core items carry the central default a pathway inherits.
+    (Superseded by 168.)
 29. Subject placeholders ([cancer type]/[population group]) auto-fill at render; any other
     placeholder in an OWNED section blocks publish.
 30. Bootstrap: `ADMIN_EMAILS`; the first sign-in from one creates the central organisation.
@@ -143,11 +145,14 @@ was consciously decided here.
 Formatting, accuracy and structure are "a really, really high priority"; visual truth, not machine text.
 
 38. Ground truth = the rendered PDF pages read page by page AND a programmatic diff; the visual pass is the arbiter.
+    (Templates: superseded by 159; the Word file is ground truth and the round trip the check.)
 39. Deliverable = a per-section discrepancy LEDGER in the repo + a side-by-side review page.
-40. A FRESH pdf.js extractor in this repo.
+40. A FRESH pdf.js extractor in this repo. (Templates: superseded by 159; the legacy layout
+    reader stays, 167.)
 41. Order: cancer template B → population C → Principles A.
 42. The review page renders the PDF with pdf.js in the browser.
-43. Source PDFs committed beside the extractor.
+43. Source PDFs committed beside the extractor. (Templates: superseded by 159; the .docx
+    files are committed.)
 44. Two stages: extractor → typed DOCUMENT MODEL (no ProseMirror) → a separate mapper to
     the content schema; the legacy extractor targets the same model.
 45. NORMALISE obvious printed errors in the TEMPLATE (numbering gaps, wrong cross-refs,
@@ -159,9 +164,11 @@ Formatting, accuracy and structure are "a really, really high priority"; visual 
 ## Decisions 50–94: content model and rendering (2026-09-22/23)
 
 50. The timeframe snapshot schematic is a DERIVED VIEW of the document's timeframe nodes.
+    (Amended by 169: a pathway may take its own copy.)
 51. `timeframe` content = `carePoint block+`.
-54. Provenance = `sections.source_pages`.
-55. The review page is section-centric; PDF pages via pdf.js.
+54. Provenance = `sections.source_pages`. (Templates: superseded by 159; the Word paragraph id.)
+55. The review page is section-centric; PDF pages via pdf.js. (Templates: superseded by 159;
+    the Word source paragraphs.)
 56. Theme = a ui-solid custom theme; blocks carry treatment attributes; section CSS names NO colour.
 57. "Faithful" ≠ pixel grid. Options must be grounded in what ProseKit and ui-solid
     offer — read the full extension set and components BEFORE posing questions.
@@ -240,6 +247,7 @@ Formatting, accuracy and structure are "a really, really high priority"; visual 
      resolved bodies cite, numbered at render; Diverge copies the core body verbatim.
 119. A review pins per-section body HASHES; publish requires approval AND unchanged hashes.
 120. Comments: one table, kind comment | suggestion; suggestions sit on the pathway's shared section.
+     (Amended by 162: a suggestion may also sit on an own copy.)
 121. Version and review state come from views / a state server function, not the wire row.
 
 ## Decisions 122–128: public API (2026-09-23, after sourced research)
@@ -267,12 +275,14 @@ Formatting, accuracy and structure are "a really, really high priority"; visual 
 
 129. All 33 full pathways (30 cancer, 3 population); separate QRG PDFs only as cross-checks.
 130. QRG pages 7–10 → point-of-care check items (+ timeframes) in the matching step.
+     (Superseded by 168: they pre-fill the QRG part's slots.)
 131. A NEW layout reader for untagged pages → the same document model → the same mapper.
 132. Visual pass per family + automated assertions on all 33 (every word placed once,
      heading spine vs contents page, block counts, citations) + ledgers.
 133. Placement by number + title; unmatched → see the placements table below.
 134. Template-shared sections stay shared; the legacy text is kept and shown as "The previous edition said".
 135. Import = PUBLISHED version 1 (the edition, legacy date, release notes cite the PDF) + a draft version 2.
+     (Superseded by 166: the published edition is the record; the migration an unpublished baseline.)
 136. Author–year citations matched to the reference list → citation marks; unmatched listed in the ledger.
 137. Figure 1 → the pathway map (derived); Figure 3 → timeframe blocks; Figure 2 dropped (derived); others → PNG.
 138. One organisation per pathway created at import.
@@ -286,22 +296,27 @@ Formatting, accuracy and structure are "a really, really high priority"; visual 
      row exists as a timeframe box; other figures PNG at 3× with caption/alt; a committed
      per-pathway FIXTURE asserted in tests for all 33; done = all of it live; the QRG
      panels become point-of-care sections under each step and the guide is BUILT as a
-     derived page + API operation + PDF.
+     derived page + API operation + PDF. (Guide derivation superseded by 168.)
 153. VERSION 1 IS THE LEGACY EDITION IN THE TEMPLATE STRUCTURE (all owned; a shared
      section the edition wrote text for is diverged in v1; untouched sections hidden).
      The DRAFT starts merged back into the core text — the legacy text is one diff away.
+     (Superseded by 166–167: unique content is placed, not merged back; the July
+     structure is removed, 160.)
 154. Research and clinical trials → 4.3.1 Summary under "(Step N)" headings.
+     (Superseded by 167: each step's own Research and clinical trials section.)
 155. Communication with patients/carers/families → each step's supportive care;
      communication with the GP → the step's shared GP section as a v1 divergence.
 156. Standing homes (evaluated before title matching): Prehabilitation→4.2,
      Rehabilitation→N/supportive-care, Fertility→3/supportive-care, Treatment
      intent→4.1, Responsibilities of team members + Key considerations beyond
      treatment→3.5.1, Supportive therapies→4/supportive-care, Signs and symptoms of
-     relapsed…→6.1, Managing relapsed…→6.4, Step 6 "Treatment"→6.4.
+     relapsed…→6.1, Managing relapsed…→6.4, Step 6 "Treatment"→6.4. (July homes;
+     superseded by 167.)
 157. Step intros = a v1 divergence of `N`.
 - SHARED vs OWNED RULE: a template section is owned iff it holds green instruction text,
   a yellow placeholder or a pen icon (the template's own legend: "Black text is core
-  content that cannot be edited").
+  content that cannot be edited"). (Superseded by 161: those signals mark slots, not
+  owned sections.)
 - THE TEMPLATE RULE (B/C p.2): numbered headings are FIXED; a pathway adds only
   NON-NUMBERED subheadings within a section. `src/legacy/placements.ts` is the complete
   record of every unmatched legacy section (`into` a template section, or `under` it as
@@ -321,7 +336,7 @@ Formatting, accuracy and structure are "a really, really high priority"; visual 
 - U5 fonts parked — never meddle with the documents' own font; design around them.
 - U6 workspace = SPINE, TEXT, MARGIN. U7 two scales (generous text, compact chrome).
 - U8 layering is SECTION-LEVEL (shared by reference, or owned) — ask presentation
-  questions at section granularity.
+  questions at section granularity. (Superseded by 161: layering is block-level.)
 - U9 shared sections in place, reading as published, with the existing suggest /
   diverge / revert unchanged; three states shared / diverged / owned.
 - U10 motion expressive + spatial continuity; reduced motion honoured.
@@ -388,9 +403,105 @@ Formatting, accuracy and structure are "a really, really high priority"; visual 
   DRAFT PDF + Word export.
 - NOT adopted (out of scope unless asked): core-update notices / bulk republish,
   diverged-section drift notice, withdrawing an edition, restoring an older edition's text.
+  (The drift notice is adopted by 164.)
 - Presence on a document is PLACE-derived (the page sets a place while mounted), never
   session-derived. The CMS's D1 presence mirror for the atlas is a deviation from
   room-service — an atlas-level presence room (hive pattern) is the likely replacement (open question).
+
+## Decisions 158–173: Word templates, block-level layering, pathway updates (2026-11-05)
+
+Prompted by Cancer Australia's October 2026 template drafts (Word files, sent to NCEG for
+review; CAPS meets 18 November) and by two pathway redrafts its supplier made in Word on
+those drafts (colorectal, older people), read in full with their comments and marked-up
+PDFs. Where a decision below changes an earlier one, the earlier entry says so.
+
+158. PRINCIPLE: the CMS reflects the templates Cancer Australia agrees AND what people
+     need. Revealed practice (what real redrafts actually do) outranks the CMS's incumbent
+     design when they conflict, and options are framed against the machinery that exists
+     (owner: "the CMS is about reflecting what people need"). Only the published editions
+     have status; template drafts and redrafts are drafts.
+159. WORD TEMPLATES ARE THE SOURCE OF TRUTH. The October .docx files, and each later
+     revision, are the template source; no template work reads a PDF (owner: the PDF
+     template reader "was a huge nightmare to get working"). Provenance = the Word file +
+     paragraph id (`w14:paraId`, on every paragraph); fidelity = the ROUND TRIP (read → seed
+     → export → read; the two models match, any difference listed by paragraph id);
+     figures = the file's embedded images; internal links = Word bookmarks. Supersedes the
+     template side of 34, 38–43, 54, 55 and the Word-PDF rules under "Extraction rules
+     learned".
+160. THE JULY TEMPLATE IS REMOVED ENTIRELY: no July template, core document, pathway
+     structure, placement rule, fixture or test remains (owner: "completely and utterly
+     rip out the July template stuff"). Core documents are reseeded from October, not
+     migrated: nothing published on July. Decision 12 still governs later revisions
+     (October → post-CAPS onward), mapped by stable keys and Word paragraph ids, never by
+     printed number.
+161. LAYERING IS BLOCK-LEVEL (amends U8, the SHARED vs OWNED RULE, 3, 118). The unit of
+     sharing is the block: paragraph, list item, table row, box. A pathway section is a
+     sequence of core references (by stable block id), slot fills, inserts, own copies and
+     omissions; no core text is stored in a pathway. Template prompts, placeholders and
+     pen icons mark SLOTS where they sit, never an owned section. Evidence: no section the
+     CMS shares was edited in either redraft; colorectal's pathway text only fills template
+     slots in 27 of its 35 mixed step sections; today's rule copies 78% of colorectal's core
+     text into the pathway.
+162. DIVERGE AT BLOCK SIZE (amends 26, 113, 120). Today's "Take your own copy", at the size
+     of one block: any drafter, no approval; ◐; review shows it against core; Suggest stays
+     available on it (a suggestion may sit on an own copy, not only on a shared section);
+     the central "Pathways with their own copy" list shows it per core block; "Return to
+     core" restores it. Whole-section Diverge stays. Evidence: colorectal reworded core a
+     sentence or a row at a time (3.3, 3.5.1, 4.3.1, 4.7) and asked for ~27 template
+     changes, many on text it had edited.
+163. INSERTS ANYWHERE: a pathway inserts after any core block, inside shared sections too,
+     without copying them. Inserts outside the template's named places (rows in lists and
+     tables, See also, Find out more, unnumbered subheadings) are flagged in review and
+     listed for the central team as likely template changes, as colorectal's new boxes in
+     3.2.1 and 3.2.2 were.
+164. CORE CHANGES ARE MARKED (adopts the drift notice the scope round left out): when core
+     changes a block a pathway has copied or anchored an insert to, the section shows a
+     mark with the old and new core text and the revision report lists it. Whole-section
+     copies too. No emails.
+165. TWO WAYS IN. Updates already under way outside the CMS (colorectal, older people)
+     import from their Word drafts: joined to the template by paragraph id (both redrafts
+     keep the template's ids), every block diffed against core, comments as threads with
+     author, date and anchor; colour is only a hint (red is set in styles, unchanged words
+     were retyped red, proposed core additions are black). Every other pathway's update
+     starts from the CMS's own migration of its published edition into the current
+     template, when that pathway's own process begins; each pathway has its own timeline.
+166. THE PUBLISHED EDITION IS THE RECORD; THE MIGRATION IS THE BASELINE (amends 135,
+     153). The published edition stays the record, as printed, in the /legacy reader.
+     Starting an update freezes the migration as the draft's unpublished baseline;
+     reviewers and the original developer see, per block, what the previous edition said
+     and what changed since the migration. Unique legacy content is PLACED, never merged
+     back into core (the July draft dropped ~1,046 words of unique colorectal content).
+167. LEGACY EDITIONS STAY READ FROM PDF by the layout reader (35, 131); no request for the
+     files behind them. Placement is re-targeted to the current template and tuned
+     against the two hand migrations; CENTRAL MIGRATION RULES (decisions Cancer Australia
+     takes once, e.g. "removed from all OCPs on advice from the CEO") apply to every later
+     migration; the team works a RECONCILIATION VIEW in which every legacy passage has
+     exactly one state (placed, moved, covered by core, not migrated under a rule, to
+     place) and every slot the edition never covered is a listed gap. Supersedes the July
+     homes of 154 and 156.
+168. THE QRG IS AN AUTHORED PART of each pathway document (supersedes the derivation in 4,
+     28, 130, 152). Built from Cancer Australia's QRG templates: QRG core text and
+     checklists by reference, developer boxes as slots, timeframes and key definitions
+     drawn from the full pathway. One review, one publish, one version; still never a
+     second document.
+169. THE SNAPSHOT IS DERIVED, OWN COPY ALLOWED (amends 50): built from the step timeframe
+     boxes by default, as the template instructs; a pathway may take its own copy (as
+     colorectal did), shown ◐, returnable to derived, marked when its timeframes change.
+170. REFERENCES ARE STRUCTURED (amends 15, 136): author, year and suffix fields on every
+     reference, filled at import (they settle same-key cases like the two Hayes 2019);
+     the rendered style, numbered endnotes as the template says or author–date as the
+     redrafts do, is a template setting confirmed with Cancer Australia.
+171. THE GLOSSARY IS CONTENT like any other (owner: "the glossary should be treated like
+     anything else"): core entries owned centrally, pathway entries per pathway, layered,
+     reviewed and published with the document, linked from term marks, shown on the CMS's
+     own pages and served by the API.
+172. NO DRAFTING HELP IN THE CMS; any text with no source in the published edition or the
+     template, however it arrived, is flagged "unsourced, needs review" and counted at
+     publish.
+173. WORD AND PDF OUT: the Word export writes onto Cancer Australia's own template styles; a
+     core document exports as its template; PDF stays as decided (13, 126).
+- Process (owner, 2026-11-05): Cancer Australia responds to the implementation, not to a
+  list of proposals.
 
 ## How the owner wants the work done
 
@@ -399,6 +510,9 @@ Formatting, accuracy and structure are "a really, really high priority"; visual 
   updater, reviewer) and read the actual content (the 446 guidance items, the template
   PDFs) before asking. Once the owner confirms scope, stop asking and build.
 - Quote the owner's words back before offering options on anything they corrected.
+- Read the code for the machinery a question touches before posing it, say in each option
+  what exists today, and lead with what real redrafts did (158). Recommend restricting an
+  existing capability only when the evidence supports it.
 - Fix everything locally, then ONE deploy; name every remaining item explicitly before
   touching it. Verify an "open" item against the page before reporting it.
 - Read hive and room-service in full before client/room work; read the Solid cheat sheet
@@ -407,7 +521,7 @@ Formatting, accuracy and structure are "a really, really high priority"; visual 
 
 ## Extraction rules learned (Word/InDesign PDFs; all generic, none page-specific)
 
-Word template PDFs: a page-spanning table repeats as shells per page (join by shape);
+Word template PDFs (superseded by 159; templates are read from Word): a page-spanning table repeats as shells per page (join by shape);
 "Or"/continuation tables butt against a box; an icon row heads a box; highlight vs
 paragraph shading is read from colour beneath + fill stack, never mcid (Word draws both
 in the preceding mcid); item widths exclude the appended EOL space; the topmost
