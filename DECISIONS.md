@@ -416,7 +416,7 @@ Formatting, accuracy and structure are "a really, really high priority"; visual 
   session-derived. The CMS's D1 presence mirror for the atlas is a deviation from
   room-service — an atlas-level presence room (hive pattern) is the likely replacement (open question).
 
-## Decisions 158–179: Word templates, block-level layering, pathway updates, derived cross-references, block ids, metadata-first classification, instructions as metadata, every link note resolved, slot fills own their block (2026-11-05)
+## Decisions 158–181: Word templates, block-level layering, pathway updates, derived cross-references, block ids, metadata-first classification, instructions as metadata, every link note resolved, slot fills own their block, the Word export's template file and direct formatting (2026-11-05)
 
 Prompted by Cancer Australia's October 2026 template drafts (Word files, sent to NCEG for
 review; CAPS meets 18 November) and by two pathway redrafts its supplier made in Word on
@@ -640,6 +640,18 @@ PDFs. Where a decision below changes an earlier one, the earlier entry says so.
      the slot's words. If core later rewords the sentence, the pathway sees the old and new
      core text (164) and decides. Subject placeholders ("[cancer type]", "[population
      group]") are not slots: they fill from the document and keep the block a reference.
+180. THE TEMPLATE FILE THE EXPORT WRITES ONTO IS BUILT INTO THE WORKER (owner, 2026-11-05;
+     X-1). The Word export needs Cancer Australia's .docx at run time for its styles,
+     numbering and theme. It is bundled into the worker as a binary at build time and never
+     served: the draft templates are confidential, so no public path holds them. A new
+     template issue ships with the deploy that reseeds it.
+181. THE EXPORT CARRIES EACH BLOCK'S DIRECT FORMATTING FROM ITS OWN WORD PARAGRAPH (owner,
+     2026-11-05; X-1, T-6). Where Cancer Australia formatted text directly rather than
+     through a style (white band text on navy box titles, instruction colour outside the
+     instruction styles, bold resource titles), a block read from Word is written with the
+     direct formatting its source paragraph had, matched by paragraph id (175). Nothing is
+     guessed from a block's role. A block a pathway writes has no source paragraph and takes
+     the template's styles only.
 - Process (owner, 2026-11-05): Cancer Australia responds to the implementation, not to a
   list of proposals.
 
