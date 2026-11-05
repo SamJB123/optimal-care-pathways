@@ -416,7 +416,7 @@ Formatting, accuracy and structure are "a really, really high priority"; visual 
   session-derived. The CMS's D1 presence mirror for the atlas is a deviation from
   room-service — an atlas-level presence room (hive pattern) is the likely replacement (open question).
 
-## Decisions 158–181: Word templates, block-level layering, pathway updates, derived cross-references, block ids, metadata-first classification, instructions as metadata, every link note resolved, slot fills own their block, the Word export's template file and direct formatting (2026-11-05)
+## Decisions 158–183: Word templates, block-level layering, pathway updates, derived cross-references, block ids, metadata-first classification, instructions as metadata, every link note resolved, slot fills own their block, the Word export's template file and direct formatting, imported comments' audiences and references (2026-11-05)
 
 Prompted by Cancer Australia's October 2026 template drafts (Word files, sent to NCEG for
 review; CAPS meets 18 November) and by two pathway redrafts its supplier made in Word on
@@ -652,6 +652,21 @@ PDFs. Where a decision below changes an earlier one, the earlier entry says so.
      direct formatting its source paragraph had, matched by paragraph id (175). Nothing is
      guessed from a block's role. A block a pathway writes has no source paragraph and takes
      the template's styles only.
+182. AN IMPORTED COMMENT'S AUDIENCE COMES FROM ITS OWN DOCUMENT'S LEGEND (owner, 2026-11-05;
+     V-6, I-1). Each redraft defines its colour code in a legend comment (colorectal: green =
+     digitisation team, cyan = Cancer Australia, red comment text = template changes for the
+     NCEG round; older people: green = digitisation team, cyan = Cancer Australia, magenta =
+     developer). A comment's named highlight, or colorectal's red text, gives its audience
+     exactly as that document's legend says; each document is read by its own legend, never
+     another's. An uncoloured comment has no audience. Comments import as threads anchored
+     to their blocks, with author and date.
+183. REFERENCES IN COMMENTS ARE MATCHED, NOT GUESSED (owner, 2026-11-05; V-4). The legends say
+     references for added or changed text sit in comments, drawn from the current OCP. An
+     uncoloured comment whose words match an entry of the pathway's published-edition
+     reference list becomes that reference, cited where the comment is anchored. Every other
+     comment stays a comment. Those that may be new references are queued for the team to
+     confirm, never made references by the CMS; the rule that picks them is put to the owner
+     with the first queue.
 - Process (owner, 2026-11-05): Cancer Australia responds to the implementation, not to a
   list of proposals.
 
