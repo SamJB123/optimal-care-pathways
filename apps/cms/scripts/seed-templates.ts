@@ -24,7 +24,7 @@ import { normalBody, parseBody } from '../src/content/schema.ts'
 import { LEGACY_PATHWAYS } from '../src/legacy/catalogue.ts'
 import { draftingText } from '../src/server/search-index.ts'
 import { hyperlinkTargets } from '../src/template/extract/hyperlinks.ts'
-import { mapTemplate } from '../src/template/extract/map-to-content.ts'
+import { mapCoreDocument, mapTemplate } from '../src/template/extract/map-to-content.ts'
 import type { ExtractedDocument } from '../src/template/extract/model.ts'
 import type { SeedResult } from '../src/template/rows.ts'
 import { TEMPLATE_ISSUE, TEMPLATES, templateByKey } from '../src/template/templates.ts'
@@ -114,6 +114,8 @@ const emit = async (seeded: SeedResult) => {
 				pathway_ownership: s.pathwayOwnership,
 				apparatus: s.apparatus,
 				instructions: s.instructions,
+				// The guide's part is the point-of-care view (Q-1, decision 152).
+				point_of_care: s.pointOfCare ?? false,
 				body_json: JSON.stringify(s.bodyJson),
 				notes_json: s.notes.length > 0 ? JSON.stringify(s.notes) : null,
 				// A template's provenance is its Word paragraphs (`source`, and each block's), not
@@ -168,7 +170,15 @@ const hyperlinks = hyperlinkTargets(
 const results: SeedResult[] = []
 for (const template of TEMPLATES) {
 	const model = read(template.key)
-	const result = mapTemplate({ model, template, orgId, id: deterministicId, hyperlinks })
+	// The template with its quick reference guide as the core document's QRG part (Q-1).
+	const result = mapCoreDocument({
+		model,
+		guide: template.guide ? read(template.guide.key) : null,
+		template,
+		orgId,
+		id: deterministicId,
+		hyperlinks,
+	})
 	results.push(result)
 	await emit(result)
 	const { stats } = result

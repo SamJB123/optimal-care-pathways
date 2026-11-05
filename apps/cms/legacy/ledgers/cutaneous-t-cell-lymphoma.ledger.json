@@ -685,241 +685,241 @@
 		{
 			"legacyKey": "summary",
 			"legacyTitle": "Summary",
-			"destination": "quick-reference-guide",
+			"destination": "quick-reference-guide/the-published-guides-introduction",
 			"how": "guide"
 		},
 		{
 			"legacyKey": "summary/step-1",
 			"legacyTitle": "Step 1: Prevention and early detection",
-			"destination": "1/quick-reference-guide",
-			"how": "guide"
+			"destination": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-1-prevention-screening-and-early-detection",
+			"how": "diverged"
 		},
 		{
 			"legacyKey": "summary/step-1/prevention",
 			"legacyTitle": "Prevention",
-			"destination": "1/quick-reference-guide/prevention",
-			"how": "guide"
+			"destination": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-1-prevention-screening-and-early-detection/prevention",
+			"how": "diverged"
 		},
 		{
 			"legacyKey": "summary/step-1/risk-factors",
 			"legacyTitle": "Risk factors",
-			"destination": "1/quick-reference-guide/risk-factors",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-1-prevention-screening-and-early-detection/prevention/risk-factors",
 			"how": "guide"
 		},
 		{
 			"legacyKey": "summary/step-1/early-detection",
 			"legacyTitle": "Early detection",
-			"destination": "1/quick-reference-guide/early-detection",
-			"how": "guide"
+			"destination": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-1-prevention-screening-and-early-detection/screening-and-early-detection",
+			"how": "diverged"
 		},
 		{
 			"legacyKey": "summary/step-1/screening-recommendations",
 			"legacyTitle": "Screening recommendations",
-			"destination": "1/quick-reference-guide/screening-recommendations",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-1-prevention-screening-and-early-detection/screening-and-early-detection/screening",
 			"how": "guide"
 		},
 		{
 			"legacyKey": "summary/step-1/general-health-checklist",
 			"legacyTitle": "General health checklist",
-			"destination": "1/quick-reference-guide/general-health-checklist",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-1-prevention-screening-and-early-detection/general-health-checklist",
 			"how": "guide"
 		},
 		{
 			"legacyKey": "summary/step-2",
 			"legacyTitle": "Step 2: Presentation, initial investigations and referral",
-			"destination": "2/quick-reference-guide",
-			"how": "guide"
+			"destination": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-2-presentation-initial-investigations-and-referral",
+			"how": "diverged"
 		},
 		{
 			"legacyKey": "summary/step-2/checklist",
 			"legacyTitle": "Checklist",
-			"destination": "2/quick-reference-guide/checklist",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-2-presentation-initial-investigations-and-referral/checklist",
 			"how": "guide"
 		},
 		{
 			"legacyKey": "summary/step-2/referral-options",
 			"legacyTitle": "Referral options",
-			"destination": "2/quick-reference-guide/referral-options",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-2-presentation-initial-investigations-and-referral/referral",
 			"how": "guide"
 		},
 		{
 			"legacyKey": "summary/step-2/communication",
 			"legacyTitle": "Communication",
-			"destination": "2/quick-reference-guide/communication",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-2-presentation-initial-investigations-and-referral/communication",
 			"how": "guide"
 		},
 		{
 			"legacyKey": "summary/step-2/timeframe",
 			"legacyTitle": "Timeframe",
-			"destination": "2/quick-reference-guide/timeframe",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-2-presentation-initial-investigations-and-referral/timeframes",
 			"how": "guide"
 		},
 		{
 			"legacyKey": "summary/step-3",
 			"legacyTitle": "Step 3: Diagnosis, staging and treatment planning",
-			"destination": "3/quick-reference-guide",
-			"how": "guide"
+			"destination": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-3-diagnosis-staging-and-treatment-planning",
+			"how": "diverged"
 		},
 		{
 			"legacyKey": "summary/step-3/genetic-testing",
 			"legacyTitle": "Genetic testing",
-			"destination": "3/quick-reference-guide/genetic-testing",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-3-diagnosis-staging-and-treatment-planning/genetic-or-genomic-testing",
 			"how": "guide"
 		},
 		{
 			"legacyKey": "summary/step-3/treatment-planning",
 			"legacyTitle": "Treatment planning",
-			"destination": "3/quick-reference-guide/treatment-planning",
-			"how": "guide"
+			"destination": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-3-diagnosis-staging-and-treatment-planning/treatment-planning",
+			"how": "diverged"
 		},
 		{
 			"legacyKey": "summary/step-3/research-and-clinical-trials",
 			"legacyTitle": "Research and clinical trials",
-			"destination": "3/quick-reference-guide/research-and-clinical-trials",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-3-diagnosis-staging-and-treatment-planning/research-and-clinical-trials",
 			"how": "guide"
 		},
 		{
 			"legacyKey": "summary/step-3/checklist",
 			"legacyTitle": "Checklist",
-			"destination": "3/quick-reference-guide/checklist",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-3-diagnosis-staging-and-treatment-planning/checklist",
 			"how": "guide"
 		},
 		{
 			"legacyKey": "summary/step-3/communication",
 			"legacyTitle": "Communication",
-			"destination": "3/quick-reference-guide/communication",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-3-diagnosis-staging-and-treatment-planning/communication",
 			"how": "guide"
 		},
 		{
 			"legacyKey": "summary/step-3/timeframe",
 			"legacyTitle": "Timeframe",
-			"destination": "3/quick-reference-guide/timeframe",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-3-diagnosis-staging-and-treatment-planning/timeframes",
 			"how": "guide"
 		},
 		{
 			"legacyKey": "summary/step-4",
 			"legacyTitle": "Step 4: Treatment",
-			"destination": "4/quick-reference-guide",
-			"how": "guide"
+			"destination": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-4-treatment",
+			"how": "diverged"
 		},
 		{
 			"legacyKey": "summary/step-4/establish-intent-of-treatment",
 			"legacyTitle": "Establish intent of treatment",
-			"destination": "4/quick-reference-guide/establish-intent-of-treatment",
-			"how": "guide"
+			"destination": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-4-treatment/intent-of-treatment",
+			"how": "diverged"
 		},
 		{
 			"legacyKey": "summary/step-4/early-stage-disease",
 			"legacyTitle": "Early-stage disease",
-			"destination": "4/quick-reference-guide/early-stage-disease",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-4-treatment/early-stage-disease",
 			"how": "guide"
 		},
 		{
 			"legacyKey": "summary/step-4/advanced-stage-disease",
 			"legacyTitle": "Advanced stage disease",
-			"destination": "4/quick-reference-guide/advanced-stage-disease",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-4-treatment/advanced-stage-disease",
 			"how": "guide"
 		},
 		{
 			"legacyKey": "summary/step-4/palliative-care",
 			"legacyTitle": "Palliative care",
-			"destination": "4/quick-reference-guide/palliative-care",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-4-treatment/palliative-care",
 			"how": "guide"
 		},
 		{
 			"legacyKey": "summary/step-4/communication",
 			"legacyTitle": "Communication",
-			"destination": "4/quick-reference-guide/communication",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-4-treatment/communication",
 			"how": "guide"
 		},
 		{
 			"legacyKey": "summary/step-4/checklist",
 			"legacyTitle": "Checklist",
-			"destination": "4/quick-reference-guide/checklist",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-4-treatment/checklist",
 			"how": "guide"
 		},
 		{
 			"legacyKey": "summary/step-5",
 			"legacyTitle": "Step 5: Care after initial treatment and recovery",
-			"destination": "5/quick-reference-guide",
-			"how": "guide"
+			"destination": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-5-care-after-initial-treatment-and-recovery",
+			"how": "diverged"
 		},
 		{
 			"legacyKey": "summary/step-5/communication",
 			"legacyTitle": "Communication",
-			"destination": "5/quick-reference-guide/communication",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-5-care-after-initial-treatment-and-recovery/communication",
 			"how": "guide"
 		},
 		{
 			"legacyKey": "summary/step-5/checklist",
 			"legacyTitle": "Checklist",
-			"destination": "5/quick-reference-guide/checklist",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-5-care-after-initial-treatment-and-recovery/checklist",
 			"how": "guide"
 		},
 		{
 			"legacyKey": "summary/step-6",
 			"legacyTitle": "Step 6: Managing relapsed or progressive disease",
-			"destination": "6/quick-reference-guide",
-			"how": "guide"
+			"destination": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-6-managing-residual-recurrent-or-metastatic-disease",
+			"how": "diverged"
 		},
 		{
 			"legacyKey": "summary/step-6/detection",
 			"legacyTitle": "Detection",
-			"destination": "6/quick-reference-guide/detection",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-6-managing-residual-recurrent-or-metastatic-disease/detection",
 			"how": "guide"
 		},
 		{
 			"legacyKey": "summary/step-6/treatment",
 			"legacyTitle": "Treatment",
-			"destination": "6/quick-reference-guide/treatment",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-6-managing-residual-recurrent-or-metastatic-disease/treatment",
 			"how": "guide"
 		},
 		{
 			"legacyKey": "summary/step-6/advance-care-planning",
 			"legacyTitle": "Advance care planning",
-			"destination": "6/quick-reference-guide/advance-care-planning",
-			"how": "guide"
+			"destination": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-6-managing-residual-recurrent-or-metastatic-disease/advance-care-planning",
+			"how": "diverged"
 		},
 		{
 			"legacyKey": "summary/step-6/survivorship-and-palliative-care",
 			"legacyTitle": "Survivorship and palliative care",
-			"destination": "6/quick-reference-guide/survivorship-and-palliative-care",
-			"how": "guide"
+			"destination": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-6-managing-residual-recurrent-or-metastatic-disease/palliative-care",
+			"how": "diverged"
 		},
 		{
 			"legacyKey": "summary/step-6/communication",
 			"legacyTitle": "Communication",
-			"destination": "6/quick-reference-guide/communication",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-6-managing-residual-recurrent-or-metastatic-disease/communication",
 			"how": "guide"
 		},
 		{
 			"legacyKey": "summary/step-6/checklist",
 			"legacyTitle": "Checklist",
-			"destination": "6/quick-reference-guide/checklist",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-6-managing-residual-recurrent-or-metastatic-disease/checklist",
 			"how": "guide"
 		},
 		{
 			"legacyKey": "summary/step-7",
 			"legacyTitle": "Step 7: End-of-life care",
-			"destination": "7/quick-reference-guide",
-			"how": "guide"
+			"destination": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-7-end-of-life-care",
+			"how": "diverged"
 		},
 		{
 			"legacyKey": "summary/step-7/palliative-care",
 			"legacyTitle": "Palliative care",
-			"destination": "7/quick-reference-guide/palliative-care",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-7-end-of-life-care/palliative-care",
 			"how": "guide"
 		},
 		{
 			"legacyKey": "summary/step-7/communication",
 			"legacyTitle": "Communication",
-			"destination": "7/quick-reference-guide/communication",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-7-end-of-life-care/communication",
 			"how": "guide"
 		},
 		{
 			"legacyKey": "summary/step-7/checklist",
 			"legacyTitle": "Checklist",
-			"destination": "7/quick-reference-guide/checklist",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-7-end-of-life-care/checklist",
 			"how": "guide"
 		},
 		{
@@ -1491,6 +1491,101 @@
 			"address": "3/timeframes",
 			"title": "Timeframes",
 			"note": "proposed: timeframes of Step 3 whose section is shared core text; move each into its section"
+		},
+		{
+			"address": "quick-reference-guide/the-published-guides-introduction",
+			"title": "The published guide’s introduction",
+			"note": "proposed: the published guide’s own introduction, which the guide template replaces with its own; keep what still holds in the guide’s introduction, then remove this"
+		},
+		{
+			"address": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-1-prevention-screening-and-early-detection/general-health-checklist",
+			"title": "General health checklist",
+			"note": "proposed: the published guide’s “General health checklist” for Step 1, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
+		},
+		{
+			"address": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-2-presentation-initial-investigations-and-referral/checklist",
+			"title": "Checklist",
+			"note": "proposed: the published guide’s “Checklist” for Step 2, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
+		},
+		{
+			"address": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-2-presentation-initial-investigations-and-referral/communication",
+			"title": "Communication",
+			"note": "proposed: the published guide’s “Communication” for Step 2, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
+		},
+		{
+			"address": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-3-diagnosis-staging-and-treatment-planning/research-and-clinical-trials",
+			"title": "Research and clinical trials",
+			"note": "proposed: the published guide’s “Research and clinical trials” for Step 3, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
+		},
+		{
+			"address": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-3-diagnosis-staging-and-treatment-planning/checklist",
+			"title": "Checklist",
+			"note": "proposed: the published guide’s “Checklist” for Step 3, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
+		},
+		{
+			"address": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-3-diagnosis-staging-and-treatment-planning/communication",
+			"title": "Communication",
+			"note": "proposed: the published guide’s “Communication” for Step 3, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
+		},
+		{
+			"address": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-4-treatment/early-stage-disease",
+			"title": "Early-stage disease",
+			"note": "proposed: the published guide’s “Early-stage disease” for Step 4, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
+		},
+		{
+			"address": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-4-treatment/advanced-stage-disease",
+			"title": "Advanced stage disease",
+			"note": "proposed: the published guide’s “Advanced stage disease” for Step 4, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
+		},
+		{
+			"address": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-4-treatment/palliative-care",
+			"title": "Palliative care",
+			"note": "proposed: the published guide’s “Palliative care” for Step 4, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
+		},
+		{
+			"address": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-4-treatment/communication",
+			"title": "Communication",
+			"note": "proposed: the published guide’s “Communication” for Step 4, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
+		},
+		{
+			"address": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-4-treatment/checklist",
+			"title": "Checklist",
+			"note": "proposed: the published guide’s “Checklist” for Step 4, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
+		},
+		{
+			"address": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-5-care-after-initial-treatment-and-recovery/communication",
+			"title": "Communication",
+			"note": "proposed: the published guide’s “Communication” for Step 5, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
+		},
+		{
+			"address": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-5-care-after-initial-treatment-and-recovery/checklist",
+			"title": "Checklist",
+			"note": "proposed: the published guide’s “Checklist” for Step 5, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
+		},
+		{
+			"address": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-6-managing-residual-recurrent-or-metastatic-disease/communication",
+			"title": "Communication",
+			"note": "proposed: the published guide’s “Communication” for Step 6, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
+		},
+		{
+			"address": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-6-managing-residual-recurrent-or-metastatic-disease/checklist",
+			"title": "Checklist",
+			"note": "proposed: the published guide’s “Checklist” for Step 6, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
+		},
+		{
+			"address": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-7-end-of-life-care/palliative-care",
+			"title": "Palliative care",
+			"note": "proposed: the published guide’s “Palliative care” for Step 7, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
+		},
+		{
+			"address": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-7-end-of-life-care/communication",
+			"title": "Communication",
+			"note": "proposed: the published guide’s “Communication” for Step 7, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
+		},
+		{
+			"address": "quick-reference-guide/optimal-care-pathway-for-people-with-2/steps-of-the-optimal-care-pathway/step-7-end-of-life-care/checklist",
+			"title": "Checklist",
+			"note": "proposed: the published guide’s “Checklist” for Step 7, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
 		},
 		{
 			"address": "4/timeframes",

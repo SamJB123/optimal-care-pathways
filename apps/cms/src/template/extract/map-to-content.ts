@@ -43,7 +43,7 @@ import {
 } from '#/content/schema.ts'
 import { addressSegment } from '../../lib/outline.ts'
 import type { DocumentRow, ReferenceRow, SectionRow, SeedResult, TemplateRow } from '../rows.ts'
-import { mediaUrl, type TemplateInfo } from '../templates.ts'
+import { guideTemplate, mediaUrl, QRG_PART, type TemplateInfo } from '../templates.ts'
 import {
 	type HyperlinkOccurrence,
 	type HyperlinkTargets,
@@ -84,6 +84,10 @@ export interface MapInput {
 	 *  keeps one resource entry in an instruction style, its title in link blue). Without it
 	 *  the colour is read from the model, as a template's is. */
 	instruction?: readonly string[]
+	/** A guide seeded as a part of its kind's core document (Q-1, D-2): every section under
+	 *  one part section at this address, marked for the point of care, with addresses, keys,
+	 *  ids and reference ids of the part's own. */
+	part?: { address: string; title: string; orderIndex: number }
 }
 
 /** The rows, and what became of each "<hyperlink to be added>" note, in section order. */
@@ -2202,7 +2206,8 @@ function headingColourOf(model: ExtractedDocument): string | null {
 	return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null
 }
 
-const APPARATUS = /^(contents|cancer-specific-template|population-based-template|core-content)$/
+const APPARATUS =
+	/^(contents|cancer-specific-template|population-based-template|core-content|quick-reference-guide-template)$/
 /** The template's instructions to its developers ("instructions-for-ocp-developers/…" in
  *  the October cancer template, "instructions-for-developers/…" in the population one):
  *  part of the template as printed, never a section of a pathway (whose drafters read it
@@ -2402,6 +2407,41 @@ function wordRuns(model: ExtractedDocument, leftovers: Leftovers): ExtractedDocu
 	return clean
 }
 
+/**
+ * A core document as its template issue makes it (Q-1, D-2): the template, and the quick
+ * reference guide issued with it as the document's QRG part, after the template's own
+ * parts. A template with no guide (the Principles) is the template alone.
+ */
+export function mapCoreDocument(
+	input: MapInput & { guide: ExtractedDocument | null },
+): MappedTemplate {
+	const { guide: guideModel, ...rest } = input
+	const main = mapTemplate(rest)
+	const guide = guideTemplate(input.template)
+	if (!guide) return main
+	if (!guideModel)
+		throw new Error(`${input.template.key}: its quick reference guide's model is needed (Q-1)`)
+	const lastRoot = Math.max(
+		-1,
+		...main.sections.filter((s) => s.parentId === null).map((s) => s.orderIndex),
+	)
+	const part = mapTemplate({
+		...rest,
+		model: guideModel,
+		template: guide,
+		part: { ...QRG_PART, orderIndex: lastRoot + 1 },
+	})
+	const stats = { ...main.stats }
+	for (const [k, v] of Object.entries(part.stats)) stats[k as keyof typeof stats] += v
+	return {
+		...main,
+		sections: [...main.sections, ...part.sections],
+		references: [...main.references, ...part.references],
+		hyperlinks: [...main.hyperlinks, ...part.hyperlinks],
+		stats,
+	}
+}
+
 export function mapTemplate(input: MapInput): MappedTemplate {
 	const { template, orgId, id } = input
 	const leftovers = LEFTOVERS[template.key] ?? NO_LEFTOVERS
@@ -2418,6 +2458,11 @@ export function mapTemplate(input: MapInput): MappedTemplate {
 	const documentId = id('document', `core:${template.kind}`)
 	const stats = emptyStats()
 	const placed = placeSections(model)
+	// A guide's sections stand under its part (Q-1): their addresses, and everything keyed by
+	// them, are the part's.
+	const part = input.part ?? null
+	const at = (address: string) => (part ? `${part.address}/${address}` : address)
+	const namespace = part ? `core:${template.kind}:${part.address}` : `core:${template.kind}`
 	const g: Grammar = {
 		instruction: input.instruction ? new Set(input.instruction) : instructionColours(model),
 		word: true,
@@ -2426,9 +2471,9 @@ export function mapTemplate(input: MapInput): MappedTemplate {
 		// Word's internal links land by bookmark (`anchors`), never by page and height.
 		headings: [],
 		anchors: new Map(
-			placed.flatMap((p) => (p.section.anchors ?? []).map((a) => [a, p.address] as const)),
+			placed.flatMap((p) => (p.section.anchors ?? []).map((a) => [a, at(p.address)] as const)),
 		),
-		referenceId: (n) => id('reference', `core:${template.kind}:${n}`),
+		referenceId: (n) => id('reference', `${namespace}:${n}`),
 		footnotes: model.footnotes,
 		// A template's figure is its Word file's own image; one without (an external link
 		// the reader warned of) has nothing to show.
@@ -2440,12 +2485,12 @@ export function mapTemplate(input: MapInput): MappedTemplate {
 	// address it has in the issue it was first seeded from, and kept from then on. Where
 	// it came from (the heading's Word id) is its `source`, by which a later issue's
 	// sections are matched to these (T-3).
-	const keyOf = (p: Placed) => id('key', `core:${template.kind}:${p.address}`)
+	const keyOf = (p: Placed) => id('key', `core:${template.kind}:${at(p.address)}`)
 	// A step's cross-reference is checked against this document's own sections.
 	const showing = {
 		kind: template.kind,
 		sections: placed.map((p) => ({
-			address: p.address,
+			address: at(p.address),
 			title: titleOf(p.section.headingText, p.section.number),
 			key: keyOf(p),
 		})),
@@ -2473,7 +2518,46 @@ export function mapTemplate(input: MapInput): MappedTemplate {
 		accent: headingColourOf(model),
 	}
 
-	const sectionId = (p: Placed) => id('section', `core:${template.kind}:${p.address}`)
+	const sectionId = (p: Placed) => id('section', `core:${template.kind}:${at(p.address)}`)
+	/** A guide's step: its steps stand under the guide's title in Word's outline, so each
+	 *  section's step is that of the "Step N" heading it sits under. */
+	const stepOf = (p: Placed): number | null => {
+		for (let at: Placed | null = p; at; at = at.parent) {
+			const step = at.section.number?.match(/^Step (\d+)$/)
+			if (step) return Number(step[1])
+		}
+		return null
+	}
+	// The guide's part itself: its heading, holding the guide's sections.
+	const partRow: SectionRow | null = part
+		? {
+				id: id('section', `core:${template.kind}:${part.address}`),
+				documentId,
+				parentId: null,
+				address: part.address,
+				key: id('key', `core:${template.kind}:${part.address}`),
+				source: null,
+				canonical: false,
+				printedNumber: null,
+				title: part.title,
+				headingLevel: 1,
+				orderIndex: part.orderIndex,
+				stepNumber: null,
+				ownership: 'owned',
+				pathwayOwnership: 'shared',
+				apparatus: false,
+				instructions: false,
+				bodyJson: mintBlockIds(
+					{ type: 'doc', content: [{ type: 'paragraph' }] },
+					(place) =>
+						`blk_${id('block', `${namespace}:part:${place}`).replace(/[^A-Za-z0-9]/g, '')}`,
+				),
+				notes: [],
+				icon: null,
+				titleCitations: [],
+				pointOfCare: true,
+			}
+		: null
 	const sections: SectionRow[] = placed.map((p) => {
 		// Only the contents page itself: a real section printed after it at a lower level
 		// (the population template's Preface) nests under it in Word's outline but is not
@@ -2540,8 +2624,8 @@ export function mapTemplate(input: MapInput): MappedTemplate {
 		return {
 			id: sectionId(p),
 			documentId,
-			parentId: p.parent ? sectionId(p.parent) : null,
-			address: p.address,
+			parentId: p.parent ? sectionId(p.parent) : (partRow?.id ?? null),
+			address: at(p.address),
 			key,
 			source: p.section.paraId ?? null,
 			canonical: p.canonical,
@@ -2549,7 +2633,7 @@ export function mapTemplate(input: MapInput): MappedTemplate {
 			title: titleOf(p.section.headingText, number),
 			headingLevel: p.section.level,
 			orderIndex: p.orderIndex,
-			stepNumber: p.stepNumber,
+			stepNumber: p.stepNumber ?? (part ? stepOf(p) : null),
 			ownership: 'owned',
 			// The template's rule for the section (decision 186), from Word's metadata: the
 			// pathway's to write where the template asks it to (its notes, a slot, a developer
@@ -2565,8 +2649,11 @@ export function mapTemplate(input: MapInput): MappedTemplate {
 				g.stats.citations++
 				return [g.referenceId(r.endnote)]
 			}),
+			// The guide is the document's point-of-care view (decision 152).
+			...(part ? { pointOfCare: true } : {}),
 		}
 	})
+	if (partRow) sections.unshift(partRow)
 
 	const references: ReferenceRow[] = model.endnotes.map((e) => {
 		const url = e.runs.find((r) => r.link && 'url' in r.link)?.link

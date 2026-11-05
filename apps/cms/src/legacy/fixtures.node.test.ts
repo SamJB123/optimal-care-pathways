@@ -18,7 +18,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { deterministicId } from '../../scripts/ids.ts'
-import { mapTemplate } from '../template/extract/map-to-content.ts'
+import { mapCoreDocument } from '../template/extract/map-to-content.ts'
 import type { Block, ExtractedDocument, Section } from '../template/extract/model.ts'
 import { openPdf } from '../template/extract/pdf-page.ts'
 import { TEMPLATE_ISSUE, TEMPLATES } from '../template/templates.ts'
@@ -36,8 +36,11 @@ const cores = new Map(
 	TEMPLATES.filter((t) => t.kind !== 'principles').map((t) => [
 		t.kind,
 		() =>
-			mapTemplate({
+			mapCoreDocument({
 				model: read(`template/${TEMPLATE_ISSUE}/extracted/${t.key}.model.json`),
+				guide: t.guide
+					? read(`template/${TEMPLATE_ISSUE}/extracted/${t.guide.key}.model.json`)
+					: null,
 				template: t,
 				orgId: 'central',
 				id: deterministicId,

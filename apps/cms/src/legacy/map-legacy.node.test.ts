@@ -13,7 +13,7 @@ import { describe, expect, it } from 'vitest'
 import { deterministicId } from '../../scripts/ids.ts'
 import { layeredBody } from '../content/layers.ts'
 import { type JsonNode, parseBody } from '../content/schema.ts'
-import { mapTemplate } from '../template/extract/map-to-content.ts'
+import { mapCoreDocument, mapTemplate } from '../template/extract/map-to-content.ts'
 import type { ExtractedDocument } from '../template/extract/model.ts'
 import { TEMPLATE_ISSUE, templateByKey } from '../template/templates.ts'
 import { LEGACY_PATHWAYS, legacyBySlug } from './catalogue.ts'
@@ -30,8 +30,10 @@ describe.skipIf(!existsSync(join(appDir, modelPath)))(
 	() => {
 		const pathway = legacyBySlug('breast-cancer-2nd-edition')
 		if (!pathway) throw new Error('catalogue entry missing')
-		const core = mapTemplate({
+		// The core document as the seed makes it: the template, and its guide as its QRG part.
+		const core = mapCoreDocument({
 			model: read(`template/${TEMPLATE_ISSUE}/extracted/cancer-template.model.json`),
+			guide: read(`template/${TEMPLATE_ISSUE}/extracted/qrg-cancer-template.model.json`),
 			template: templateByKey('cancer-template'),
 			orgId: 'central',
 			id: deterministicId,
@@ -206,20 +208,28 @@ describe.skipIf(!existsSync(join(appDir, modelPath)))(
 			expect(
 				result.ledger.timeframes.rows.every((r) => r.source === 'body' || r.destination !== null),
 			).toBe(true)
-			// The quick reference guide lives as point-of-care sections under each step, one per
-			// panel, with its checklists as point-of-care items (decision 152).
-			for (const n of [1, 2, 3, 4, 5, 6, 7]) {
-				const guide = result.sections.find((s) => s.address === `${n}/quick-reference-guide`)
-				expect(guide?.pointOfCare).toBe(true)
-				const panels = result.sections.filter((s) => s.parentId === guide?.id)
-				expect(panels.length).toBeGreaterThan(0)
-				for (const p of panels) expect(p.pointOfCare).toBe(true)
-				const checklist = panels.find((p) => p.title === 'Checklist')
-				expect(JSON.stringify(checklist?.bodyJson)).toContain('"pointOfCare":true')
+			// The guide is the pathway's QRG part, seeded from the guide template (Q-1), and the
+			// edition's guide is placed into it (Q-3): every section of it point-of-care.
+			const part = result.sections.find((s) => s.address === 'quick-reference-guide')
+			expect(part?.pointOfCare).toBe(true)
+			const inPart = result.sections.filter((s) => s.address.startsWith('quick-reference-guide/'))
+			expect(inPart.every((s) => s.pointOfCare)).toBe(true)
+			// No guide hangs under a step of the body any more.
+			expect(result.sections.some((s) => /^\d\/quick-reference-guide/.test(s.address))).toBe(false)
+			// A panel the guide template has a section of its title for goes there; one it has
+			// none for (a Checklist) is a section of its own under the step's, flagged, its
+			// check items point-of-care (decision 152).
+			const into = (key: string) =>
+				result.ledger.placements.filter((p) => p.legacyKey === key).map((p) => p.destination)
+			expect(into('summary/step-1/risk-factors')).toEqual([
+				expect.stringMatching(/^quick-reference-guide\/.*\/prevention\/risk-factors$/),
+			])
+			const checklists = inPart.filter((s) => s.title === 'Checklist')
+			expect(checklists.length).toBeGreaterThan(0)
+			for (const c of checklists) {
+				expect(c.migrationNote).toMatch(/^proposed: the published guide’s “Checklist”/)
+				expect(JSON.stringify(c.bodyJson)).toContain('"pointOfCare":true')
 			}
-			expect(result.sections.find((s) => s.address === 'quick-reference-guide')?.pointOfCare).toBe(
-				true,
-			)
 		})
 
 		it('carries the front matter as statements, nothing twice', () => {

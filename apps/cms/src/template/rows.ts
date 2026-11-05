@@ -58,6 +58,8 @@ export interface SectionRow {
 	icon: string | null
 	/** Reference ids cited on the heading itself, in printed order. */
 	titleCitations: string[]
+	/** In the quick reference guide (decision 152): every section of a guide's part (Q-1). */
+	pointOfCare?: boolean
 }
 
 export interface ReferenceRow {

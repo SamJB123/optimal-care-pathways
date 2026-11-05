@@ -649,7 +649,7 @@
 		{
 			"legacyKey": "summary",
 			"legacyTitle": "Summary",
-			"destination": "quick-reference-guide",
+			"destination": "quick-reference-guide/the-published-guides-introduction",
 			"how": "guide"
 		},
 		{
@@ -673,211 +673,211 @@
 		{
 			"legacyKey": "summary/step-1",
 			"legacyTitle": "Step 1: Prevention and early detection",
-			"destination": "1/quick-reference-guide",
-			"how": "guide"
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-1-prevention-screening-and-early-detection",
+			"how": "diverged"
 		},
 		{
 			"legacyKey": "summary/step-1/risk-reduction",
 			"legacyTitle": "Risk reduction",
-			"destination": "1/quick-reference-guide/risk-reduction",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-1-prevention-screening-and-early-detection/prevention/risk-reduction-strategies",
 			"how": "guide"
 		},
 		{
 			"legacyKey": "summary/step-1/screening",
 			"legacyTitle": "Screening",
-			"destination": "1/quick-reference-guide/screening",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-1-prevention-screening-and-early-detection/screening-and-early-detection/screening-and-surveillance",
 			"how": "guide"
 		},
 		{
 			"legacyKey": "summary/step-2",
 			"legacyTitle": "Step 2: Presentation, initial investigations and referral",
-			"destination": "2/quick-reference-guide",
-			"how": "guide"
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-2-presentation-initial-investigations-and-referral",
+			"how": "diverged"
 		},
 		{
 			"legacyKey": "summary/step-2/presentation",
 			"legacyTitle": "Presentation",
-			"destination": "2/quick-reference-guide/presentation",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-2-presentation-initial-investigations-and-referral/presentation",
 			"how": "guide"
 		},
 		{
 			"legacyKey": "summary/step-2/referral",
 			"legacyTitle": "Referral",
-			"destination": "2/quick-reference-guide/referral",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-2-presentation-initial-investigations-and-referral/referral",
 			"how": "guide"
 		},
 		{
 			"legacyKey": "summary/step-2/timeframes",
 			"legacyTitle": "Timeframes",
-			"destination": "2/quick-reference-guide/timeframes",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-2-presentation-initial-investigations-and-referral/timeframes",
 			"how": "guide"
 		},
 		{
 			"legacyKey": "summary/step-2/support-and-communication",
 			"legacyTitle": "Support and communication",
-			"destination": "2/quick-reference-guide/support-and-communication",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-2-presentation-initial-investigations-and-referral/support-and-communication",
 			"how": "guide"
 		},
 		{
 			"legacyKey": "summary/step-3",
 			"legacyTitle": "Step 3: Diagnosis, staging and treatment planning",
-			"destination": "3/quick-reference-guide",
-			"how": "guide"
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-3-diagnosis-staging-and-treatment-planning",
+			"how": "diverged"
 		},
 		{
 			"legacyKey": "summary/step-3/diagnosis-and-staging",
 			"legacyTitle": "Diagnosis and staging",
-			"destination": "3/quick-reference-guide/diagnosis-and-staging",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-3-diagnosis-staging-and-treatment-planning/diagnosis",
 			"how": "guide"
 		},
 		{
 			"legacyKey": "summary/step-3/treatment-planning",
 			"legacyTitle": "Treatment planning",
-			"destination": "3/quick-reference-guide/treatment-planning",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-3-diagnosis-staging-and-treatment-planning/treatment-planning",
 			"how": "guide"
 		},
 		{
 			"legacyKey": "summary/step-3/research-and-clinical-trials",
 			"legacyTitle": "Research and clinical trials",
-			"destination": "3/quick-reference-guide/research-and-clinical-trials",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-3-diagnosis-staging-and-treatment-planning/research-and-clinical-trials",
 			"how": "guide"
 		},
 		{
 			"legacyKey": "summary/step-3/support-and-communication",
 			"legacyTitle": "Support and communication",
-			"destination": "3/quick-reference-guide/support-and-communication",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-3-diagnosis-staging-and-treatment-planning/support-and-communication",
 			"how": "guide"
 		},
 		{
 			"legacyKey": "summary/step-4",
 			"legacyTitle": "Step 4: Treatment",
-			"destination": "4/quick-reference-guide",
-			"how": "guide"
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-4-treatment",
+			"how": "diverged"
 		},
 		{
 			"legacyKey": "summary/step-4/treatment-intent",
 			"legacyTitle": "Treatment intent",
-			"destination": "4/quick-reference-guide/treatment-intent",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-4-treatment/treatment-intent",
 			"how": "guide"
 		},
 		{
 			"legacyKey": "summary/step-4/treatment-options",
 			"legacyTitle": "Treatment options",
-			"destination": "4/quick-reference-guide/treatment-options",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-4-treatment/treatment-options",
 			"how": "guide"
 		},
 		{
 			"legacyKey": "summary/step-4/pain-management",
 			"legacyTitle": "Pain management",
-			"destination": "4/quick-reference-guide/pain-management",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-4-treatment/pain-management",
 			"how": "guide"
 		},
 		{
 			"legacyKey": "summary/step-4/palliative-care",
 			"legacyTitle": "Palliative care",
-			"destination": "4/quick-reference-guide/palliative-care",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-4-treatment/palliative-care",
 			"how": "guide"
 		},
 		{
 			"legacyKey": "summary/step-4/place-of-care",
 			"legacyTitle": "Place of care",
-			"destination": "4/quick-reference-guide/place-of-care",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-4-treatment/place-of-care",
 			"how": "guide"
 		},
 		{
 			"legacyKey": "summary/step-4/support-and-communication",
 			"legacyTitle": "Support and communication",
-			"destination": "4/quick-reference-guide/support-and-communication",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-4-treatment/support-and-communication",
 			"how": "guide"
 		},
 		{
 			"legacyKey": "summary/step-5",
 			"legacyTitle": "Step 5: Care after initial treatment and recovery",
-			"destination": "5/quick-reference-guide",
-			"how": "guide"
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-5-care-after-initial-treatment-and-recovery",
+			"how": "diverged"
 		},
 		{
 			"legacyKey": "summary/step-5/follow-up-care-plan",
 			"legacyTitle": "Follow-up care plan",
-			"destination": "5/quick-reference-guide/follow-up-care-plan",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-5-care-after-initial-treatment-and-recovery/follow-up-care-plan",
 			"how": "guide"
 		},
 		{
 			"legacyKey": "summary/step-5/support-and-communication",
 			"legacyTitle": "Support and communication",
-			"destination": "5/quick-reference-guide/support-and-communication",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-5-care-after-initial-treatment-and-recovery/support-and-communication",
 			"how": "guide"
 		},
 		{
 			"legacyKey": "summary/step-6",
 			"legacyTitle": "Step 6: Managing recurrent, residual or metastatic disease",
-			"destination": "6/quick-reference-guide",
-			"how": "guide"
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-6-managing-advanced-or-metastatic-cancer",
+			"how": "diverged"
 		},
 		{
 			"legacyKey": "summary/step-6/treatment",
 			"legacyTitle": "Treatment",
-			"destination": "6/quick-reference-guide/treatment",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-6-managing-advanced-or-metastatic-cancer/treatment",
 			"how": "guide"
 		},
 		{
 			"legacyKey": "summary/step-6/pain-management",
 			"legacyTitle": "Pain management",
-			"destination": "6/quick-reference-guide/pain-management",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-6-managing-advanced-or-metastatic-cancer/pain-management",
 			"how": "guide"
 		},
 		{
 			"legacyKey": "summary/step-6/palliative-care",
 			"legacyTitle": "Palliative care",
-			"destination": "6/quick-reference-guide/palliative-care",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-6-managing-advanced-or-metastatic-cancer/palliative-care",
 			"how": "guide"
 		},
 		{
 			"legacyKey": "summary/step-6/support-and-communication",
 			"legacyTitle": "Support and communication",
-			"destination": "6/quick-reference-guide/support-and-communication",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-6-managing-advanced-or-metastatic-cancer/support-and-communication",
 			"how": "guide"
 		},
 		{
 			"legacyKey": "summary/step-7",
 			"legacyTitle": "Step 7: End-of-life care",
-			"destination": "7/quick-reference-guide",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-7-end-of-life-care",
 			"how": "guide"
 		},
 		{
 			"legacyKey": "summary/step-7/return-to-country",
 			"legacyTitle": "Return to Country",
-			"destination": "7/quick-reference-guide/return-to-country",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-7-end-of-life-care/return-to-country",
 			"how": "guide"
 		},
 		{
 			"legacyKey": "summary/step-7/multidisciplinary-palliative-care",
 			"legacyTitle": "Multidisciplinary palliative care",
-			"destination": "7/quick-reference-guide/multidisciplinary-palliative-care",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-7-end-of-life-care/multidisciplinary-palliative-care",
 			"how": "guide"
 		},
 		{
 			"legacyKey": "summary/step-7/pain-management",
 			"legacyTitle": "Pain management",
-			"destination": "7/quick-reference-guide/pain-management",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-7-end-of-life-care/pain-management",
 			"how": "guide"
 		},
 		{
 			"legacyKey": "summary/step-7/practices-around-death-and-dying",
 			"legacyTitle": "Practices around death and dying",
-			"destination": "7/quick-reference-guide/practices-around-death-and-dying",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-7-end-of-life-care/practices-around-death-and-dying",
 			"how": "guide"
 		},
 		{
 			"legacyKey": "summary/step-7/voluntary-assisted-dying",
 			"legacyTitle": "Voluntary assisted dying",
-			"destination": "7/quick-reference-guide/voluntary-assisted-dying",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-7-end-of-life-care/voluntary-assisted-dying",
 			"how": "guide"
 		},
 		{
 			"legacyKey": "summary/step-7/support-and-communication",
 			"legacyTitle": "Support and communication",
-			"destination": "7/quick-reference-guide/support-and-communication",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-7-end-of-life-care/support-and-communication",
 			"how": "guide"
 		},
 		{
@@ -1583,6 +1583,126 @@
 			"address": "6/supportive-care/pain-management",
 			"title": "Pain management",
 			"note": "unplaced: printed as 6.4 under Step 6; placed under Supportive care — Cultural perspectives on reporting pain with advanced disease: supportive care, but a topic of its own the template’s section does not cover, so a subsection of it."
+		},
+		{
+			"address": "quick-reference-guide/the-published-guides-introduction",
+			"title": "The published guide’s introduction",
+			"note": "proposed: the published guide’s own introduction, which the guide template replaces with its own; keep what still holds in the guide’s introduction, then remove this"
+		},
+		{
+			"address": "quick-reference-guide/understanding-your-patient",
+			"title": "Understanding your patient",
+			"note": "proposed: the published guide’s “Understanding your patient”, which the guide template has no section for; keep, move or remove it"
+		},
+		{
+			"address": "quick-reference-guide/communication",
+			"title": "Communication",
+			"note": "proposed: the published guide’s “Communication”, which the guide template has no section for; keep, move or remove it"
+		},
+		{
+			"address": "quick-reference-guide/practical-considerations-for-consultations",
+			"title": "Practical considerations for consultations",
+			"note": "proposed: the published guide’s “Practical considerations for consultations”, which the guide template has no section for; keep, move or remove it"
+		},
+		{
+			"address": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-2-presentation-initial-investigations-and-referral/presentation",
+			"title": "Presentation",
+			"note": "proposed: the published guide’s “Presentation” for Step 2, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
+		},
+		{
+			"address": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-2-presentation-initial-investigations-and-referral/support-and-communication",
+			"title": "Support and communication",
+			"note": "proposed: the published guide’s “Support and communication” for Step 2, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
+		},
+		{
+			"address": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-3-diagnosis-staging-and-treatment-planning/treatment-planning",
+			"title": "Treatment planning",
+			"note": "proposed: the published guide’s “Treatment planning” for Step 3, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
+		},
+		{
+			"address": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-3-diagnosis-staging-and-treatment-planning/research-and-clinical-trials",
+			"title": "Research and clinical trials",
+			"note": "proposed: the published guide’s “Research and clinical trials” for Step 3, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
+		},
+		{
+			"address": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-3-diagnosis-staging-and-treatment-planning/support-and-communication",
+			"title": "Support and communication",
+			"note": "proposed: the published guide’s “Support and communication” for Step 3, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
+		},
+		{
+			"address": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-4-treatment/treatment-intent",
+			"title": "Treatment intent",
+			"note": "proposed: the published guide’s “Treatment intent” for Step 4, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
+		},
+		{
+			"address": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-4-treatment/pain-management",
+			"title": "Pain management",
+			"note": "proposed: the published guide’s “Pain management” for Step 4, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
+		},
+		{
+			"address": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-4-treatment/palliative-care",
+			"title": "Palliative care",
+			"note": "proposed: the published guide’s “Palliative care” for Step 4, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
+		},
+		{
+			"address": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-4-treatment/place-of-care",
+			"title": "Place of care",
+			"note": "proposed: the published guide’s “Place of care” for Step 4, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
+		},
+		{
+			"address": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-4-treatment/support-and-communication",
+			"title": "Support and communication",
+			"note": "proposed: the published guide’s “Support and communication” for Step 4, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
+		},
+		{
+			"address": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-5-care-after-initial-treatment-and-recovery/follow-up-care-plan",
+			"title": "Follow-up care plan",
+			"note": "proposed: the published guide’s “Follow-up care plan” for Step 5, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
+		},
+		{
+			"address": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-5-care-after-initial-treatment-and-recovery/support-and-communication",
+			"title": "Support and communication",
+			"note": "proposed: the published guide’s “Support and communication” for Step 5, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
+		},
+		{
+			"address": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-6-managing-advanced-or-metastatic-cancer/pain-management",
+			"title": "Pain management",
+			"note": "proposed: the published guide’s “Pain management” for Step 6, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
+		},
+		{
+			"address": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-6-managing-advanced-or-metastatic-cancer/support-and-communication",
+			"title": "Support and communication",
+			"note": "proposed: the published guide’s “Support and communication” for Step 6, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
+		},
+		{
+			"address": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-7-end-of-life-care/return-to-country",
+			"title": "Return to Country",
+			"note": "proposed: the published guide’s “Return to Country” for Step 7, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
+		},
+		{
+			"address": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-7-end-of-life-care/multidisciplinary-palliative-care",
+			"title": "Multidisciplinary palliative care",
+			"note": "proposed: the published guide’s “Multidisciplinary palliative care” for Step 7, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
+		},
+		{
+			"address": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-7-end-of-life-care/pain-management",
+			"title": "Pain management",
+			"note": "proposed: the published guide’s “Pain management” for Step 7, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
+		},
+		{
+			"address": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-7-end-of-life-care/practices-around-death-and-dying",
+			"title": "Practices around death and dying",
+			"note": "proposed: the published guide’s “Practices around death and dying” for Step 7, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
+		},
+		{
+			"address": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-7-end-of-life-care/voluntary-assisted-dying",
+			"title": "Voluntary assisted dying",
+			"note": "proposed: the published guide’s “Voluntary assisted dying” for Step 7, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
+		},
+		{
+			"address": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-7-end-of-life-care/support-and-communication",
+			"title": "Support and communication",
+			"note": "proposed: the published guide’s “Support and communication” for Step 7, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
 		},
 		{
 			"address": "about-this-population-group/key-considerations-for-delivery-of-optimal-cancer-care/healthcare-environment",

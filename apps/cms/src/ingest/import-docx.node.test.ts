@@ -13,7 +13,7 @@ import { layeredBody, sameWords, wordsOf } from '../content/layers.ts'
 import type { JsonNode } from '../content/schema.ts'
 import { legacyBySlug } from '../legacy/catalogue.ts'
 import { mapLegacy } from '../legacy/map-legacy.ts'
-import { type MappedTemplate, mapTemplate } from '../template/extract/map-to-content.ts'
+import { type MappedTemplate, mapCoreDocument } from '../template/extract/map-to-content.ts'
 import type { ExtractedDocument } from '../template/extract/model.ts'
 import { readDocx } from '../template/extract/read-docx.ts'
 import { TEMPLATE_ISSUE, templateByKey } from '../template/templates.ts'
@@ -65,8 +65,11 @@ function importRedraft(r: Redraft): {
 	core: MappedTemplate
 } {
 	const template = templateByKey(r.templateKey)
-	const core = mapTemplate({
-		model: read(join(appDir, `template/${TEMPLATE_ISSUE}/extracted/${r.templateKey}.model.json`)),
+	const extracted = (key: string) =>
+		read(join(appDir, `template/${TEMPLATE_ISSUE}/extracted/${key}.model.json`))
+	const core = mapCoreDocument({
+		model: extracted(r.templateKey),
+		guide: template.guide ? extracted(template.guide.key) : null,
 		template,
 		orgId: 'central',
 		id: deterministicId,

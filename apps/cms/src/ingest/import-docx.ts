@@ -37,7 +37,7 @@ import type { HyperlinkTargets } from '#/template/extract/hyperlinks.ts'
 import { type MappedTemplate, mapTemplate } from '#/template/extract/map-to-content.ts'
 import type { Block as ExtractedBlock, ExtractedDocument } from '#/template/extract/model.ts'
 import type { SectionRow as CoreSectionRow } from '#/template/rows.ts'
-import type { TemplateInfo } from '#/template/templates.ts'
+import { QRG_PART, type TemplateInfo } from '#/template/templates.ts'
 import { redraftCorrections } from './corrections.ts'
 import type { DocxComment } from './docx-comments.ts'
 import { type Audience, audiencesOf, LEGENDS, legendComment } from './legends.ts'
@@ -765,6 +765,12 @@ export function importDocx(input: DocxImportInput): DocxImport {
 	const full = new Map<string, JsonNode>()
 	const movedTo = new Map<string, string>()
 	for (const row of draft.sections) {
+		// The guide is not in the redraft: a pathway's guide is a Word file of its own. Its part
+		// stands as the migration placed the published edition's guide into it (Q-1, Q-3).
+		if (row.address === QRG_PART.address || row.address.startsWith(`${QRG_PART.address}/`)) {
+			sections.push(row)
+			continue
+		}
 		// Sections the migration added from the printed edition give way to the redraft.
 		if (!row.coreSectionId) continue
 		const coreRow = core.sections.find((c) => c.id === row.coreSectionId)

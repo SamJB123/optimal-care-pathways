@@ -20,6 +20,7 @@ import { readOptionsFor } from '../src/template/extract/leftovers.ts'
 import type { Block, ExtractedDocument, Section } from '../src/template/extract/model.ts'
 import { readDocx } from '../src/template/extract/read-docx.ts'
 import {
+	guideTemplate,
 	isMetafile,
 	TEMPLATE_ISSUE,
 	TEMPLATES,
@@ -151,4 +152,21 @@ function metafileDisplay(bytes: Uint8Array, target: string) {
 	}
 }
 
-for (const template of arg === 'all' ? TEMPLATES : [templateByKey(arg)]) extract(template)
+// A template with its quick reference guide (Q-1): the guide is extracted beside it, under
+// its own key; a guide's key alone extracts the guide.
+const guides = TEMPLATES.flatMap((t) => {
+	const guide = guideTemplate(t)
+	return guide ? [guide] : []
+})
+const chosen =
+	arg === 'all'
+		? [...TEMPLATES, ...guides]
+		: [
+				...guides.filter((g) => g.key === arg),
+				...TEMPLATES.filter((t) => t.key === arg).flatMap((t) => {
+					const guide = guideTemplate(t)
+					return guide ? [t, guide] : [t]
+				}),
+			]
+if (chosen.length === 0) templateByKey(arg)
+for (const template of chosen) extract(template)

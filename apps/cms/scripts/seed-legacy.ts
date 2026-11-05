@@ -35,7 +35,7 @@ import { LEGACY_PATHWAYS, type LegacyFamily, type LegacyPathway } from '../src/l
 import { type LegacyImport, mapLegacy } from '../src/legacy/map-legacy.ts'
 import { searchText } from '../src/server/search-index.ts'
 import { hyperlinkTargets } from '../src/template/extract/hyperlinks.ts'
-import { mapTemplate } from '../src/template/extract/map-to-content.ts'
+import { mapCoreDocument, mapTemplate } from '../src/template/extract/map-to-content.ts'
 import type { ExtractedDocument } from '../src/template/extract/model.ts'
 import { readDocx } from '../src/template/extract/read-docx.ts'
 import { TEMPLATE_ISSUE, TEMPLATES } from '../src/template/templates.ts'
@@ -86,8 +86,11 @@ const hyperlinks = hyperlinkTargets(
 const cores = new Map(
 	TEMPLATES.filter((t) => t.kind !== 'principles').map((t) => [
 		t.kind,
-		mapTemplate({
+		// With its quick reference guide as its QRG part (Q-1), which the edition's guide is
+		// placed into (Q-3).
+		mapCoreDocument({
 			model: readModel(`template/${TEMPLATE_ISSUE}/extracted`, t.key),
+			guide: t.guide ? readModel(`template/${TEMPLATE_ISSUE}/extracted`, t.guide.key) : null,
 			template: t,
 			orgId: 'central',
 			id: deterministicId,

@@ -13,7 +13,7 @@ import { withNotes } from '#/content/notes.ts'
 import { BLOCK_ID, BLOCK_NODE_NAMES, type JsonNode, parseBody } from '#/content/schema.ts'
 import { TEMPLATE_ISSUE, templateByKey } from '../templates.ts'
 import { readOptionsFor } from './leftovers.ts'
-import { type MappedTemplate, mapTemplate } from './map-to-content.ts'
+import { type MappedTemplate, mapCoreDocument, mapTemplate } from './map-to-content.ts'
 import { readDocx } from './read-docx.ts'
 
 const sourceDir = join(import.meta.dirname, '..', '..', '..', 'template', TEMPLATE_ISSUE, 'source')
@@ -292,6 +292,45 @@ describe('the grammar of the October cancer template', () => {
 		expect([owned(cancer), shared(cancer)]).toEqual([76, 78])
 		expect([owned(population), shared(population)]).toEqual([90, 67])
 		expect([owned(principles), shared(principles)]).toEqual([12, 48])
+	})
+
+	it('seeds each OCP template’s quick reference guide as its core document’s QRG part (Q-1)', () => {
+		for (const key of ['cancer-template', 'population-template']) {
+			const template = templateByKey(key)
+			const guide = template.guide
+			if (!guide) throw new Error(`${key} names no guide`)
+			const read = (file: string) =>
+				readDocx(new Uint8Array(readFileSync(join(sourceDir, file))), file, readOptionsFor(key))
+					.model
+			const core = mapCoreDocument({
+				model: read(template.sourceFile),
+				guide: read(guide.sourceFile),
+				template,
+				orgId: 'test-org',
+				id: (kind, k) => `${kind}:${k}`,
+			})
+			const part = at(core, 'quick-reference-guide')
+			expect(part.parentId).toBeNull()
+			const roots = core.sections.filter((s) => s.parentId === null)
+			// After the template's own parts.
+			expect(part.orderIndex).toBe(Math.max(...roots.map((s) => s.orderIndex)))
+			const inPart = core.sections.filter((s) => s.address.startsWith('quick-reference-guide/'))
+			expect(inPart.length).toBeGreaterThan(40)
+			expect(inPart.every((s) => s.pointOfCare)).toBe(true)
+			// Ids and keys of the part's own, never the template's.
+			expect(new Set(core.sections.map((s) => s.id)).size).toBe(core.sections.length)
+			// Each step's sections carry their step; developer boxes and slots make them the
+			// pathway's to write (decision 186), core's text shared.
+			for (const n of [1, 2, 3, 4, 5, 6, 7])
+				expect(inPart.some((s) => s.stepNumber === n)).toBe(true)
+			expect(inPart.some((s) => s.pathwayOwnership === 'owned')).toBe(true)
+			expect(inPart.some((s) => s.pathwayOwnership === 'shared')).toBe(true)
+			// The guide's own instructions to developers stay the template's, as the template's do.
+			expect(
+				inPart.filter((s) => s.address.includes('instructions-for')).every((s) => s.instructions),
+			).toBe(true)
+			for (const s of core.sections) parseBody(s.bodyJson)
+		}
 	})
 
 	it('reads October’s "Option 2:" rows as alternatives, as it reads "Or" rows', () => {

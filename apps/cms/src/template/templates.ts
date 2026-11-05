@@ -38,7 +38,35 @@ export interface TemplateInfo {
 	derived: readonly { address: string; node: 'timeframeSnapshot' | 'pathwayMap' }[]
 	/** The steps schematic's topology (decision 72), when the template has one. */
 	map: PathwayMapTopology | null
+	/** The quick reference guide template issued with it (Q-1, D-2): seeded as the QRG part
+	 *  of the kind's core document, under `QRG_PART`, so a pathway holds its guide as it
+	 *  holds the rest — core's text and checklists by reference, developer boxes as slots. */
+	guide?: {
+		/** The key its extracted files are named by. */
+		key: string
+		/** Its Word file under template/<issue>/source. */
+		sourceFile: string
+	}
 }
+
+/** The part of a core document (and of each pathway) the quick reference guide is (D-2). */
+export const QRG_PART = {
+	address: 'quick-reference-guide',
+	title: 'Quick reference guide',
+} as const
+
+/** A guide as the extractor and the mapper take it: its own key and file, its kind's revision. */
+export const guideTemplate = (template: TemplateInfo): TemplateInfo | null =>
+	template.guide
+		? {
+				...template,
+				key: template.guide.key,
+				sourceFile: template.guide.sourceFile,
+				derived: [],
+				map: null,
+				guide: undefined,
+			}
+		: null
 
 /**
  * The steps schematic as the template draws it (decisions 63, 69, 72): which step sits
@@ -144,6 +172,7 @@ const OCTOBER_TEMPLATES: readonly TemplateInfo[] = [
 		coreSubject: '[cancer type]',
 		derived: [TIMEFRAME_SNAPSHOT, STEPS_MAP],
 		map: PATHWAY_MAP,
+		guide: { key: 'qrg-cancer-template', sourceFile: 'qrg-cancer-template.docx' },
 	},
 	{
 		key: 'population-template',
@@ -156,6 +185,7 @@ const OCTOBER_TEMPLATES: readonly TemplateInfo[] = [
 		// The October population template has no snapshot of timeframes.
 		derived: [STEPS_MAP],
 		map: PATHWAY_MAP,
+		guide: { key: 'qrg-population-template', sourceFile: 'qrg-population-template.docx' },
 	},
 ]
 

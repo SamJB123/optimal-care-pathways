@@ -48,6 +48,7 @@ import type {
 	Table,
 } from '../template/extract/model.ts'
 import { plainText } from '../template/extract/model.ts'
+import { QRG_PART } from '../template/templates.ts'
 import { type LegacyPathway, legacyFigureUrl } from './catalogue.ts'
 import { LEGACY_CITATIONS } from './citations.ts'
 import { requirePlacement } from './placements.ts'
@@ -1018,8 +1019,6 @@ interface NonStepTable {
 	rules: Record<string, NonStepRule | undefined>
 	/** The section under which the pathway chapter's own subsections (not steps) sit. */
 	pathwayHome: string
-	/** The root section the derived guide's introduction follows: the last before Step 1. */
-	guideAfter: string
 	/** Owned sections that take the legacy principles' text, by principle number — the
 	 *  population template's considerations for each principle; the cancer template's
 	 *  principles are shared core text and take none. */
@@ -1050,7 +1049,6 @@ const CANCER_NON_STEP: NonStepTable = {
 		references: { address: 'references', how: 'provenance' },
 	},
 	pathwayHome: 'about-this-cancer',
-	guideAfter: 'snapshot-of-optimal-timeframes',
 	principles: null,
 }
 
@@ -1092,7 +1090,6 @@ const POPULATION_NON_STEP: NonStepTable = {
 		references: { address: 'references', how: 'provenance' },
 	},
 	pathwayHome: 'about-this-population-group',
-	guideAfter: 'about-this-population-group',
 	principles: {
 		'1': `${POPULATION_CONSIDERATIONS}/person-centred-care`,
 		'2': `${POPULATION_CONSIDERATIONS}/safe-and-quality-care`,
@@ -1308,6 +1305,9 @@ export function mapLegacy(input: LegacyImportInput): LegacyImport {
 
 	// ---- the draft's scaffold -------------------------------------------------------------
 	const coreRows = core.sections.filter((s) => !s.apparatus && !s.instructions)
+	/** A section of the guide's part (Q-1): the edition's guide goes there, its body never. */
+	const inGuide = (s: CoreSectionRow) =>
+		s.address === QRG_PART.address || s.address.startsWith(`${QRG_PART.address}/`)
 	const sectionId = (address: string) => id('section', `legacy:${pathway.pathwaySlug}:${address}`)
 	const drafts = new Map<string, DraftSection>()
 	/** The template's two title placeholders, as the edition prints them: the title page
@@ -1347,7 +1347,8 @@ export function mapLegacy(input: LegacyImportInput): LegacyImport {
 				coreSectionId: s.id,
 				// The template's rule for it, which the pathway's marks and editor read.
 				pathwayOwnership: s.pathwayOwnership,
-				pointOfCare: false,
+				// The guide's part is the point-of-care view (decision 152, Q-1).
+				pointOfCare: s.pointOfCare ?? false,
 				bodyJson: null,
 				notesJson: null,
 				migrationNote: null,
@@ -1594,7 +1595,7 @@ export function mapLegacy(input: LegacyImportInput): LegacyImport {
 	// A section is a candidate under its title and under any earlier name it had.
 	const stepCandidates = (step: number): Candidate[] =>
 		coreRows
-			.filter((s) => s.stepNumber === step && s.address !== String(step))
+			.filter((s) => s.stepNumber === step && s.address !== String(step) && !inGuide(s))
 			.flatMap((row) =>
 				[row.title ?? '', ...(EARLIER_TITLES[row.address] ?? [])].map((title) => ({
 					row,
@@ -1837,12 +1838,36 @@ export function mapLegacy(input: LegacyImportInput): LegacyImport {
 		}
 	}
 
-	// ---- the quick reference guide: point-of-care sections (decision 152) ----------------------
-	// The printed guide is a curated summary that nothing can regenerate from the body, so
-	// its content lives in the pathway as point-of-care sections: the guide's own
-	// introduction at the root, then under each step a "Quick reference guide" section
-	// holding the step's guide text, with one child per panel in the guide's order. The
-	// derived guide is every point-of-care section in reading order.
+	// ---- the quick reference guide: the pathway's guide part (D-2, Q-1, Q-3) -----------------
+	// The guide template is seeded as the QRG part of the core document, so every pathway
+	// holds its guide as it holds the rest. The edition's guide goes into it as the migration
+	// places the body (decision 130 did so for July): each step's panels into the guide
+	// template's sections of the same step, by title — the edition's text where the template
+	// asks the pathway to write, the template's own text standing where it stands (the
+	// edition's staying in the print, recorded) — and a panel the guide template has no
+	// section for (a "Checklist", a "Communication") a section of its own under the step's,
+	// flagged. Check items are point-of-care items (decision 152).
+	const guidePart = drafts.get(QRG_PART.address)
+	if (!guidePart)
+		throw new Error(`the ${core.template.kind} template seeds no quick reference guide part`)
+	/** The guide template's section for a step: the one its "Step N" heading opens. */
+	const guideStep = (step: number): DraftSection => {
+		const row = coreRows.find(
+			(r) =>
+				inGuide(r) &&
+				r.stepNumber === step &&
+				coreRows.find((p) => p.id === r.parentId)?.stepNumber !== step,
+		)
+		if (!row) throw new Error(`the ${core.template.kind} guide template has no Step ${step}`)
+		return byAddress(row.address)
+	}
+	/** The guide template's sections of a step, by title. */
+	const guideCandidates = (step: number): Candidate[] => {
+		const top = guideStep(step).row.address
+		return coreRows
+			.filter((r) => inGuide(r) && r.stepNumber === step && r.address !== top)
+			.map((row) => ({ row, tokens: titleTokens(row.title ?? '', pathway.subject) }))
+	}
 	const pointOfCareLists = (nodes: JsonNode[]): JsonNode[] =>
 		nodes.map((n) =>
 			n.type === 'list' && n.attrs?.kind === 'check'
@@ -1871,30 +1896,31 @@ export function mapLegacy(input: LegacyImportInput): LegacyImport {
 				}),
 			),
 		]
-		/** The guide's own section, beside the pathway's steps: its introduction, and the
-		 *  panels the guide sets apart from any step. */
-		let topGuide: DraftSection | null = null
-		const guideSection = (): DraftSection => {
-			topGuide ??= addSection(null, 'Quick reference guide', {
-				note: null,
-				pointOfCare: true,
-				after: table.guideAfter,
-			})
-			return topGuide
-		}
-		if (intro.length > 0) place(guideSection(), chapter, intro, 'guide')
-		else provenance(byAddress(table.guideAfter), chapter, 'guide')
+		// The published guide's own introduction: the guide template opens with its own, so the
+		// edition's stands in a section of its own at the head of the part, flagged.
+		if (intro.length > 0)
+			place(
+				addSection(QRG_PART.address, 'The published guide’s introduction', {
+					note: 'proposed: the published guide’s own introduction, which the guide template replaces with its own; keep what still holds in the guide’s introduction, then remove this',
+					pointOfCare: true,
+				}),
+				chapter,
+				intro,
+				'guide',
+			)
+		else provenance(guidePart, chapter, 'guide')
 		for (const stepNode of chapter.children) {
 			const step = Number(STEP.exec(stepNode.heading)?.[1] ?? 0)
 			if (!step) {
 				// A panel of no step ("Understanding your patient", "Practical considerations
-				// for consultations"): a point-of-care section of the guide's own, its parts
-				// under their headings.
-				const panel = addSection(
-					guideSection().row.address,
-					titleOf(stepNode.heading, stepNode.number),
-					{ note: null, pointOfCare: true },
-				)
+				// for consultations"), which the guide template has no section for: a
+				// point-of-care section of its own in the part, flagged, its parts under their
+				// headings.
+				const title = titleOf(stepNode.heading, stepNode.number)
+				const panel = addSection(QRG_PART.address, title, {
+					note: `proposed: the published guide’s “${title}”, which the guide template has no section for; keep, move or remove it`,
+					pointOfCare: true,
+				})
 				const nodes = [
 					...pointOfCareLists(nodesOf(stepNode.blocks)),
 					...flatten(stepNode.children).flatMap((child) => {
@@ -1907,27 +1933,34 @@ export function mapLegacy(input: LegacyImportInput): LegacyImport {
 				for (const child of flatten(stepNode.children)) provenance(panel, child, 'guide')
 				continue
 			}
-			const guide = addSection(String(step), 'Quick reference guide', {
-				note: null,
-				pointOfCare: true,
-			})
-			const own = pointOfCareLists(nodesOf(stepNode.blocks))
-			if (own.length > 0) place(guide, stepNode, own, 'guide')
-			else provenance(guide, stepNode, 'guide')
-			// One section per panel; a panel repeated over the guide's pages (a second
-			// "Checklist") joins the first of its name.
-			const panels = new Map<string, DraftSection>()
+			// The step's own guide text: into the guide template's section for the step where
+			// it asks for text, else in the print beside the template's (as the body's is).
+			const stepSection = guideStep(step)
+			placeOrDiverge(stepSection, stepNode, pointOfCareLists(nodesOf(stepNode.blocks)), 'guide')
+			// Each panel into the guide template's section of its title in the step; one the
+			// template has no section for, a section of its own under the step's, a panel
+			// repeated over the guide's pages (a second "Checklist") joining the first.
+			const candidates = guideCandidates(step)
+			const added = new Map<string, DraftSection>()
 			for (const panel of flatten(stepNode.children)) {
 				const title = titleOf(panel.heading, panel.number)
 				const nodes = pointOfCareLists(nodesOf(panel.blocks))
 				ledger.checkItems += nodes.filter(
 					(n) => n.type === 'list' && n.attrs?.kind === 'check',
 				).length
+				const matched = matchTitle(title, candidates, pathway.subject)
+				if (matched) {
+					placeOrDiverge(byAddress(matched.address), panel, nodes, 'guide')
+					continue
+				}
 				const key = title.toLowerCase()
-				let section = panels.get(key)
+				let section = added.get(key)
 				if (!section) {
-					section = addSection(guide.row.address, title, { note: null, pointOfCare: true })
-					panels.set(key, section)
+					section = addSection(stepSection.row.address, title, {
+						note: `proposed: the published guide’s “${title}” for Step ${step}, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it`,
+						pointOfCare: true,
+					})
+					added.set(key, section)
 				}
 				if (nodes.length > 0) place(section, panel, nodes, 'guide')
 				else provenance(section, panel, 'guide')
