@@ -628,9 +628,11 @@ class Reader {
 		}
 		const number = this.endnoteNumber.size + 1
 		this.endnoteNumber.set(id, number)
+		const paraIds: string[] = []
 		const runs = this.inPart('word/endnotes.xml', () => {
 			const out: TextRun[] = []
 			for (const p of descendants(el, 'p')) {
+				const paraId = attr(p, 'paraId', NS.w14)
 				const st: InlineState = {
 					style: this.pkg.styles.para(paraProps(kid(p, 'pPr'))).style,
 					link: null,
@@ -643,12 +645,13 @@ class Reader {
 				this.inline(p, st)
 				const merged = mergeRuns(st.runs)
 				if (merged.length === 0) continue
+				if (paraId) paraIds.push(paraId)
 				if (out.length > 0) out.push({ ...(merged[0] as TextRun), text: ' ', link: null })
 				out.push(...merged)
 			}
 			return trimLeading(out)
 		})
-		this.endnotes.push({ number, page: 0, runs })
+		this.endnotes.push({ number, page: 0, runs, ...(paraIds.length > 0 ? { paraIds } : {}) })
 		return number
 	}
 

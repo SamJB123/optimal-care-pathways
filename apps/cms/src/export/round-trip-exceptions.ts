@@ -14,6 +14,7 @@
  * 176's leftovers, 50, 63, 58, 59, 47, the contents and apparatus, 45).
  */
 
+import { LEFTOVERS } from '#/template/extract/leftovers.ts'
 import type { DifferenceKind } from './fidelity.ts'
 
 export interface RoundTripException {
@@ -57,6 +58,10 @@ const LEFTOVER =
 	'A leftover decided by Word id (decision 176, leftovers.ts): a link no reader can open replaced, or a heading’s tail read as the paragraph it is.'
 const NO_SEPARATOR =
 	'Two citations the template printed side by side with nothing between them ("4950"): the CMS prints a run of citations as the published page does ("49,50"), the slip normalised (decision 45).'
+const EDGE_SPACES =
+	'Spaces typed at the edge of a heading or a title: trimmed, the slip normalised (decision 45) and recorded in the correction list.'
+const CORRECTED_LINK =
+	'A link the correction list corrects (leftovers.ts; decisions 176, 184): an address no reader can open, or one that is dead where the typed address works.'
 
 export const ROUND_TRIP_EXCEPTIONS: readonly RoundTripException[] = [
 	// cancer-template
@@ -170,7 +175,6 @@ export const ROUND_TRIP_EXCEPTIONS: readonly RoundTripException[] = [
 		['place'],
 		'4CC651CB, 57AA969B, 4660ACF9, 05D89F2F, 55F87D51, 4A10D6A8, 65A71661',
 	),
-	...each('cancer-template', '176', LEFTOVER, ['format: link'], '3C10FD13'),
 	...each(
 		'cancer-template',
 		'176',
@@ -178,7 +182,6 @@ export const ROUND_TRIP_EXCEPTIONS: readonly RoundTripException[] = [
 		['format: character style', 'format: colour', 'style'],
 		'6A2CFE37+1',
 	),
-	...each('cancer-template', '45', NO_SEPARATOR, ['text'], '46A68ABD'),
 
 	// population-template
 	...each(
@@ -253,7 +256,6 @@ export const ROUND_TRIP_EXCEPTIONS: readonly RoundTripException[] = [
 		['paragraph shading', 'place'],
 		'4C8B6FFF, 2F8AFA7F, 4D566D86, 1DD1907F, 766936DD, 785E040D, 0B8CA437, 2D847C3E, 5FF5A066, 6D17509A, 6C7B87B6, 08431C4A, 34E4C87A, 6A3A2B7C, 1122E7A3, 553C7A6B, 3EC6FE81, 3B222605, 7FC4CCD8, 704E580A, 48739B08, 2952D0B6, 7684C467, 5E6F98D4, 4995F28C',
 	),
-	...each('population-template', '176', LEFTOVER, ['format: link'], '460CD01C'),
 	...each(
 		'population-template',
 		'176',
@@ -261,7 +263,6 @@ export const ROUND_TRIP_EXCEPTIONS: readonly RoundTripException[] = [
 		['format: character style', 'format: colour', 'style'],
 		'05FDA88F+1',
 	),
-	...each('population-template', '45', NO_SEPARATOR, ['text'], '1B697627'),
 
 	// principles
 	...each(
@@ -354,5 +355,24 @@ export const ROUND_TRIP_EXCEPTIONS: readonly RoundTripException[] = [
 		['extra'],
 		'export +7, export +12, export +27, export +36, export +38, export +40, export +45, export +914, export +917, export +919, export +934, export +937, export +939, export +943, export +946',
 	),
-	...each('principles', '176', LEFTOVER, ['format: link', 'format: underline'], '05C3BB8E'),
+	// The SharePoint self-link's corrected address is a link to this site, which carries no
+	// underline of its own (its link is in corrections below).
+	...each('principles', '176', LEFTOVER, ['format: underline'], '05C3BB8E'),
+
+	// The import corrections (leftovers.ts): each correction is a difference on purpose, and
+	// every difference it makes is named by the list itself, never written out again here.
+	...correctionExceptions(),
 ]
+
+/** The exceptions the correction list makes: a corrected link (176, 184), a slip
+ *  normalised (45). */
+function correctionExceptions(): RoundTripException[] {
+	return Object.entries(LEFTOVERS).flatMap(([template, corrections]) => [
+		...Object.keys(corrections.links).flatMap((id) =>
+			each(template, '176', CORRECTED_LINK, ['format: link'], id),
+		),
+		...Object.entries(corrections.slips).flatMap(([id, slip]) =>
+			each(template, '45', slip === 'edge spaces' ? EDGE_SPACES : NO_SEPARATOR, ['text'], id),
+		),
+	])
+}

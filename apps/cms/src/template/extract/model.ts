@@ -159,6 +159,8 @@ export interface Endnote {
 	number: number
 	page: number
 	runs: TextRun[]
+	/** Its paragraphs' Word ids, in order (a Word source; none from a PDF). */
+	paraIds?: string[]
 }
 
 export interface Warning {

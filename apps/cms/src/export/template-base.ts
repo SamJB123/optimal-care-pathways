@@ -508,7 +508,15 @@ export async function openTemplate(bytes: Uint8Array): Promise<TemplateBase> {
 		}
 	}
 
-	const paragraph = (p: XmlElement, cell: TemplateCell | null): TemplateParagraph => {
+	/** `part`: the XML the paragraph is in (the body's, or a notes part's). A note's
+	 *  paragraph is kept by id for the formatting it carries (181), never as an example of
+	 *  its style for the body. */
+	const paragraph = (
+		p: XmlElement,
+		cell: TemplateCell | null,
+		part: string = documentXml,
+	): TemplateParagraph => {
+		const note = part !== documentXml
 		const pPr = childOf(p, 'w:pPr')
 		const drawings: TemplateDrawing[] = []
 		let worded = false
@@ -549,7 +557,7 @@ export async function openTemplate(bytes: Uint8Array): Promise<TemplateBase> {
 					const rPr = childOf(c, 'w:rPr')
 					const hidden = childOf(rPr, 'w:vanish')
 					if (hidden && !['0', 'false', 'off'].includes(hidden.attrs['w:val'] ?? '')) continue
-					const own = sliceOf(documentXml, rPr)
+					const own = sliceOf(part, rPr)
 					let text = ''
 					for (const k of childrenOf(c)) {
 						if (k.name === 'w:fldChar') {
@@ -576,8 +584,8 @@ export async function openTemplate(bytes: Uint8Array): Promise<TemplateBase> {
 			id: p.attrs['w14:paraId'] ?? '',
 			runs,
 			notes,
-			xml: sliceOf(documentXml, p),
-			pPr: sliceOf(documentXml, pPr),
+			xml: sliceOf(part, p),
+			pPr: sliceOf(part, pPr),
 			style: childOf(pPr, 'w:pStyle')?.attrs['w:val'] ?? styles.defaultParagraph,
 			numPr: numPrOf(pPr),
 			cell,
@@ -590,7 +598,7 @@ export async function openTemplate(bytes: Uint8Array): Promise<TemplateBase> {
 			if (d.name && !drawingsByName.has(d.name)) drawingsByName.set(d.name, d)
 		}
 		if (info.id && !paragraphs.has(info.id)) paragraphs.set(info.id, info)
-		if (worded && info.style) {
+		if (worded && info.style && !note) {
 			if (!firstInStyle.has(info.style)) firstInStyle.set(info.style, info)
 			const listed = info.numPr ?? styles.numbering(info.style)
 			const kind = listed ? numbering.kind(listed.numId, listed.ilvl) : null
@@ -662,6 +670,18 @@ export async function openTemplate(bytes: Uint8Array): Promise<TemplateBase> {
 		}
 	}
 	visit(body)
+	// The notes' paragraphs, by id: each reference and footnote read from Word is written
+	// with its own note's formatting (V-8, 181).
+	for (const [part, name] of [
+		['word/endnotes.xml', 'w:endnote'],
+		['word/footnotes.xml', 'w:footnote'],
+	] as const) {
+		const xml = text(part)
+		if (!xml) continue
+		for (const note of childrenOf(parseXml(xml), name))
+			if ((note.attrs['w:type'] ?? 'normal') === 'normal')
+				for (const p of childrenOf(note, 'w:p')) paragraph(p, null, xml)
+	}
 
 	const notePPr = (part: string, note: string) => {
 		const xml = text(part)

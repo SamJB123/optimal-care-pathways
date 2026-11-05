@@ -43,7 +43,7 @@
  */
 
 import { type DerivedView, sectionRefAttrs, sectionRefText, walkNodes } from '#/content/derived.ts'
-import { hrefOf, type ListedReference, printedAddress } from '#/content/references.tsx'
+import { hrefOf, type ListedReference, printedAddress } from '#/content/reference-text.ts'
 import {
 	boxAttrsOf,
 	boxFamily,
@@ -817,7 +817,7 @@ class Writer {
 					break
 				}
 				case 'footnote':
-					push(this.footnote(str(node.attrs?.text), source?.notes[marker++]), null)
+					push(this.footnote(node, source?.notes[marker++]), null)
 					break
 				case 'mention':
 					for (const piece of words(i, str(node.attrs?.value)))
@@ -853,7 +853,10 @@ class Writer {
 		this.endnoteOf.set(referenceId, id)
 		const rels = this.rels
 		this.rels = this.endnoteRels
-		const note = this.notePPr('endnote')
+		// A reference read from Word: its own endnote paragraph's properties and formatting
+		// (181); any other, the template's first endnote's.
+		const source = this.referenceSource(reference)
+		const note = source ? { pPr: pPrOf(source.pPr), style: source.style } : this.notePPr('endnote')
 		const runs = this.referenceRuns(reference, note.style)
 		this.rels = rels
 		this.endnotes.push(
@@ -876,8 +879,20 @@ class Writer {
 		return { pPr: pPrOf('', { style }), style }
 	}
 
-	/** A reference as the published list prints it: a printed address is its link. */
+	/** The endnote paragraph a reference was read from, when the template has it. */
+	private referenceSource(reference: ListedReference): TemplateParagraph | null {
+		if (!reference.content?.length) return null
+		const first = reference.source?.split(' ')[0]
+		return (first && this.t.paragraphs.get(first)) || null
+	}
+
+	/** A reference as the published list prints it: as Word sets it, for one read from Word
+	 *  (V-8), in its endnote's own formatting (181); else a printed address is its link. */
 	private referenceRuns(reference: ListedReference, style: string | null): string {
+		if (reference.content?.length) {
+			const content = reference.content
+			return this.within(this.referenceSource(reference), () => this.runs(content, style))
+		}
 		const linkStyle = this.styleId(ROLE.hyperlink, 'character')
 		const link = (href: string, text: string) =>
 			this.hyperlink({ url: href }, textRun(text, this.rPr([], style, linkStyle, true)))
@@ -894,12 +909,27 @@ class Writer {
 		].join('')
 	}
 
-	private footnote(text: string, own: string | undefined): string {
+	/** A footnote: as Word sets it, for one read from Word, in its own note's paragraph and
+	 *  formatting (181); else its text. */
+	private footnote(node: JsonNode, own: string | undefined): string {
 		const markStyle = this.styleId(ROLE.footnoteReference, 'character')
 		const mark = markStyle ? `<w:rPr>${tag('w:rStyle', { 'w:val': markStyle })}</w:rPr>` : ''
 		const id = this.footnotes.length + 1
+		const content = Array.isArray(node.attrs?.content)
+			? (node.attrs.content as unknown as JsonNode[])
+			: null
+		const first = str(node.attrs?.source).split(' ')[0]
+		const source = content?.length && first ? (this.t.paragraphs.get(first) ?? null) : null
+		const note = source ? { pPr: pPrOf(source.pPr), style: source.style } : this.notePPr('footnote')
+		const rels = this.rels
+		this.rels = this.footnoteRels
+		// Word's own words hold the space it typed after the marker; the CMS's text does not.
+		const words = content?.length
+			? this.within(source, () => this.runs(content, note.style))
+			: textRun(` ${str(node.attrs?.text)}`)
+		this.rels = rels
 		this.footnotes.push(
-			`<w:footnote w:id="${id}"><w:p>${this.notePPr('footnote').pPr}<w:r>${mark}<w:footnoteRef/></w:r>${textRun(` ${text}`)}</w:p></w:footnote>`,
+			`<w:footnote w:id="${id}"><w:p>${note.pPr}<w:r>${mark}<w:footnoteRef/></w:r>${words}</w:p></w:footnote>`,
 		)
 		const rPr = this.markerRPr(own, markStyle)
 		return `<w:r>${rPr ? `<w:rPr>${rPr}</w:rPr>` : ''}<w:footnoteReference w:id="${id}"/></w:r>`

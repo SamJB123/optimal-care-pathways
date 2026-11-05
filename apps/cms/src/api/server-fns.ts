@@ -14,6 +14,13 @@ import { envOf } from '#/server/env.ts'
 import { getDocumentFull, getQuickReferenceGuide, listVersions } from './operations.ts'
 import { apiContext } from './server.ts'
 
+/** References with their Word-set words as typed nodes (V-8), checked as bodies are. */
+const typedReferences = <R extends { content: unknown[] | null }>(refs: R[]) =>
+	refs.map((r) => ({
+		...r,
+		content: r.content ? r.content.flatMap((n) => contentNode(n) ?? []) : null,
+	}))
+
 /** The derived quick reference guide for /p/{slug}/quick-reference-guide. */
 export const publishedGuide = createServerFn({ method: 'GET' })
 	.inputValidator(
@@ -37,6 +44,7 @@ export const publishedGuide = createServerFn({ method: 'GET' })
 				body: contentNode(content),
 			})),
 			items: guide.items.map(({ content, ...item }) => ({ ...item, list: contentNode(content) })),
+			references: typedReferences(guide.references),
 			accent: row[0]?.accent ?? null,
 		}
 	})
@@ -68,6 +76,7 @@ export const publishedDocumentFull = createServerFn({ method: 'GET' })
 				body: contentNode(content),
 				notes: parseNotes(notes),
 			})),
+			references: typedReferences(full.references),
 			accent: row[0]?.accent ?? null,
 			editions: versions.versions.filter((v) => v.status !== 'draft'),
 		}

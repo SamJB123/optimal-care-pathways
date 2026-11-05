@@ -175,6 +175,11 @@ export interface PlaceholderAttrs {
 export interface FootnoteAttrs {
 	/** The note's text, as printed at the foot of the source page. */
 	text: string
+	/** Its words as Word sets them, for a note read from Word: inline nodes, links on the
+	 *  words that carry them. What the export writes. */
+	content: JsonNode[] | null
+	/** Its Word paragraphs, by id (175): whose formatting the export carries (181). */
+	source: string | null
 }
 
 export interface SectionLinkAttrs {
@@ -595,14 +600,39 @@ const defineFootnote = () =>
 		group: 'inline',
 		atom: true,
 		selectable: true,
-		attrs: { text: { validate: 'string' } },
+		attrs: {
+			text: { validate: 'string' },
+			content: { default: null },
+			source: { default: null, validate: 'string|null' },
+		},
 		parseDOM: [
 			{
 				tag: 'sup[data-ocp="footnote"]',
-				getAttrs: (element) => ({ text: attr(element, 'data-text') }),
+				getAttrs: (element) => {
+					const content = attr(element, 'data-content')
+					let parsed: JsonNode[] | null = null
+					try {
+						parsed = content ? (JSON.parse(content) as JsonNode[]) : null
+					} catch {
+						parsed = null
+					}
+					return {
+						text: attr(element, 'data-text'),
+						content: parsed,
+						source: element.getAttribute('data-source'),
+					}
+				},
 			},
 		],
-		toDOM: (node) => ['sup', { 'data-ocp': 'footnote', 'data-text': String(node.attrs.text) }],
+		toDOM: (node) => [
+			'sup',
+			{
+				'data-ocp': 'footnote',
+				'data-text': String(node.attrs.text),
+				...(node.attrs.content ? { 'data-content': JSON.stringify(node.attrs.content) } : {}),
+				...(node.attrs.source ? { 'data-source': String(node.attrs.source) } : {}),
+			},
+		],
 	})
 
 const defineInstruction = () =>
@@ -1006,7 +1036,17 @@ export function normalNode(node: JsonNode): JsonNode {
 
 /** An attribute's value as JSON: the schema's own are scalars; a table cell's column
  *  widths are a list. */
-export type JsonAttr = string | number | boolean | null | JsonAttr[]
+export type JsonAttr =
+	| string
+	| number
+	| boolean
+	| null
+	| JsonAttr[]
+	| { [key: string]: JsonAttr | undefined }
+
+/** Nodes held as an attribute's value (a note's Word-set words): their plain JSON. */
+export const nodesAsAttr = (nodes: readonly JsonNode[]): JsonAttr[] =>
+	JSON.parse(JSON.stringify(nodes)) as JsonAttr[]
 
 export interface JsonNode {
 	type: NodeName
@@ -1033,6 +1073,13 @@ function jsonAttr(value: unknown, where: string): JsonAttr {
 	)
 		return value
 	if (Array.isArray(value)) return value.map((v) => jsonAttr(v, where))
+	// A note's Word-set words: inline nodes as plain JSON objects.
+	if (typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype)
+		return Object.fromEntries(
+			Object.entries(value as Record<string, unknown>)
+				.filter(([, v]) => v !== undefined)
+				.map(([k, v]) => [k, jsonAttr(v, where)]),
+		)
 	throw new Error(`[content] ${where} holds an attribute that is not JSON: ${String(value)}`)
 }
 
@@ -1040,11 +1087,12 @@ function jsonAttrs(
 	attrs: Readonly<Record<string, unknown>>,
 	where: string,
 ): Record<string, JsonAttr> | undefined {
-	// A block without an id, a source or a layer writes none of them, and an entry whose
-	// address is not a slot writes no `urlSlot`, so bodies read as they did before.
+	// A block without an id, a source or a layer writes none of them, a note without its
+	// Word-set words writes no `content`, and an entry whose address is not a slot writes no
+	// `urlSlot`, so bodies read as they did before.
 	const entries = Object.entries(attrs).filter(
 		([k, v]) =>
-			!((k === 'blockId' || k === 'source' || k === 'layer') && v === null) &&
+			!((k === 'blockId' || k === 'source' || k === 'layer' || k === 'content') && v === null) &&
 			!(k === 'urlSlot' && v !== true),
 	)
 	return entries.length === 0

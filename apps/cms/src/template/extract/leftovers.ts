@@ -53,7 +53,13 @@ export interface Leftovers {
 	 *  level, indented by hand (`w:ind`), so its numbering does not nest them. The import
 	 *  refuses a file where they no longer follow the check item. */
 	nested: Readonly<Record<string, { items: readonly string[]; why: string }>>
+	/** Obvious printed slips the import normalises (decision 45), by paragraph id: spaces
+	 *  typed at the edge of a heading or a title (trimmed), two citations printed with
+	 *  nothing between them (printed as a run, "49,50"). */
+	slips: Readonly<Record<string, Slip>>
 }
+
+export type Slip = 'edge spaces' | 'citations run together'
 
 export const NO_LEFTOVERS: Leftovers = {
 	paragraphs: {},
@@ -64,7 +70,12 @@ export const NO_LEFTOVERS: Leftovers = {
 	links: {},
 	layouts: {},
 	nested: {},
+	slips: {},
 }
+
+/** Paragraphs whose heading or title has spaces typed at its edge. */
+const edgeSpaces = (ids: readonly string[]): Record<string, Slip> =>
+	Object.fromEntries(ids.map((id) => [id, 'edge spaces' as const]))
 
 const HAND_INDENTED =
 	'The items under the check item are bullets indented by hand, not a nested level of its list: Word does not nest them.'
@@ -193,6 +204,44 @@ export const LEFTOVERS: Readonly<Record<string, Leftovers>> = {
 				'63343899',
 			]),
 		},
+		slips: {
+			'46A68ABD': 'citations run together',
+			...edgeSpaces([
+				'7888F9AB',
+				'5A45E7CD',
+				'25005A3C',
+				'69E5C466',
+				'60E31CBB',
+				'567FB067',
+				'688D18CF',
+				'5FE8F453',
+				'2434AB90',
+				'23D923F5',
+				'0B8ED465',
+				'5119A585',
+				'46457193',
+				'449DE13E',
+				'4B3E3B66',
+				'04B02E2C',
+				'4D37106B',
+				'1A172BF9',
+				'11DF741C',
+				'0BCAA8F3',
+				'6BFA6F49',
+				'0248B0BE',
+				'7BBF8D6F',
+				'7A16F11E',
+				'3CB9E08E',
+				'4D20DBA1',
+				'6973F5B4',
+				'59B0EF5F',
+				'21B49BC9',
+				'25F9F650',
+				'08A7449B',
+				'45C3B534',
+				'7F275949',
+			]),
+		},
 	},
 	'population-template': {
 		paragraphs: {
@@ -244,6 +293,45 @@ export const LEFTOVERS: Readonly<Record<string, Leftovers>> = {
 				'6434BB45',
 				'560134E2',
 				'4C7F3832',
+			]),
+		},
+		slips: {
+			'1B697627': 'citations run together',
+			...edgeSpaces([
+				'160FB930',
+				'5A45E7CD',
+				'335EC549',
+				'2A6E687F',
+				'1C9A1678',
+				'6D84BCCA',
+				'78377D4D',
+				'42F0F1D3',
+				'59BD4D6A',
+				'32BF1CE2',
+				'4A8BF195',
+				'7145D86B',
+				'4C31DF91',
+				'43576A54',
+				'287511E5',
+				'449DE13E',
+				'2C62F677',
+				'0253D9C6',
+				'4D37106B',
+				'3BB3EBE3',
+				'53509B6E',
+				'0F50381B',
+				'3778AE54',
+				'62AD1CF0',
+				'18323FC2',
+				'684F891D',
+				'773FAFE2',
+				'58107EDE',
+				'4C382D4E',
+				'5745ABA8',
+				'32E19B45',
+				'21F14F61',
+				'781B11AC',
+				'1D8A3D4F',
 			]),
 		},
 	},
@@ -350,5 +438,16 @@ export const LEFTOVERS: Readonly<Record<string, Leftovers>> = {
 			// Ask people about how they like to communicate, including:
 			'6379A33D': nest(['4C784C14', '3E0B6AD7', '570E9032', '64BEC30D', '4921BC35', '566C05AB']),
 		},
+		slips: edgeSpaces([
+			'41E5B8D8',
+			'2C5BCEAC',
+			'585A714F',
+			'006204B6',
+			'1D07B2BE',
+			'02E6DC4B',
+			'20051EF6',
+			'493831F4',
+			'19B9693A',
+		]),
 	},
 }

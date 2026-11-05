@@ -37,6 +37,7 @@ import {
 	type ColorFamily,
 	type JsonMark,
 	type JsonNode,
+	nodesAsAttr,
 } from '#/content/schema.ts'
 import { addressSegment } from '../../lib/outline.ts'
 import type { DocumentRow, ReferenceRow, SectionRow, SeedResult, TemplateRow } from '../rows.ts'
@@ -464,9 +465,23 @@ function inlineOf(
 			const note = g.footnotes[r.footnote]
 			if (note) {
 				g.stats.footnotes++
+				const paragraphs = allParagraphs(note.blocks)
+				// From Word, its words as Word sets them too: its links, for the export (181).
+				const runs = paragraphs.flatMap((p, k) =>
+					k === 0 || !p.runs[0] ? p.runs : [{ ...p.runs[0], text: ' ', link: null }, ...p.runs],
+				)
+				const sources = paragraphs.flatMap((p) => (p.paraId ? [p.paraId] : []))
 				out.push({
 					type: 'footnote',
-					attrs: { text: plainText(allParagraphs(note.blocks).flatMap((p) => p.runs)).trim() },
+					attrs: {
+						text: plainText(paragraphs.flatMap((p) => p.runs)).trim(),
+						...(g.word
+							? {
+									content: nodesAsAttr(inlineOf(runs, g, { instructionAsMark: false })),
+									source: sources.length > 0 ? sources.join(' ') : null,
+								}
+							: {}),
+					},
 				})
 			}
 			continue
@@ -2537,6 +2552,14 @@ export function mapTemplate(input: MapInput): MappedTemplate {
 			citation: plainText(e.runs).replace(/\s+/g, ' ').trim(),
 			url: url && 'url' in url ? url.url : (urlText ?? null),
 			printedNumber: e.number,
+			// From Word, its words as Word sets them (V-8): the link on the title words that
+			// carry it, italic journals, a raised "nd", spaces as typed.
+			...(g.word
+				? {
+						citationJson: inlineOf(e.runs, g, { instructionAsMark: false }),
+						source: e.paraIds?.join(' ') ?? null,
+					}
+				: {}),
 		}
 	})
 

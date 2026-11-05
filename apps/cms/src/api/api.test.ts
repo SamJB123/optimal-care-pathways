@@ -248,6 +248,9 @@ describe('the operation table', () => {
 				id: REF,
 				citation: 'Smith J. A reference. 2026.',
 				url: 'https://example.org/ref',
+				// Written in the CMS, not read from Word: no Word-set words, no Word source.
+				content: null,
+				source: null,
 			},
 		])
 	})

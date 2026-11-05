@@ -251,9 +251,17 @@ export const references = sqliteTable(
 		documentId: text('document_id')
 			.notNull()
 			.references(() => documents.id, { onDelete: 'cascade' }),
-		/** The citation as printed in the References list. */
+		/** The citation as printed in the References list, as one line: what is searched,
+		 *  matched and edited. */
 		citation: text('citation').notNull(),
 		url: text('url'),
+		/** The citation as Word sets it, for a reference read from Word (V-8): inline nodes,
+		 *  links on the words that carry them, italics, raised text. Null for one read from a
+		 *  PDF or written in the CMS, which prints `citation` and `url`. */
+		citationJson: text('citation_json', { mode: 'json' }).$type<JsonNode[]>(),
+		/** The Word paragraphs of its endnote, by id (175): whose formatting the export
+		 *  carries (181). */
+		source: text('source'),
 		/** The number the source document printed, kept for provenance; numbering in the
 		 *  rendered document is derived from citation order. */
 		printedNumber: integer('printed_number'),

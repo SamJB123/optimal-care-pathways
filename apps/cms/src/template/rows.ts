@@ -64,9 +64,15 @@ export interface SectionRow {
 export interface ReferenceRow {
 	id: string
 	documentId: string
+	/** Its words as one line: what is searched and matched. */
 	citation: string
 	url: string | null
 	printedNumber: number
+	/** Its words as Word sets them (a Word source): links on the words that carry them,
+	 *  italics, raised text, spaces as typed. What the list shows and the export writes. */
+	citationJson?: JsonNode[] | null
+	/** The Word paragraphs of its endnote, by id (decisions 175, 181). */
+	source?: string | null
 }
 
 export interface SeedResult {

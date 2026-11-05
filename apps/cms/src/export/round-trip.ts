@@ -89,7 +89,13 @@ export async function roundTrip(key: string): Promise<RoundTrip> {
 	}
 	const references = mapped.references
 		.filter((r) => r.id in referenceNumbers)
-		.map((r) => ({ number: referenceNumbers[r.id] as number, citation: r.citation, url: r.url }))
+		.map((r) => ({
+			number: referenceNumbers[r.id] as number,
+			citation: r.citation,
+			url: r.url,
+			content: r.citationJson ?? null,
+			source: r.source ?? null,
+		}))
 		.sort((a, b) => a.number - b.number)
 
 	const file = await draftDocx({

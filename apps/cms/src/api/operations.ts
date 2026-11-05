@@ -30,6 +30,7 @@ import {
 	type FrozenSection,
 	guideOf,
 	listPublished,
+	type NumberedReference,
 	PARTS,
 	type PublishedVersion,
 	referencesFor,
@@ -113,6 +114,10 @@ const body = z
 /** A frozen body as the API carries it: the same JSON, typed as the wire shape. */
 const wireBody = (node: JsonNode | null): z.output<typeof body> => (node ? { ...node } : null)
 
+/** References as the API carries them: each one's Word-set words typed as the wire shape. */
+const wireReferences = (refs: NumberedReference[]) =>
+	refs.map((r) => ({ ...r, content: r.content ? r.content.map((n) => ({ ...n })) : null }))
+
 /** One form per call, the same on every door: Markdown unless asked otherwise. */
 const FORMATS = ['markdown', 'html', 'json'] as const
 const format = z
@@ -183,8 +188,15 @@ const contentIn = (s: Pick<FrozenSection, 'bodyJson' | 'html' | 'markdown'>, for
 const reference = z.object({
 	number: z.number().int(),
 	id: z.string(),
-	citation: z.string(),
+	citation: z.string().describe('Its words as one line'),
 	url: z.string().nullable(),
+	content: z
+		.array(z.looseObject({ type: z.string() }))
+		.nullable()
+		.describe(
+			'Its words as Word sets them, as content-schema inline nodes (links on the words that carry them, italics, raised text); null for a reference not read from Word',
+		),
+	source: z.string().nullable().describe('The Word paragraph ids of its endnote, space-separated'),
 })
 
 const versionEntry = z.object({
@@ -281,7 +293,7 @@ const referencesCitedBy = async (
 	all: FrozenSection[],
 	chosen: FrozenSection[],
 ) => {
-	const numbered = await referencesFor(ctx.d, all)
+	const numbered = wireReferences(await referencesFor(ctx.d, all))
 	if (chosen.length === all.length) return numbered
 	const cited = new Set(
 		Object.keys(
@@ -330,7 +342,7 @@ export const getDocument = define({
 		return {
 			document: summaryOf(ctx, v),
 			outline: sections.map((s) => outlineOf(ctx, v.slug, s)),
-			references: await referencesFor(ctx.d, sections),
+			references: wireReferences(await referencesFor(ctx.d, sections)),
 		}
 	},
 })
@@ -430,7 +442,7 @@ export const getQuickReferenceGuide = define({
 	handler: async ({ slug: slugValue, version: versionNo, format: form }, ctx) => {
 		const v = await versionOf(ctx.d, slugValue, versionNo)
 		const guide = await guideOf(ctx.d, v.versionId)
-		const all = await referencesFor(ctx.d, guide.all)
+		const all = wireReferences(await referencesFor(ctx.d, guide.all))
 		const cited = new Set(
 			Object.keys(
 				citationNumbers([

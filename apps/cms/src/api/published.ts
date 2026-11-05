@@ -309,6 +309,10 @@ export interface NumberedReference {
 	id: string
 	citation: string
 	url: string | null
+	/** Its words as Word sets them, for a reference read from Word (V-8). */
+	content: JsonNode[] | null
+	/** Its endnote's Word paragraphs, by id (181). */
+	source: string | null
 }
 
 /** The references the sections cite, numbered in first-cited order (decision 15, 118): each
@@ -334,6 +338,8 @@ export async function referencesFor(
 			id,
 			citation: row?.citation ?? '(reference missing)',
 			url: row?.url ?? null,
+			content: row?.citationJson ?? null,
+			source: row?.source ?? null,
 		}))
 }
 
