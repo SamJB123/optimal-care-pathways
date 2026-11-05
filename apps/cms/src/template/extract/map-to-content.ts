@@ -517,9 +517,11 @@ function inlineOf(
 			}
 		}
 	}
-	// A space belongs to neither mark: Word's bold and link runs carry their trailing or
-	// leading space ("**routine surveillance: **detected", "The[ Australian…]"); it moves
-	// to the plain run beside it.
+	// From Word the words are kept as Word has them, spaces and all: the round trip reads
+	// them back (decision 159). From a PDF, whose drawing has no runs of its own, a space
+	// belongs to neither mark ("**routine surveillance: **detected", "The[ Australian…]")
+	// and moves to the plain run beside it, and whitespace at the edges is the layout's.
+	if (g.word) return out.filter((n) => n.type !== 'text' || (n.text ?? '') !== '')
 	for (const [i, node] of out.entries()) {
 		if (node.type !== 'text' || !node.text) continue
 		const next = out[i + 1]
@@ -543,7 +545,6 @@ function inlineOf(
 			}
 		}
 	}
-	// Whitespace at the edges belongs to the layout, not the content.
 	const first = out[0]
 	if (first?.type === 'text' && first.text) first.text = first.text.replace(/^\s+/, '')
 	const last = out.at(-1)

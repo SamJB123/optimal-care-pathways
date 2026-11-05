@@ -53,6 +53,7 @@ import {
 	type JsonNode,
 } from '#/content/schema.ts'
 import { imprintDate, numberLabel } from '#/lib/labels.ts'
+import { align } from './align.ts'
 import {
 	listKey,
 	type MarkerKind,
@@ -288,6 +289,72 @@ function pPrOf(
 	return body ? `<w:pPr>${body}</w:pPr>` : ''
 }
 
+/** The order Word requires of a run's properties (CT_RPr). */
+const RPR_ORDER = [
+	'w:rStyle',
+	'w:rFonts',
+	'w:b',
+	'w:bCs',
+	'w:i',
+	'w:iCs',
+	'w:caps',
+	'w:smallCaps',
+	'w:strike',
+	'w:dstrike',
+	'w:outline',
+	'w:shadow',
+	'w:emboss',
+	'w:imprint',
+	'w:noProof',
+	'w:snapToGrid',
+	'w:vanish',
+	'w:webHidden',
+	'w:color',
+	'w:spacing',
+	'w:w',
+	'w:kern',
+	'w:position',
+	'w:sz',
+	'w:szCs',
+	'w:highlight',
+	'w:u',
+	'w:effect',
+	'w:bdr',
+	'w:shd',
+	'w:fitText',
+	'w:vertAlign',
+	'w:rtl',
+	'w:cs',
+	'w:em',
+	'w:lang',
+	'w:eastAsianLayout',
+	'w:specVanish',
+	'w:oMath',
+]
+
+/** A source run's direct formatting carried onto the CMS's words (decision 181): the
+ *  run's `<w:rPr>`, and whether the words are the source's own (paired) or new. */
+interface Carried {
+	rPr: string
+	aligned: boolean
+}
+
+/** A `<w:rPr>`'s properties by name (a tracked change is never carried). */
+function ownParts(rPr: string): Map<string, string> {
+	const parts = new Map<string, string>()
+	if (!rPr) return parts
+	for (const c of childrenOf(parseXml(rPr))) parts.set(c.name, sliceOf(rPr, c))
+	parts.delete('w:rPrChange')
+	return parts
+}
+
+const ownCharacterStyle = (rPr: string): string | null =>
+	rPr ? (childOf(parseXml(rPr), 'w:rStyle')?.attrs['w:val'] ?? null) : null
+
+/** Run properties in the order Word requires. */
+const ordered = (parts: Map<string, string>): string =>
+	RPR_ORDER.map((name) => parts.get(name) ?? '').join('')
+
 const numPrXml = (numId: string, ilvl: number) =>
 	`<w:numPr>${tag('w:ilvl', { 'w:val': ilvl })}${tag('w:numId', { 'w:val': numId })}</w:numPr>`
 
@@ -448,6 +515,8 @@ class Writer {
 	private readonly anonymous = new Set<TemplateRow>()
 	/** Whether the paragraph being written was read from Word (see `rPr`). */
 	private sourced = false
+	/** The Word paragraph it was read from, whose direct formatting it carries (181). */
+	private source: TemplateParagraph | null = null
 	private readonly bookmarks = new Map<string, string>()
 	private readonly writtenIds = new Set<string>()
 	private nextBookmark = 1
@@ -482,13 +551,29 @@ class Writer {
 	 * its style's look is its role's (a band is bold), and only the marks are added.
 	 */
 	private rPr(
-		marks: readonly JsonMark[],
+		marks: readonly JsonMark[] | null,
 		paragraphStyle: string | null,
 		characterStyle: string | null,
 		linked: boolean,
+		own?: Carried,
 	): string {
+		// The source run's own properties (decision 181), less what the CMS holds: its marks
+		// (bold, italic, underline, strike, raised or lowered) and its links; a slot is the
+		// source's highlight where the words are the source's, the CMS's where they are new.
+		// Words the CMS holds no marks for (`marks` null) keep the source's toggles too.
+		const parts = ownParts(own?.rPr ?? '')
+		const style = characterStyle ?? ownCharacterStyle(own?.rPr ?? '')
+		const sourceHighlight = own?.aligned ? parts.get('w:highlight') : undefined
+		parts.delete('w:rStyle')
+		parts.delete('w:highlight')
+		if (marks === null) {
+			if (style) parts.set('w:rStyle', tag('w:rStyle', { 'w:val': style }))
+			if (sourceHighlight) parts.set('w:highlight', sourceHighlight)
+			return ordered(parts)
+		}
+		for (const name of ['w:b', 'w:i', 'w:strike', 'w:u', 'w:vertAlign']) parts.delete(name)
 		const has = (type: string) => marks.some((m) => m.type === type)
-		const base = this.t.styles.toggles(paragraphStyle, characterStyle)
+		const base = this.t.styles.toggles(paragraphStyle, style)
 		const want: Toggles = {
 			bold: has('bold'),
 			italic: has('italic'),
@@ -499,24 +584,90 @@ class Writer {
 			highlight: has('placeholder') ? 'yellow' : base.highlight,
 		}
 		const off = this.sourced
-		const onOff = (name: string, on: boolean, was: boolean) =>
-			on === was ? '' : on ? `<${name}/>` : off ? `<${name} w:val="0"/>` : ''
+		const onOff = (name: string, on: boolean, was: boolean) => {
+			if (on !== was && (on || off)) parts.set(name, on ? `<${name}/>` : `<${name} w:val="0"/>`)
+		}
 		const changed = <T>(now: T, was: T, unset: T) => now !== was && (off || now !== unset)
-		return [
-			characterStyle ? tag('w:rStyle', { 'w:val': characterStyle }) : '',
-			onOff('w:b', want.bold, base.bold),
-			onOff('w:i', want.italic, base.italic),
-			onOff('w:strike', want.strike, base.strike),
-			changed(want.highlight, base.highlight, null)
-				? tag('w:highlight', { 'w:val': want.highlight ?? 'none' })
-				: '',
-			changed(want.underline, base.underline, false)
-				? tag('w:u', { 'w:val': want.underline ? 'single' : 'none' })
-				: '',
-			changed(want.vertAlign, base.vertAlign, 'baseline')
-				? tag('w:vertAlign', { 'w:val': want.vertAlign })
-				: '',
-		].join('')
+		if (style) parts.set('w:rStyle', tag('w:rStyle', { 'w:val': style }))
+		onOff('w:b', want.bold, base.bold)
+		onOff('w:i', want.italic, base.italic)
+		onOff('w:strike', want.strike, base.strike)
+		if (own?.aligned) {
+			if (sourceHighlight) parts.set('w:highlight', sourceHighlight)
+		} else if (changed(want.highlight, base.highlight, null))
+			parts.set('w:highlight', tag('w:highlight', { 'w:val': want.highlight ?? 'none' }))
+		if (changed(want.underline, base.underline, false))
+			parts.set('w:u', tag('w:u', { 'w:val': want.underline ? 'single' : 'none' }))
+		if (changed(want.vertAlign, base.vertAlign, 'baseline'))
+			parts.set('w:vertAlign', tag('w:vertAlign', { 'w:val': want.vertAlign }))
+		return ordered(parts)
+	}
+
+	/** A note marker's run properties: the source marker's own (decision 181) in the note
+	 *  reference style. */
+	private noteRPr(own: string, style: string | null, raised = false): string {
+		const parts = ownParts(own)
+		parts.delete('w:rStyle')
+		if (style) parts.set('w:rStyle', tag('w:rStyle', { 'w:val': style }))
+		if (raised) parts.set('w:vertAlign', tag('w:vertAlign', { 'w:val': 'superscript' }))
+		return ordered(parts)
+	}
+
+	/**
+	 * The direct formatting each of a paragraph's words carries from the Word paragraph it
+	 * was read from (decision 181), matched by paragraph id: the CMS's words paired with the
+	 * source's character by character; a word the CMS wrote (no pair) takes the formatting
+	 * of the words before it, as typing in Word does (after it, at the start). By inline
+	 * node: its words in pieces of one formatting.
+	 */
+	private carried(nodes: readonly JsonNode[], source: TemplateParagraph) {
+		const words = nodes.map((n) =>
+			n.type === 'text'
+				? (n.text ?? '')
+				: n.type === 'hardBreak'
+					? '\n'
+					: n.type === 'sectionRef'
+						? sectionRefText(this.input.derived.sections, sectionRefAttrs(n)).text
+						: n.type === 'mention'
+							? str(n.attrs?.value)
+							: '',
+		)
+		const mine = words.join('')
+		const theirs = source.runs.map((r) => r.text).join('')
+		const runAt: number[] = []
+		source.runs.forEach((r, k) => {
+			for (let c = 0; c < r.text.length; c++) runAt.push(k)
+		})
+		const pairedWith = new Int32Array(mine.length).fill(-1)
+		for (const [a, b] of align(mine, theirs)) pairedWith[a] = b
+		const own: Carried[] = []
+		let last: string | null = null
+		for (let c = 0; c < mine.length; c++) {
+			const b = pairedWith[c] ?? -1
+			if (b >= 0) {
+				last = source.runs[runAt[b] ?? 0]?.rPr ?? ''
+				own.push({ rPr: last, aligned: true })
+			} else own.push({ rPr: last ?? '', aligned: false })
+		}
+		const first = own.find((o) => o.aligned)?.rPr ?? source.runs[0]?.rPr ?? ''
+		for (const o of own) {
+			if (o.aligned || o.rPr) break
+			o.rPr = first
+		}
+		const pieces = new Map<number, { text: string; own: Carried }[]>()
+		let at = 0
+		words.forEach((text, i) => {
+			const list: { text: string; own: Carried }[] = []
+			for (let c = 0; c < text.length; c++) {
+				const o = own[at + c] as Carried
+				const prev = list.at(-1)
+				if (prev && prev.own.rPr === o.rPr && prev.own.aligned === o.aligned) prev.text += text[c]
+				else list.push({ text: text[c] as string, own: o })
+			}
+			pieces.set(i, list)
+			at += text.length
+		})
+		return pieces
 	}
 
 	/** Where a link goes from Word: an address as written, a path on this site made whole,
@@ -538,8 +689,13 @@ class Writer {
 		return `<w:hyperlink r:id="${id}" w:history="1">${runs}</w:hyperlink>`
 	}
 
-	/** Inline content as runs, in a paragraph of the given style. */
-	runs(nodes: readonly JsonNode[], style: string | null): string {
+	/** Inline content as runs, in a paragraph of the given style. `unmarked` names the nodes
+	 *  whose words the CMS holds no marks for (a title): they keep their source run's. */
+	runs(
+		nodes: readonly JsonNode[],
+		style: string | null,
+		unmarked: ReadonlySet<number> = new Set(),
+	): string {
 		const out: string[] = []
 		const hyperlinkStyle = this.styleId(ROLE.hyperlink, 'character')
 		// Consecutive runs to one place are one hyperlink.
@@ -562,6 +718,14 @@ class Writer {
 			}
 			open.runs.push(xml)
 		}
+		const source = this.source
+		const pieces = source ? this.carried(nodes, source) : null
+		/** Words in the pieces of their source formatting (one piece, none, without one). */
+		const words = (i: number, text: string) =>
+			pieces?.get(i) ?? [{ text, own: undefined as Carried | undefined }]
+		// The source paragraph's note markers, in order, for the CMS's.
+		let marker = 0
+		let lastMarker = ''
 		nodes.forEach((node, i) => {
 			switch (node.type) {
 				case 'text': {
@@ -574,8 +738,20 @@ class Writer {
 							? `#${str(linkMark.attrs?.address)}`
 							: str(linkMark?.attrs?.href)
 					const target = linkMark ? this.target(href) : null
-					const rPr = this.rPr(marks, style, target ? hyperlinkStyle : null, target !== null)
-					push(textRun(node.text ?? '', rPr), target)
+					for (const piece of words(i, node.text ?? ''))
+						push(
+							textRun(
+								piece.text,
+								this.rPr(
+									unmarked.has(i) ? null : marks,
+									style,
+									target ? hyperlinkStyle : null,
+									target !== null,
+									piece.own,
+								),
+							),
+							target,
+						)
 					break
 				}
 				case 'hardBreak':
@@ -584,27 +760,33 @@ class Writer {
 				case 'citation': {
 					// The separator the page draws between two markers of one run ("26,27").
 					if (nodes[i - 1]?.type === 'citation')
-						push(textRun(',', tag('w:vertAlign', { 'w:val': 'superscript' })), null)
-					push(this.citation(str(node.attrs?.referenceId), style), null)
+						push(textRun(',', this.noteRPr(lastMarker, null, true)), null)
+					lastMarker = source?.notes[marker++] ?? ''
+					push(this.citation(str(node.attrs?.referenceId), lastMarker), null)
 					break
 				}
 				case 'sectionRef': {
 					const ref = sectionRefText(this.input.derived.sections, sectionRefAttrs(node))
 					const target = this.target(`#${ref.address}`)
-					push(
-						textRun(ref.text, this.rPr([], style, target ? hyperlinkStyle : null, target !== null)),
-						target,
-					)
+					for (const piece of words(i, ref.text))
+						push(
+							textRun(
+								piece.text,
+								this.rPr([], style, target ? hyperlinkStyle : null, target !== null, piece.own),
+							),
+							target,
+						)
 					break
 				}
 				case 'footnote':
-					push(this.footnote(str(node.attrs?.text)), null)
+					push(this.footnote(str(node.attrs?.text), source?.notes[marker++] ?? ''), null)
 					break
 				case 'mention':
-					push(
-						textRun(str(node.attrs?.value), this.rPr(node.marks ?? [], style, null, false)),
-						null,
-					)
+					for (const piece of words(i, str(node.attrs?.value)))
+						push(
+							textRun(piece.text, this.rPr(node.marks ?? [], style, null, false, piece.own)),
+							null,
+						)
 					break
 				case 'image':
 					push(this.figure(node), null)
@@ -622,13 +804,13 @@ class Writer {
 
 	/** A citation: the reference's endnote at its first citation; after that, its number,
 	 *  raised as the endnote's own marker is. */
-	private citation(referenceId: string, style: string | null): string {
+	private citation(referenceId: string, own: string): string {
 		const markStyle = this.styleId(ROLE.endnoteReference, 'character')
 		const n = this.input.derived.referenceNumbers[referenceId]
 		const reference = this.input.references.find((r) => r.number === n)
 		const seen = this.endnoteOf.get(referenceId)
 		if (!reference || seen !== undefined)
-			return textRun(String(n ?? '?'), this.rPr([{ type: 'superscript' }], style, markStyle, false))
+			return textRun(String(n ?? '?'), this.noteRPr(own, markStyle, markStyle === null))
 		const id = this.endnotes.length + 1
 		this.endnoteOf.set(referenceId, id)
 		const rels = this.rels
@@ -639,7 +821,8 @@ class Writer {
 		this.endnotes.push(
 			`<w:endnote w:id="${id}"><w:p>${note.pPr}<w:r>${markStyle ? `<w:rPr>${tag('w:rStyle', { 'w:val': markStyle })}</w:rPr>` : ''}<w:endnoteRef/></w:r>${textRun(' ')}${runs}</w:p></w:endnote>`,
 		)
-		return `<w:r>${markStyle ? `<w:rPr>${tag('w:rStyle', { 'w:val': markStyle })}</w:rPr>` : ''}<w:endnoteReference w:id="${id}"/></w:r>`
+		const rPr = this.noteRPr(own, markStyle)
+		return `<w:r>${rPr ? `<w:rPr>${rPr}</w:rPr>` : ''}<w:endnoteReference w:id="${id}"/></w:r>`
 	}
 
 	/** A note's paragraph as the template sets its own first one; Word's style for the
@@ -673,14 +856,15 @@ class Writer {
 		].join('')
 	}
 
-	private footnote(text: string): string {
+	private footnote(text: string, own: string): string {
 		const markStyle = this.styleId(ROLE.footnoteReference, 'character')
 		const mark = markStyle ? `<w:rPr>${tag('w:rStyle', { 'w:val': markStyle })}</w:rPr>` : ''
 		const id = this.footnotes.length + 1
 		this.footnotes.push(
 			`<w:footnote w:id="${id}"><w:p>${this.notePPr('footnote').pPr}<w:r>${mark}<w:footnoteRef/></w:r>${textRun(` ${text}`)}</w:p></w:footnote>`,
 		)
-		return `<w:r>${mark}<w:footnoteReference w:id="${id}"/></w:r>`
+		const rPr = this.noteRPr(own, markStyle)
+		return `<w:r>${rPr ? `<w:rPr>${rPr}</w:rPr>` : ''}<w:footnoteReference w:id="${id}"/></w:r>`
 	}
 
 	// -- drawings ------------------------------------------------------------
@@ -804,6 +988,19 @@ class Writer {
 		return frame.cursor
 	}
 
+	/** Writes a paragraph's words as read from its Word paragraph (or as the CMS's own). */
+	private within<T>(source: TemplateParagraph | null, write: () => T): T {
+		const was = { sourced: this.sourced, source: this.source }
+		this.sourced = source !== null
+		this.source = source
+		try {
+			return write()
+		} finally {
+			this.sourced = was.sourced
+			this.source = was.source
+		}
+	}
+
 	private roleStyle(ctx: Ctx): string | null {
 		return this.styleId(
 			ctx.instruction
@@ -844,10 +1041,7 @@ class Writer {
 			if (readAlign(own ?? this.t.styles.jc(style)) !== stated) changes.jc = stated
 		}
 		const pPr = pPrOf(tp?.pPr ?? '', changes)
-		const sourced = this.sourced
-		this.sourced = tp !== null
-		const body = typeof content === 'string' ? content : content(style)
-		this.sourced = sourced
+		const body = this.within(tp, () => (typeof content === 'string' ? content : content(style)))
 		return {
 			kind: 'p',
 			id: this.keepId(source),
@@ -1285,15 +1479,18 @@ class Writer {
 			{ type: 'paragraph', attrs: { source: firstId(node.attrs?.source) } },
 			ctx,
 			this.roleStyle(ctx),
-			(style) => {
-				const target = this.target(url)
-				const linkStyle = target ? this.styleId(ROLE.hyperlink, 'character') : null
-				const titleRun = textRun(title, this.rPr([], style, linkStyle, target !== null))
-				return [
-					target ? this.hyperlink(target, titleRun) : titleRun,
-					joined ? `${textRun(' ')}${this.runs(joined.content ?? [], style)}` : '',
-				].join('')
-			},
+			// The title holds no marks of its own: its weight is its source run's (decision 181).
+			(style) =>
+				this.runs(
+					[
+						url
+							? { type: 'text', text: title, marks: [{ type: 'link', attrs: { href: url } }] }
+							: { type: 'text', text: title },
+						...(joined ? [{ type: 'text', text: ' ' } as JsonNode, ...(joined.content ?? [])] : []),
+					],
+					style,
+					new Set([0]),
+				),
 		)
 		return [lead, ...this.blocks(joined ? rest : (node.content ?? []), ctx)]
 	}
@@ -1614,11 +1811,19 @@ class Writer {
 		const bookmark = section.address ? this.bookmarks.get(section.address) : undefined
 		const n = this.nextBookmark++
 		const number = section.printedNumber ? `${numberLabel(section.printedNumber)} ` : ''
+		// A title holds no marks of its own: its formatting is its source run's (decision 181).
+		const words = this.within(tp, () =>
+			this.runs(
+				[{ type: 'text', text: `${number}${section.title}` }, ...cites],
+				style,
+				new Set([0]),
+			),
+		)
 		const heading: ParaUnit = {
 			kind: 'p',
 			id: this.keepId(section.source),
 			pPr: tp ? pPrOf(tp.pPr) : pPrOf('', { style }),
-			body: `${bookmark ? `<w:bookmarkStart w:id="${n}" w:name="${escapeAttr(bookmark)}"/>` : ''}${textRun(`${number}${section.title}`)}${cites.length > 0 ? this.runs(cites, style) : ''}${bookmark ? `<w:bookmarkEnd w:id="${n}"/>` : ''}`,
+			body: `${bookmark ? `<w:bookmarkStart w:id="${n}" w:name="${escapeAttr(bookmark)}"/>` : ''}${words}${bookmark ? `<w:bookmarkEnd w:id="${n}"/>` : ''}`,
 			at: frame ? { row: row as TemplateRow, cell: tp?.cell?.index ?? 0 } : null,
 		}
 		const ctx: Ctx = { frame, inCell: false, level, listLevel: 0, instruction: false }

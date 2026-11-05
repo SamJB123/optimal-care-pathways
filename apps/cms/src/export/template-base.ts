@@ -331,7 +331,24 @@ export interface TemplateParagraph {
 	drawings: TemplateDrawing[]
 	/** Whether it holds words (not only a drawing, a bookmark or nothing). */
 	worded: boolean
+	/** Its words run by run, as the reader reads them (a tab a space, a soft return a line
+	 *  break, a field's instruction left out), each with the run's own `<w:rPr>` as written:
+	 *  the direct formatting decision 181 carries onto the CMS's words. */
+	runs: { text: string; rPr: string }[]
+	/** The `<w:rPr>` of each footnote and endnote reference in it, in order. */
+	notes: string[]
 }
+
+/** The containers of runs in a paragraph that the reader reads through. */
+const RUN_CONTAINERS = new Set([
+	'w:hyperlink',
+	'w:ins',
+	'w:smartTag',
+	'w:customXml',
+	'w:dir',
+	'w:bdo',
+	'w:fldSimple',
+])
 
 export interface TemplateCell {
 	row: TemplateRow
@@ -520,8 +537,45 @@ export async function openTemplate(bytes: Uint8Array): Promise<TemplateBase> {
 			}
 		}
 		visit(p)
+		const runs: TemplateParagraph['runs'] = []
+		const notes: string[] = []
+		/** Fields open in this paragraph: true while their instruction is being read. */
+		const fields: boolean[] = []
+		const read = (node: XmlElement) => {
+			for (const c of childrenOf(node)) {
+				if (RUN_CONTAINERS.has(c.name)) read(c)
+				else if (c.name === 'w:sdt') read(childOf(c, 'w:sdtContent') ?? c)
+				else if (c.name === 'w:r') {
+					const rPr = childOf(c, 'w:rPr')
+					const hidden = childOf(rPr, 'w:vanish')
+					if (hidden && !['0', 'false', 'off'].includes(hidden.attrs['w:val'] ?? '')) continue
+					const own = sliceOf(documentXml, rPr)
+					let text = ''
+					for (const k of childrenOf(c)) {
+						if (k.name === 'w:fldChar') {
+							const type = k.attrs['w:fldCharType']
+							if (type === 'begin') fields.push(true)
+							else if (type === 'separate') fields[fields.length - 1] = false
+							else if (type === 'end') fields.pop()
+						} else if (fields.some((f) => f)) continue
+						else if (k.name === 'w:t') text += textOf(k)
+						else if (k.name === 'w:tab' || k.name === 'w:ptab') text += ' '
+						else if (k.name === 'w:cr') text += '\n'
+						else if (k.name === 'w:br' && !['page', 'column'].includes(k.attrs['w:type'] ?? ''))
+							text += '\n'
+						else if (k.name === 'w:noBreakHyphen') text += '-'
+						else if (k.name === 'w:footnoteReference' || k.name === 'w:endnoteReference')
+							notes.push(own)
+					}
+					if (text) runs.push({ text, rPr: own })
+				}
+			}
+		}
+		read(p)
 		const info: TemplateParagraph = {
 			id: p.attrs['w14:paraId'] ?? '',
+			runs,
+			notes,
 			xml: sliceOf(documentXml, p),
 			pPr: sliceOf(documentXml, pPr),
 			style: childOf(pPr, 'w:pStyle')?.attrs['w:val'] ?? styles.defaultParagraph,

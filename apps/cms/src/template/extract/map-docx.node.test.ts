@@ -266,7 +266,8 @@ describe('the grammar of the October cancer template', () => {
 		const [variants] = find(box ? [box] : [], 'variants')
 		expect(variants?.content).toHaveLength(2)
 		expect(textOf(variants?.content?.[0]?.content?.slice(0, 1) ?? [])).toBe(
-			'Risk factors for [cancer type] include:',
+			// The words as Word has them, its trailing space kept (decision 159's round trip).
+			'Risk factors for [cancer type] include: ',
 		)
 		const second = variants?.content?.[1]?.content ?? []
 		expect(second[0]?.type).toBe('guidance')
@@ -364,7 +365,7 @@ describe('the grammar of the October cancer template', () => {
 			'Doctor male with solid fill',
 			'Doctor female with solid fill',
 		])
-		expect(textOf(first.slice(-1))).toBe('Health professionals')
+		expect(textOf(first.slice(-1))).toBe('Health professionals ')
 		expect(first.at(-1)?.attrs?.textAlign).toBe('center')
 	})
 
