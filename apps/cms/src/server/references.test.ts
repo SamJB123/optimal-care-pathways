@@ -314,6 +314,65 @@ describe('adding, editing and deleting', () => {
 		expect(citedIds(body?.bodyJson ?? null)).toEqual([R_P, R_B])
 	})
 
+	it('edits a reference read from Word as its words, keeping their formatting and its Word source (V-8)', async () => {
+		const d = db(env.DB)
+		const R_W = 'ref-word'
+		const journal: JsonNode = { type: 'text', text: 'J Clin Oncol', marks: [{ type: 'italic' }] }
+		const title: JsonNode = {
+			type: 'text',
+			text: 'Survivorship care',
+			marks: [{ type: 'link', attrs: { href: 'https://example.org/survivorship' } }],
+		}
+		await d.insert(schema.references).values({
+			id: R_W,
+			documentId: PATHWAY_ID,
+			citation: 'Lee M. Survivorship care. J Clin Oncol 2024.',
+			url: 'https://example.org/survivorship',
+			citationJson: [
+				{ type: 'text', text: 'Lee M. ' },
+				title,
+				{ type: 'text', text: '. ' },
+				journal,
+				{ type: 'text', text: ' 2024.' },
+			],
+			source: '1A2B3C4D',
+		})
+		// The drafter changes the year; the italic journal and the linked title stay as Word
+		// set them.
+		const edited: JsonNode[] = [
+			{ type: 'text', text: 'Lee M. ' },
+			title,
+			{ type: 'text', text: '. ' },
+			journal,
+			{ type: 'text', text: ' 2025.' },
+		]
+		const result = await refs.editReference(lifecycle(), {
+			referenceId: R_W,
+			documentId: PATHWAY_ID,
+			citation: 'ignored: the words decide',
+			url: null,
+			content: edited,
+			userId: `member@${PATHWAY_ORG}`,
+		})
+		expect(result).toEqual({ id: R_W, copied: false })
+		const row = (await d.select().from(schema.references).where(eq(schema.references.id, R_W)))[0]
+		expect(row?.citation).toBe('Lee M. Survivorship care. J Clin Oncol 2025.')
+		expect(row?.url).toBe('https://example.org/survivorship')
+		expect(row?.source).toBe('1A2B3C4D')
+		const words = row?.citationJson ?? []
+		expect(words.find((n) => n.text === 'J Clin Oncol')?.marks).toEqual([{ type: 'italic' }])
+		expect(words.find((n) => n.text === 'Survivorship care')?.marks?.[0]?.attrs?.href).toBe(
+			'https://example.org/survivorship',
+		)
+		// The list carries the words for the page to print and the editor to open on.
+		const list = await refs.listReferences(lifecycle(), {
+			documentId: PATHWAY_ID,
+			userId: `member@${PATHWAY_ORG}`,
+		})
+		expect(list.references.find((r) => r.id === R_W)?.content).toEqual(words)
+		await d.delete(schema.references).where(eq(schema.references.id, R_W))
+	})
+
 	it('copies on write once a published edition cites the row', async () => {
 		const d = db(env.DB)
 		// The pathway's first edition, frozen as publish writes it.

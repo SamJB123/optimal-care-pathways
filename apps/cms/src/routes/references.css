@@ -82,6 +82,51 @@
 		gap: 0.6rem;
 		inline-size: 100%;
 	}
+	/* A reference's words, edited with their formatting (V-8). */
+	.ocp-citation-editor {
+		display: grid;
+		gap: 0.35rem;
+	}
+	.ocp-citation-tools,
+	.ocp-citation-link {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.35rem;
+		align-items: center;
+		font-size: var(--t-sm);
+	}
+	.ocp-citation-tools button,
+	.ocp-citation-link button {
+		padding: 0.15rem 0.55rem;
+		border: 1px solid var(--color-base-300);
+		border-radius: var(--radius-field, 0.4rem);
+		background: var(--color-base-100);
+		color: inherit;
+		cursor: pointer;
+	}
+	.ocp-citation-link input {
+		flex: 1 1 16rem;
+		padding: 0.2rem 0.45rem;
+		border: 1px solid var(--color-base-300);
+		border-radius: var(--radius-field, 0.4rem);
+		background: var(--color-base-100);
+		color: inherit;
+	}
+	.ocp-citation-text {
+		min-block-size: 3.2em;
+		padding: 0.45rem 0.6rem;
+		border: 1px solid var(--color-base-300);
+		border-radius: var(--radius-field, 0.4rem);
+		background: var(--color-base-100);
+		line-height: 1.5;
+		outline: none;
+	}
+	.ocp-citation-text:focus-within {
+		border-color: var(--color-primary);
+	}
+	.ocp-citation-text p {
+		margin: 0;
+	}
 	.ocp-reference-said {
 		margin: 0;
 		font-size: var(--t-sm);

@@ -22,8 +22,9 @@
 
 import { and, eq, inArray, ne, or, sql } from 'drizzle-orm'
 import { citationNumbers, citedBody, walkNodes } from '#/content/derived.ts'
-import { publishableHash, publishAsFor } from '#/content/publish.ts'
-import type { JsonNode } from '#/content/schema.ts'
+import { publishAsFor, publishableHash } from '#/content/publish.ts'
+import { citationOf } from '#/content/reference-text.ts'
+import { type JsonNode, jsonOf, parseBody } from '#/content/schema.ts'
 import { inGroups, schema } from '#/db/index.ts'
 import { publishSectionRows } from '#/lib/live-publish.ts'
 import {
@@ -57,6 +58,8 @@ export interface ReferenceEntry {
 	number: number | null
 	citation: string
 	url: string | null
+	/** Its printed words as Word sets them, or as last edited (V-8); null where it has none. */
+	content: JsonNode[] | null
 	/** The number the source document printed, for provenance. */
 	printedNumber: number | null
 	/** The row belongs to this document (else it is the core's, read through a shared
@@ -229,6 +232,7 @@ async function referenceEntries(lc: Lifecycle, document: DocumentRow): Promise<R
 		number: numbers[id] ?? null,
 		citation: row?.citation ?? MISSING_CITATION,
 		url: row?.url ?? null,
+		content: row?.citationJson ?? null,
 		printedNumber: row?.printedNumber ?? null,
 		own: row?.documentId === document.id,
 		unused: numbers[id] === undefined,
@@ -294,6 +298,27 @@ function cleanCitation(citation: string): string {
 }
 
 /** A link as stored: trimmed, null when blank, else an http or https address. */
+/**
+ * A reference's printed words as written in the editor (V-8): checked as one paragraph of
+ * the content schema, in its normal form, with the one-line citation and the address they
+ * give. Its formatting is what the list prints and the export writes.
+ */
+function cleanWords(content: readonly JsonNode[]): {
+	content: JsonNode[]
+	citation: string
+	url: string | null
+} {
+	let paragraph: JsonNode
+	try {
+		paragraph = jsonOf(parseBody({ type: 'doc', content: [{ type: 'paragraph', content }] }))
+	} catch {
+		return refuse('The reference holds something a reference cannot.')
+	}
+	const words = paragraph.content?.[0]?.content ?? []
+	const { citation, url } = citationOf(words)
+	return { content: words, citation: cleanCitation(citation), url: cleanUrl(url) }
+}
+
 function cleanUrl(url: string | null): string | null {
 	const text = url?.trim() ?? ''
 	if (text.length === 0) return null
@@ -334,17 +359,27 @@ async function requireOwn(lc: Lifecycle, row: ReferenceRow, document: DocumentRo
 /** A new reference of the document's own, for a drafter to cite. */
 export async function addReference(
 	lc: Lifecycle,
-	input: { documentId: string; citation: string; url: string | null; userId: string },
+	input: {
+		documentId: string
+		citation: string
+		url: string | null
+		/** Its printed words as written in the editor, when given: they decide the citation
+		 *  and the address. */
+		content?: JsonNode[] | null
+		userId: string
+	},
 ): Promise<ReferenceRow> {
 	const document = await documentOf(lc, input.documentId)
 	await requireRole(lc, input.userId, document, 'member', 'add a reference')
+	const words = input.content?.length ? cleanWords(input.content) : null
 	const inserted = await lc.d
 		.insert(schema.references)
 		.values({
 			id: crypto.randomUUID(),
 			documentId: document.id,
-			citation: cleanCitation(input.citation),
-			url: cleanUrl(input.url),
+			citation: words?.citation ?? cleanCitation(input.citation),
+			url: words ? words.url : cleanUrl(input.url),
+			citationJson: words?.content ?? null,
 			createdBy: input.userId,
 		})
 		.returning()
@@ -368,6 +403,9 @@ export async function editReference(
 		documentId: string
 		citation: string
 		url: string | null
+		/** Its printed words as written in the editor (V-8), when given: they decide the
+		 *  citation and the address, and keep the formatting Word gave them. */
+		content?: JsonNode[] | null
 		userId: string
 	},
 ): Promise<{ id: string; copied: boolean }> {
@@ -386,16 +424,26 @@ export async function editReference(
 		return refuse(
 			'This is an earlier wording kept for a published edition; edit the reference that replaced it.',
 		)
-	const citation = cleanCitation(input.citation)
-	const url = cleanUrl(input.url)
-	if (citation === row.citation && url === row.url) return { id: row.id, copied: false }
+	// The printed words decide; a reference edited as a plain line loses Word's formatting
+	// only because its words are no longer Word's. Its Word source stays either way: what is
+	// still Word's is exported in Word's formatting (181).
+	const words = input.content?.length ? cleanWords(input.content) : null
+	const citation = words?.citation ?? cleanCitation(input.citation)
+	const url = words ? words.url : cleanUrl(input.url)
+	const citationJson = words?.content ?? null
+	if (
+		citation === row.citation &&
+		url === row.url &&
+		JSON.stringify(citationJson) === JSON.stringify(row.citationJson ?? null)
+	)
+		return { id: row.id, copied: false }
 
 	await foldRoom(lc, document.id)
 	const frozen = await frozenCitations(lc, row.id)
 	if (frozen.length === 0) {
 		await lc.d
 			.update(schema.references)
-			.set({ citation, url })
+			.set({ citation, url, citationJson })
 			.where(eq(schema.references.id, row.id))
 		await record(lc, document.id, 'reference.edited', input.userId, {
 			from: row.id,
@@ -445,6 +493,8 @@ export async function editReference(
 			documentId: document.id,
 			citation,
 			url,
+			citationJson,
+			source: row.source,
 			printedNumber: row.printedNumber,
 			supersedes: row.id,
 			createdBy: input.userId,

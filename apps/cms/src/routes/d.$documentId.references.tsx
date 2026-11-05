@@ -9,9 +9,13 @@
  * section that cites it.
  */
 
-import { Button, EmptyState, Field, TextArea, TextInput } from '@aicolab/ui-solid'
+import { Button, EmptyState, Field } from '@aicolab/ui-solid'
 import { createFileRoute, useRouter } from '@tanstack/solid-router'
-import { createSignal, For, Show, useContext } from 'solid-js'
+import { createSignal, For, Show, untrack, useContext } from 'solid-js'
+import { citationOf, printedContent, wireWords } from '#/content/reference-text.ts'
+import { Inline } from '#/content/render.tsx'
+import type { JsonNode } from '#/content/schema.ts'
+import { CitationEditor } from '#/editors/CitationEditor.tsx'
 import { numberLabel } from '#/lib/labels.ts'
 import { sectionAnchor } from '#/lib/links.ts'
 import { atLeast, DocumentContext } from '#/lifecycle/workspace.ts'
@@ -68,8 +72,14 @@ function ReferencesPage() {
 						<ReferenceForm
 							submit="Add the reference"
 							onCancel={() => setAdding(false)}
-							onSave={async (citation, url) => {
-								await addReference({ data: { documentId: workspace.documentId, citation, url } })
+							onSave={async (words) => {
+								await addReference({
+									data: {
+										documentId: workspace.documentId,
+										...words,
+										content: wireWords(words.content),
+									},
+								})
 								setAdding(false)
 								await router.invalidate()
 							}}
@@ -130,7 +140,7 @@ function ReferenceRowView(props: {
 					fallback={
 						<>
 							<p class="ocp-reference-text">
-								{props.entry.citation}
+								<Inline nodes={printedContent(props.entry)} />
 								<Show when={props.entry.url}>
 									{(url) => (
 										<>
@@ -232,20 +242,20 @@ function ReferenceRowView(props: {
 				>
 					<ReferenceForm
 						submit="Save"
-						initial={{ citation: props.entry.citation, url: props.entry.url ?? '' }}
+						initial={printedContent(props.entry)}
 						note={
 							props.entry.inPublished
 								? 'The published edition cites this reference as it stands: saving writes a new reference for the draft, and the edition keeps its own.'
 								: null
 						}
 						onCancel={() => setEditing(false)}
-						onSave={async (citation, url) => {
+						onSave={async (words) => {
 							const r = await editReference({
 								data: {
 									documentId: workspace.documentId,
 									referenceId: props.entry.id,
-									citation,
-									url,
+									...words,
+									content: wireWords(words.content),
 								},
 							})
 							setEditing(false)
@@ -277,17 +287,20 @@ function ReferenceRowView(props: {
 	)
 }
 
+/** A reference's printed words, edited with their formatting and links (V-8). */
 function ReferenceForm(props: {
 	submit: string
-	initial?: { citation: string; url: string }
+	/** The words it opens on: a Word reference's as Word set them (`printedContent`). */
+	initial?: JsonNode[]
 	note?: string | null
-	onSave: (citation: string, url: string | null) => Promise<void>
+	onSave: (words: { content: JsonNode[]; citation: string; url: string | null }) => Promise<void>
 	onCancel: () => void
 }) {
-	const [citation, setCitation] = createSignal(props.initial?.citation ?? '')
-	const [url, setUrl] = createSignal(props.initial?.url ?? '')
+	const initial = untrack(() => props.initial ?? [])
+	const [words, setWords] = createSignal<JsonNode[]>(initial, { ownedWrite: true })
 	const [busy, setBusy] = createSignal(false)
 	const [error, setError] = createSignal<string | null>(null)
+	const line = () => citationOf(words())
 	return (
 		<form
 			class="ocp-reference-form"
@@ -296,7 +309,7 @@ function ReferenceForm(props: {
 				setBusy(true)
 				setError(null)
 				try {
-					await props.onSave(citation().trim(), url().trim() || null)
+					await props.onSave({ content: words(), ...line() })
 				} catch (err) {
 					setError(err instanceof Error ? err.message : String(err))
 				} finally {
@@ -304,21 +317,8 @@ function ReferenceForm(props: {
 				}
 			}}
 		>
-			<Field label="The reference, as it should print">
-				<TextArea
-					rows={3}
-					value={citation()}
-					onInput={(e) => setCitation(e.currentTarget.value)}
-					required
-				/>
-			</Field>
-			<Field label="Link to the source (optional)">
-				<TextInput
-					type="url"
-					placeholder="https://"
-					value={url()}
-					onInput={(e) => setUrl(e.currentTarget.value)}
-				/>
+			<Field label="The reference, as it should print: italics, raised text and links as they print">
+				<CitationEditor initial={initial} onChange={setWords} label="The reference" />
 			</Field>
 			<Show when={props.note}>{(note) => <p class="ocp-muted">{note()}</p>}</Show>
 			<Show when={error()}>
@@ -329,7 +329,7 @@ function ReferenceForm(props: {
 				)}
 			</Show>
 			<div class="ocp-reference-actions">
-				<Button type="submit" variant="solid" disabled={busy() || !citation().trim()}>
+				<Button type="submit" variant="solid" disabled={busy() || !line().citation}>
 					{props.submit}
 				</Button>
 				<Button type="button" variant="text" onClick={props.onCancel}>
