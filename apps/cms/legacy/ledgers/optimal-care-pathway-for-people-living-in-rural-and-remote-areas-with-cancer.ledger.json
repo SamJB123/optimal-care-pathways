@@ -1,0 +1,1738 @@
+{
+	"pathway": "people-living-in-rural-and-remote-areas-with-cancer",
+	"visualPass": null,
+	"edition": "First edition",
+	"publicationDate": "2026-09-01",
+	"placements": [
+		{
+			"legacyKey": "pathway-note",
+			"legacyTitle": "Optimal care pathway",
+			"destination": "about-this-population-group/overview-of-the-population",
+			"how": "proposed",
+			"note": "proposed: the legacy pathway’s opening text, read as Overview of the population"
+		},
+		{
+			"legacyKey": "step-1",
+			"legacyTitle": "Step 1: Prevention and early detection",
+			"destination": "1",
+			"how": "diverged",
+			"note": "the legacy edition's own introduction to Step 1"
+		},
+		{
+			"legacyKey": "step-1/prevention",
+			"legacyTitle": "1.1 Prevention",
+			"destination": "1.1",
+			"how": "diverged",
+			"note": "legacy text of the shared 1.1: the draft carries the core text; the legacy text stays in the printed edition, to place beside it"
+		},
+		{
+			"legacyKey": "step-1/risk-factors",
+			"legacyTitle": "1.2 Risk factors",
+			"destination": "1.1.1",
+			"how": "title"
+		},
+		{
+			"legacyKey": "step-1/risk-reduction",
+			"legacyTitle": "1.3 Risk reduction",
+			"destination": "1.1.2",
+			"how": "title"
+		},
+		{
+			"legacyKey": "step-1/early-detection",
+			"legacyTitle": "1.4 Early detection",
+			"destination": "1.2",
+			"how": "diverged",
+			"note": "legacy text of the shared 1.2: the draft carries the core text; the legacy text stays in the printed edition, to place beside it"
+		},
+		{
+			"legacyKey": "step-1/early-detection/screening-recommendations",
+			"legacyTitle": "1.4.1 Screening recommendations",
+			"destination": "1.2.1",
+			"how": "title"
+		},
+		{
+			"legacyKey": "step-2",
+			"legacyTitle": "Step 2: Presentation, initial investigations and referral",
+			"destination": "2",
+			"how": "diverged",
+			"note": "the legacy edition's own introduction to Step 2"
+		},
+		{
+			"legacyKey": "step-2/signs-and-symptoms",
+			"legacyTitle": "2.1 Signs and symptoms",
+			"destination": "2.1",
+			"how": "title"
+		},
+		{
+			"legacyKey": "step-2/general-practitioner-assessments",
+			"legacyTitle": "2.2 General practitioner assessments",
+			"destination": "2.2",
+			"how": "title"
+		},
+		{
+			"legacyKey": "step-2/general-practitioner-assessments/general-practitioner-examinations-and-investigations",
+			"legacyTitle": "General practitioner examinations and investigations",
+			"destination": "2.2",
+			"how": "title"
+		},
+		{
+			"legacyKey": "step-2/general-practitioner-assessments/2-2-1timeframe-for-completing-investigations",
+			"legacyTitle": "2.2.1Timeframe for completing investigations",
+			"destination": "2.2",
+			"how": "merged"
+		},
+		{
+			"legacyKey": "step-2/initial-referral",
+			"legacyTitle": "2.3 Initial referral",
+			"destination": "2.3",
+			"how": "title"
+		},
+		{
+			"legacyKey": "step-2/initial-referral/timeframe-for-referring-to-a-specialist",
+			"legacyTitle": "2.3.1 Timeframe for referring to a specialist",
+			"destination": "2.3",
+			"how": "timeframe"
+		},
+		{
+			"legacyKey": "step-2/support-and-communication",
+			"legacyTitle": "2.4 Support and communication",
+			"destination": null,
+			"how": "unplaced",
+			"note": "a container heading with no text of its own; its subsections were placed separately"
+		},
+		{
+			"legacyKey": "step-2/support-and-communication/supportive-care",
+			"legacyTitle": "2.4.1 Supportive care",
+			"destination": "2/supportive-care",
+			"how": "title"
+		},
+		{
+			"legacyKey": "step-2/support-and-communication/communication-with-patients-carers-and-families",
+			"legacyTitle": "2.4.2 Communication with patients, carers and families",
+			"destination": "2/supportive-care",
+			"how": "rule",
+			"note": "standing home for \"Communication with patients, carers and families\""
+		},
+		{
+			"legacyKey": "step-2/support-and-communication/communication-with-patients-carers-and-families/more-information",
+			"legacyTitle": "More information",
+			"destination": "2/supportive-care",
+			"how": "resources"
+		},
+		{
+			"legacyKey": "step-3",
+			"legacyTitle": "Step 3: Diagnosis, staging and treatment planning",
+			"destination": "3",
+			"how": "diverged",
+			"note": "the legacy edition's own introduction to Step 3"
+		},
+		{
+			"legacyKey": "step-3/specialist-diagnostic-work-up",
+			"legacyTitle": "3.1 Specialist diagnostic work-up",
+			"destination": "3.1",
+			"how": "title"
+		},
+		{
+			"legacyKey": "step-3/specialist-diagnostic-work-up/rapid-access-lung-lesion-clinic-rallc-a-streamlined-referral",
+			"legacyTitle": "Rapid Access Lung Lesion Clinic (RALLC): a streamlined referral pathway – Grampians Health, Victoria",
+			"destination": "3.1",
+			"how": "merged"
+		},
+		{
+			"legacyKey": "step-3/specialist-diagnostic-work-up/timeframe-for-completing-investigations",
+			"legacyTitle": "3.1.1 Timeframe for completing investigations",
+			"destination": "3.1",
+			"how": "timeframe"
+		},
+		{
+			"legacyKey": "step-3/specialist-diagnostic-work-up/genetic-testing-family-risk",
+			"legacyTitle": "3.1.2 Genetic testing (family risk)",
+			"destination": "3.2",
+			"how": "title"
+		},
+		{
+			"legacyKey": "step-3/specialist-diagnostic-work-up/genetic-testing-family-risk/precision-oncology-and-genetic-testing-in-cancer-care",
+			"legacyTitle": "Precision oncology and genetic testing in cancer care",
+			"destination": "3.2",
+			"how": "title"
+		},
+		{
+			"legacyKey": "step-3/specialist-diagnostic-work-up/genetic-testing-family-risk/personal-and-family-history",
+			"legacyTitle": "Personal and family history",
+			"destination": "3.2",
+			"how": "merged"
+		},
+		{
+			"legacyKey": "step-3/specialist-diagnostic-work-up/genetic-testing-family-risk/familial-cancer-service-assessment",
+			"legacyTitle": "Familial cancer service assessment",
+			"destination": "3.2",
+			"how": "merged"
+		},
+		{
+			"legacyKey": "step-3/specialist-diagnostic-work-up/genetic-testing-family-risk/equity-focused-delivery-models",
+			"legacyTitle": "Equity-focused delivery models",
+			"destination": "3.2",
+			"how": "merged"
+		},
+		{
+			"legacyKey": "step-3/specialist-diagnostic-work-up/genetic-testing-family-risk/funding",
+			"legacyTitle": "Funding",
+			"destination": "3.2",
+			"how": "merged"
+		},
+		{
+			"legacyKey": "step-3/specialist-diagnostic-work-up/pharmacogenetics",
+			"legacyTitle": "3.1.3 Pharmacogenetics",
+			"destination": "3.2.3",
+			"how": "title"
+		},
+		{
+			"legacyKey": "step-3/specialist-diagnostic-work-up/molecular-testing",
+			"legacyTitle": "3.1.4 Molecular testing",
+			"destination": "3.1",
+			"how": "merged"
+		},
+		{
+			"legacyKey": "step-3/staging",
+			"legacyTitle": "3.2 Staging",
+			"destination": "3.3",
+			"how": "title"
+		},
+		{
+			"legacyKey": "step-3/staging/more-information",
+			"legacyTitle": "More information",
+			"destination": "3.3",
+			"how": "resources"
+		},
+		{
+			"legacyKey": "step-3/performance-status",
+			"legacyTitle": "3.3 Performance status",
+			"destination": "3.4",
+			"how": "title"
+		},
+		{
+			"legacyKey": "step-3/treatment-planning",
+			"legacyTitle": "3.4 Treatment planning",
+			"destination": "3.5",
+			"how": "title"
+		},
+		{
+			"legacyKey": "step-3/treatment-planning/key-considerations-beyond-treatment-recommendations",
+			"legacyTitle": "3.4.1 Key considerations beyond treatment recommendations",
+			"destination": "3.5.1",
+			"how": "rule",
+			"note": "standing home for \"Key considerations beyond treatment recommendations\""
+		},
+		{
+			"legacyKey": "step-3/treatment-planning/timing-for-multidisciplinary-team-planning",
+			"legacyTitle": "3.4.2 Timing for multidisciplinary team planning",
+			"destination": "3.5.1",
+			"how": "title"
+		},
+		{
+			"legacyKey": "step-3/treatment-planning/responsibilities-of-the-multidisciplinary-team",
+			"legacyTitle": "3.4.3 Responsibilities of the multidisciplinary team",
+			"destination": "3.5.1",
+			"how": "title"
+		},
+		{
+			"legacyKey": "step-3/treatment-planning/responsibilities-of-the-multidisciplinary-team/3-4-4members-of-the-multidisciplinary-team",
+			"legacyTitle": "3.4.4Members of the multidisciplinary team",
+			"destination": "3.5.1",
+			"how": "title"
+		},
+		{
+			"legacyKey": "step-3/treatment-planning/responsibilities-of-individual-team-members",
+			"legacyTitle": "3.4.5 Responsibilities of individual team members",
+			"destination": "3.5.1",
+			"how": "rule",
+			"note": "standing home for \"Responsibilities of individual team members\""
+		},
+		{
+			"legacyKey": "step-3/treatment-planning/responsibilities-of-individual-team-members/models-of-shared-care-between-metropolitan-cancer-specialists",
+			"legacyTitle": "Models of shared care between metropolitan cancer specialists and rural primary healthcare providers",
+			"destination": "3.5.1",
+			"how": "merged"
+		},
+		{
+			"legacyKey": "step-3/research-and-clinical-trials",
+			"legacyTitle": "3.5 Research and clinical trials",
+			"destination": "3.7",
+			"how": "title"
+		},
+		{
+			"legacyKey": "step-3/support-and-communication",
+			"legacyTitle": "3.6 Support and communication",
+			"destination": null,
+			"how": "unplaced",
+			"note": "a container heading with no text of its own; its subsections were placed separately"
+		},
+		{
+			"legacyKey": "step-3/support-and-communication/prehabilitation",
+			"legacyTitle": "3.6.1 Prehabilitation",
+			"destination": "4.2",
+			"how": "rule",
+			"note": "standing home for \"Prehabilitation\""
+		},
+		{
+			"legacyKey": "step-3/support-and-communication/fertility-preservation-and-contraception",
+			"legacyTitle": "3.6.2 Fertility preservation and contraception",
+			"destination": "3/supportive-care",
+			"how": "rule",
+			"note": "standing home for \"Fertility preservation and contraception\""
+		},
+		{
+			"legacyKey": "step-3/support-and-communication/fertility-preservation-and-contraception/more-information",
+			"legacyTitle": "More information",
+			"destination": "3/supportive-care",
+			"how": "resources"
+		},
+		{
+			"legacyKey": "step-3/support-and-communication/supportive-care",
+			"legacyTitle": "3.6.3 Supportive care",
+			"destination": "3/supportive-care",
+			"how": "title"
+		},
+		{
+			"legacyKey": "step-3/support-and-communication/supportive-care/intention-of-supportive-care",
+			"legacyTitle": "Intention of supportive care",
+			"destination": "3/supportive-care",
+			"how": "title"
+		},
+		{
+			"legacyKey": "step-3/support-and-communication/communication-with-patients-carers-and-families",
+			"legacyTitle": "3.6.4 Communication with patients, carers and families",
+			"destination": "3/supportive-care",
+			"how": "rule",
+			"note": "standing home for \"Communication with patients, carers and families\""
+		},
+		{
+			"legacyKey": "step-3/support-and-communication/communication-with-the-primary-healthcare-provider",
+			"legacyTitle": "3.6.5 Communication with the primary healthcare provider",
+			"destination": "3/supportive-care",
+			"how": "rule",
+			"note": "standing home for \"Communication with the primary healthcare provider\""
+		},
+		{
+			"legacyKey": "step-3/support-and-communication/communication-with-the-primary-healthcare-provider/more-information",
+			"legacyTitle": "More information",
+			"destination": "3/supportive-care",
+			"how": "resources"
+		},
+		{
+			"legacyKey": "step-4",
+			"legacyTitle": "Step 4: Treatment",
+			"destination": "4",
+			"how": "proposed",
+			"note": "the legacy edition's own introduction to Step 4"
+		},
+		{
+			"legacyKey": "step-4/treatment-intent",
+			"legacyTitle": "4.1 Treatment intent",
+			"destination": "4.1",
+			"how": "rule",
+			"note": "standing home for \"Treatment intent\""
+		},
+		{
+			"legacyKey": "step-4/treatment-options",
+			"legacyTitle": "4.2 Treatment options",
+			"destination": "4.4",
+			"how": "title"
+		},
+		{
+			"legacyKey": "step-4/treatment-options/surgery",
+			"legacyTitle": "4.2.1 Surgery",
+			"destination": "4.4.1",
+			"how": "title"
+		},
+		{
+			"legacyKey": "step-4/treatment-options/surgery/health-service-characteristics",
+			"legacyTitle": "Health service characteristics",
+			"destination": "4.8",
+			"how": "title"
+		},
+		{
+			"legacyKey": "step-4/treatment-options/radiation-therapy",
+			"legacyTitle": "4.2.2 Radiation therapy",
+			"destination": "4.4.2",
+			"how": "title"
+		},
+		{
+			"legacyKey": "step-4/treatment-options/radiation-therapy/health-service-unit-characteristics",
+			"legacyTitle": "Health service unit characteristics",
+			"destination": "4.8",
+			"how": "title"
+		},
+		{
+			"legacyKey": "step-4/treatment-options/systemic-therapy",
+			"legacyTitle": "4.2.3 Systemic therapy",
+			"destination": "4.4.3",
+			"how": "title"
+		},
+		{
+			"legacyKey": "step-4/treatment-options/systemic-therapy/health-service-characteristics",
+			"legacyTitle": "Health service characteristics",
+			"destination": "4.8",
+			"how": "title"
+		},
+		{
+			"legacyKey": "step-4/treatment-options/targeted-therapies-and-immunotherapy",
+			"legacyTitle": "4.2.4 Targeted therapies and immunotherapy",
+			"destination": "4.4.3/targeted-therapy",
+			"how": "title"
+		},
+		{
+			"legacyKey": "step-4/treatment-options/emerging-therapies",
+			"legacyTitle": "4.2.5 Emerging therapies",
+			"destination": "4.4",
+			"how": "merged"
+		},
+		{
+			"legacyKey": "step-4/palliative-care",
+			"legacyTitle": "4.3 Palliative care",
+			"destination": "4.4.4",
+			"how": "title"
+		},
+		{
+			"legacyKey": "step-4/palliative-care/more-information",
+			"legacyTitle": "More information",
+			"destination": "4.4.4",
+			"how": "resources"
+		},
+		{
+			"legacyKey": "step-4/research-and-clinical-trials",
+			"legacyTitle": "4.4 Research and clinical trials",
+			"destination": "4.9",
+			"how": "title"
+		},
+		{
+			"legacyKey": "step-4/support-and-communication",
+			"legacyTitle": "4.5 Support and communication",
+			"destination": null,
+			"how": "unplaced",
+			"note": "a container heading with no text of its own; its subsections were placed separately"
+		},
+		{
+			"legacyKey": "step-4/support-and-communication/supportive-care",
+			"legacyTitle": "4.5.1 Supportive care",
+			"destination": "4/supportive-care",
+			"how": "title"
+		},
+		{
+			"legacyKey": "step-4/support-and-communication/rehabilitation",
+			"legacyTitle": "4.5.2 Rehabilitation",
+			"destination": "4/supportive-care",
+			"how": "rule",
+			"note": "standing home for \"Rehabilitation\""
+		},
+		{
+			"legacyKey": "step-4/support-and-communication/communication-with-patients-carers-and-families",
+			"legacyTitle": "4.5.3 Communication with patients, carers and families",
+			"destination": "4/supportive-care",
+			"how": "rule",
+			"note": "standing home for \"Communication with patients, carers and families\""
+		},
+		{
+			"legacyKey": "step-4/support-and-communication/communication-with-the-primary-healthcare-provider",
+			"legacyTitle": "4.5.4 Communication with the primary healthcare provider",
+			"destination": "4/supportive-care",
+			"how": "rule",
+			"note": "standing home for \"Communication with the primary healthcare provider\""
+		},
+		{
+			"legacyKey": "step-4/support-and-communication/communication-with-the-primary-healthcare-provider/more-information",
+			"legacyTitle": "More information",
+			"destination": "4/supportive-care",
+			"how": "resources"
+		},
+		{
+			"legacyKey": "step-5",
+			"legacyTitle": "Step 5: Care after initial treatment and recovery",
+			"destination": "5",
+			"how": "diverged",
+			"note": "the legacy edition's own introduction to Step 5"
+		},
+		{
+			"legacyKey": "step-5/transitioning-from-active-treatment",
+			"legacyTitle": "5.1 Transitioning from active treatment",
+			"destination": "5.1",
+			"how": "title"
+		},
+		{
+			"legacyKey": "step-5/follow-up-care",
+			"legacyTitle": "5.2 Follow-up care",
+			"destination": "5.3.2",
+			"how": "title"
+		},
+		{
+			"legacyKey": "step-5/follow-up-care/more-information",
+			"legacyTitle": "More information",
+			"destination": "5.3.2",
+			"how": "resources"
+		},
+		{
+			"legacyKey": "step-5/follow-up-care/preventing-recurrence",
+			"legacyTitle": "5.2.1 Preventing recurrence",
+			"destination": "5.3.2",
+			"how": "merged"
+		},
+		{
+			"legacyKey": "step-5/research-and-clinical-trials",
+			"legacyTitle": "5.3 Research and clinical trials",
+			"destination": "5.5",
+			"how": "title"
+		},
+		{
+			"legacyKey": "step-5/support-and-communication",
+			"legacyTitle": "5.4 Support and communication",
+			"destination": null,
+			"how": "unplaced",
+			"note": "a container heading with no text of its own; its subsections were placed separately"
+		},
+		{
+			"legacyKey": "step-5/support-and-communication/supportive-care",
+			"legacyTitle": "5.4.1 Supportive care",
+			"destination": "5/supportive-care",
+			"how": "title"
+		},
+		{
+			"legacyKey": "step-5/support-and-communication/rehabilitation-and-recovery",
+			"legacyTitle": "5.4.2 Rehabilitation and recovery",
+			"destination": "5/supportive-care",
+			"how": "rule",
+			"note": "standing home for \"Rehabilitation and recovery\""
+		},
+		{
+			"legacyKey": "step-5/support-and-communication/communication-with-patients-carers-and-families",
+			"legacyTitle": "5.4.3 Communication with patients, carers and families",
+			"destination": "5/supportive-care",
+			"how": "rule",
+			"note": "standing home for \"Communication with patients, carers and families\""
+		},
+		{
+			"legacyKey": "step-5/support-and-communication/communication-with-the-primary-healthcare-provider",
+			"legacyTitle": "5.4.4 Communication with the primary healthcare provider",
+			"destination": "5/supportive-care",
+			"how": "rule",
+			"note": "standing home for \"Communication with the primary healthcare provider\""
+		},
+		{
+			"legacyKey": "step-5/support-and-communication/communication-with-the-primary-healthcare-provider/more-information",
+			"legacyTitle": "More information",
+			"destination": "5/supportive-care",
+			"how": "resources"
+		},
+		{
+			"legacyKey": "step-6",
+			"legacyTitle": "Step 6: Managing recurrent, residual or metastatic disease",
+			"destination": "6",
+			"how": "diverged",
+			"note": "the legacy edition's own introduction to Step 6"
+		},
+		{
+			"legacyKey": "step-6/signs-and-symptoms-of-metastatic-disease",
+			"legacyTitle": "6.1 Signs and symptoms of metastatic disease",
+			"destination": "6.2",
+			"how": "rule",
+			"note": "standing home for \"Signs and symptoms of metastatic disease\""
+		},
+		{
+			"legacyKey": "step-6/managing-metastatic-disease",
+			"legacyTitle": "6.2 Managing metastatic disease",
+			"destination": "6.4",
+			"how": "diverged",
+			"note": "standing home for \"Managing metastatic disease\""
+		},
+		{
+			"legacyKey": "step-6/multidisciplinary-team",
+			"legacyTitle": "6.3 Multidisciplinary team",
+			"destination": "6.4.2",
+			"how": "title"
+		},
+		{
+			"legacyKey": "step-6/treatment",
+			"legacyTitle": "6.4 Treatment",
+			"destination": "6.5",
+			"how": "rule",
+			"note": "standing home for \"Treatment\""
+		},
+		{
+			"legacyKey": "step-6/advance-care-planning",
+			"legacyTitle": "6.5 Advance care planning",
+			"destination": "6.8",
+			"how": "title"
+		},
+		{
+			"legacyKey": "step-6/advance-care-planning/more-information",
+			"legacyTitle": "More information",
+			"destination": "6.8",
+			"how": "resources"
+		},
+		{
+			"legacyKey": "step-6/palliative-care",
+			"legacyTitle": "6.6 Palliative care",
+			"destination": "6.7",
+			"how": "title"
+		},
+		{
+			"legacyKey": "step-6/palliative-care/more-information",
+			"legacyTitle": "More information",
+			"destination": "6.7",
+			"how": "resources"
+		},
+		{
+			"legacyKey": "step-6/research-and-clinical-trials",
+			"legacyTitle": "6.7 Research and clinical trials",
+			"destination": "6.10",
+			"how": "title"
+		},
+		{
+			"legacyKey": "step-6/support-and-communication",
+			"legacyTitle": "6.8 Support and communication",
+			"destination": null,
+			"how": "unplaced",
+			"note": "a container heading with no text of its own; its subsections were placed separately"
+		},
+		{
+			"legacyKey": "step-6/support-and-communication/supportive-care",
+			"legacyTitle": "6.8.1 Supportive care",
+			"destination": "6/supportive-care",
+			"how": "title"
+		},
+		{
+			"legacyKey": "step-6/support-and-communication/rehabilitation",
+			"legacyTitle": "6.8.2 Rehabilitation",
+			"destination": "6/supportive-care",
+			"how": "rule",
+			"note": "standing home for \"Rehabilitation\""
+		},
+		{
+			"legacyKey": "step-6/support-and-communication/communication-with-patients-carers-and-families",
+			"legacyTitle": "6.8.3 Communication with patients, carers and families",
+			"destination": "6/supportive-care",
+			"how": "rule",
+			"note": "standing home for \"Communication with patients, carers and families\""
+		},
+		{
+			"legacyKey": "step-6/support-and-communication/communication-with-patients-carers-and-families/more-information",
+			"legacyTitle": "More information",
+			"destination": "6/supportive-care",
+			"how": "resources"
+		},
+		{
+			"legacyKey": "step-7",
+			"legacyTitle": "Step 7: End-of-life care",
+			"destination": "7",
+			"how": "diverged",
+			"note": "the legacy edition's own introduction to Step 7"
+		},
+		{
+			"legacyKey": "step-7/more-information",
+			"legacyTitle": "More information",
+			"destination": "7",
+			"how": "diverged"
+		},
+		{
+			"legacyKey": "step-7/multidisciplinary-palliative-care",
+			"legacyTitle": "7.1 Multidisciplinary palliative care",
+			"destination": "7.1.3",
+			"how": "title"
+		},
+		{
+			"legacyKey": "step-7/multidisciplinary-palliative-care/more-information",
+			"legacyTitle": "More information",
+			"destination": "7.1.3",
+			"how": "resources"
+		},
+		{
+			"legacyKey": "step-7/research-and-clinical-trials",
+			"legacyTitle": "7.2 Research and clinical trials",
+			"destination": "7.4",
+			"how": "title"
+		},
+		{
+			"legacyKey": "step-7/research-and-clinical-trials/statewide-palliative-care-tele-trial-cluster-queensland",
+			"legacyTitle": "Statewide palliative care tele-trial cluster – Queensland",
+			"destination": "7.4",
+			"how": "merged"
+		},
+		{
+			"legacyKey": "step-7/support-and-communication",
+			"legacyTitle": "7.3 Support and communication",
+			"destination": null,
+			"how": "unplaced",
+			"note": "a container heading with no text of its own; its subsections were placed separately"
+		},
+		{
+			"legacyKey": "step-7/support-and-communication/supportive-care",
+			"legacyTitle": "7.3.1 Supportive care",
+			"destination": "7/supportive-care",
+			"how": "title"
+		},
+		{
+			"legacyKey": "step-7/support-and-communication/communication-with-patients-carers-and-families",
+			"legacyTitle": "7.3.2 Communication with patients, carers and families",
+			"destination": "7/supportive-care",
+			"how": "rule",
+			"note": "standing home for \"Communication with patients, carers and families\""
+		},
+		{
+			"legacyKey": "step-7/support-and-communication/communication-with-the-primary-healthcare-provider",
+			"legacyTitle": "7.3.3 Communication with the primary healthcare provider",
+			"destination": "7/supportive-care",
+			"how": "rule",
+			"note": "standing home for \"Communication with the primary healthcare provider\""
+		},
+		{
+			"legacyKey": "step-7/support-and-communication/communication-with-the-primary-healthcare-provider/more-information",
+			"legacyTitle": "More information",
+			"destination": "7/supportive-care",
+			"how": "resources"
+		},
+		{
+			"legacyKey": "summary",
+			"legacyTitle": "Summary",
+			"destination": "quick-reference-guide/the-published-guides-introduction",
+			"how": "guide"
+		},
+		{
+			"legacyKey": "summary/step-1",
+			"legacyTitle": "Step 1: Prevention and early detection",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-1-prevention-screening-and-early-detection",
+			"how": "diverged"
+		},
+		{
+			"legacyKey": "summary/step-1/prevention",
+			"legacyTitle": "Prevention",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-1-prevention-screening-and-early-detection/prevention",
+			"how": "diverged"
+		},
+		{
+			"legacyKey": "summary/step-1/risk-factors",
+			"legacyTitle": "Risk factors",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-1-prevention-screening-and-early-detection/prevention/risk-factors",
+			"how": "guide"
+		},
+		{
+			"legacyKey": "summary/step-1/early-detection",
+			"legacyTitle": "Early detection",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-1-prevention-screening-and-early-detection/screening-and-early-detection",
+			"how": "diverged"
+		},
+		{
+			"legacyKey": "summary/step-1/screening",
+			"legacyTitle": "Screening",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-1-prevention-screening-and-early-detection/screening-and-early-detection/screening-and-surveillance",
+			"how": "guide"
+		},
+		{
+			"legacyKey": "summary/step-1/checklist",
+			"legacyTitle": "Checklist",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-1-prevention-screening-and-early-detection/checklist",
+			"how": "guide"
+		},
+		{
+			"legacyKey": "summary/step-1/screening-recommendations",
+			"legacyTitle": "Screening recommendations",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-1-prevention-screening-and-early-detection/screening-recommendations",
+			"how": "guide"
+		},
+		{
+			"legacyKey": "summary/step-2",
+			"legacyTitle": "Step 2: Presentation, initial investigations and referral",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-2-presentation-initial-investigations-and-referral",
+			"how": "diverged"
+		},
+		{
+			"legacyKey": "summary/step-2/referral-options",
+			"legacyTitle": "Referral options",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-2-presentation-initial-investigations-and-referral/referral",
+			"how": "guide"
+		},
+		{
+			"legacyKey": "summary/step-2/checklist",
+			"legacyTitle": "Checklist",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-2-presentation-initial-investigations-and-referral/checklist",
+			"how": "guide"
+		},
+		{
+			"legacyKey": "summary/step-2/timeframe",
+			"legacyTitle": "Timeframe",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-2-presentation-initial-investigations-and-referral/timeframes",
+			"how": "guide"
+		},
+		{
+			"legacyKey": "summary/step-2/communication",
+			"legacyTitle": "Communication",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-2-presentation-initial-investigations-and-referral/communication",
+			"how": "guide"
+		},
+		{
+			"legacyKey": "summary/step-2/timeframe-2",
+			"legacyTitle": "Timeframe",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-2-presentation-initial-investigations-and-referral/timeframes",
+			"how": "guide"
+		},
+		{
+			"legacyKey": "summary/step-3",
+			"legacyTitle": "Step 3: Diagnosis, staging and treatment planning",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-3-diagnosis-staging-and-treatment-planning",
+			"how": "diverged"
+		},
+		{
+			"legacyKey": "summary/step-3/diagnosis-and-staging",
+			"legacyTitle": "Diagnosis and staging",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-3-diagnosis-staging-and-treatment-planning/diagnosis",
+			"how": "guide"
+		},
+		{
+			"legacyKey": "summary/step-3/genetic-testing-molecular-profiling-and-pharmacogenetics",
+			"legacyTitle": "Genetic testing, molecular profiling and pharmacogenetics",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-3-diagnosis-staging-and-treatment-planning/genetic-or-genomic-testing",
+			"how": "guide"
+		},
+		{
+			"legacyKey": "summary/step-3/checklist",
+			"legacyTitle": "Checklist",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-3-diagnosis-staging-and-treatment-planning/checklist",
+			"how": "guide"
+		},
+		{
+			"legacyKey": "summary/step-3/treatment-planning",
+			"legacyTitle": "Treatment planning",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-3-diagnosis-staging-and-treatment-planning/treatment-planning",
+			"how": "guide"
+		},
+		{
+			"legacyKey": "summary/step-3/research-and-clinical-trials",
+			"legacyTitle": "Research and clinical trials",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-3-diagnosis-staging-and-treatment-planning/research-and-clinical-trials",
+			"how": "guide"
+		},
+		{
+			"legacyKey": "summary/step-3/communication",
+			"legacyTitle": "Communication",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-3-diagnosis-staging-and-treatment-planning/communication",
+			"how": "guide"
+		},
+		{
+			"legacyKey": "summary/step-4",
+			"legacyTitle": "Step 4: Treatment",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-4-treatment",
+			"how": "diverged"
+		},
+		{
+			"legacyKey": "summary/step-4/establish-intent-of-treatment",
+			"legacyTitle": "Establish intent of treatment",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-4-treatment/establish-intent-of-treatment",
+			"how": "guide"
+		},
+		{
+			"legacyKey": "summary/step-4/checklist",
+			"legacyTitle": "Checklist",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-4-treatment/checklist",
+			"how": "guide"
+		},
+		{
+			"legacyKey": "summary/step-4/surgery",
+			"legacyTitle": "Surgery",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-4-treatment/surgery",
+			"how": "guide"
+		},
+		{
+			"legacyKey": "summary/step-4/radiation-therapy",
+			"legacyTitle": "Radiation therapy",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-4-treatment/radiation-therapy",
+			"how": "guide"
+		},
+		{
+			"legacyKey": "summary/step-4/systemic-therapy",
+			"legacyTitle": "Systemic therapy",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-4-treatment/systemic-therapy",
+			"how": "guide"
+		},
+		{
+			"legacyKey": "summary/step-4/targeted-therapies-and-immunotherapy",
+			"legacyTitle": "Targeted therapies and immunotherapy",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-4-treatment/targeted-therapies-and-immunotherapy",
+			"how": "guide"
+		},
+		{
+			"legacyKey": "summary/step-4/emerging-therapies",
+			"legacyTitle": "Emerging therapies",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-4-treatment/emerging-therapies",
+			"how": "guide"
+		},
+		{
+			"legacyKey": "summary/step-4/checklist-2",
+			"legacyTitle": "Checklist",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-4-treatment/checklist",
+			"how": "guide"
+		},
+		{
+			"legacyKey": "summary/step-4/timeframe",
+			"legacyTitle": "Timeframe",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-4-treatment/timeframes",
+			"how": "guide"
+		},
+		{
+			"legacyKey": "summary/step-4/palliative-care",
+			"legacyTitle": "Palliative care",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-4-treatment/palliative-care",
+			"how": "guide"
+		},
+		{
+			"legacyKey": "summary/step-4/communication",
+			"legacyTitle": "Communication",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-4-treatment/communication",
+			"how": "guide"
+		},
+		{
+			"legacyKey": "summary/step-5",
+			"legacyTitle": "Step 5: Care after initial treatment and recovery",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-5-care-after-initial-treatment-and-recovery",
+			"how": "diverged"
+		},
+		{
+			"legacyKey": "summary/step-5/checklist",
+			"legacyTitle": "Checklist",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-5-care-after-initial-treatment-and-recovery/checklist",
+			"how": "guide"
+		},
+		{
+			"legacyKey": "summary/step-5/communication",
+			"legacyTitle": "Communication",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-5-care-after-initial-treatment-and-recovery/communication",
+			"how": "guide"
+		},
+		{
+			"legacyKey": "summary/step-5/supportive-care",
+			"legacyTitle": "Supportive care",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-5-care-after-initial-treatment-and-recovery/supportive-care",
+			"how": "guide"
+		},
+		{
+			"legacyKey": "summary/step-5/checklist-2",
+			"legacyTitle": "Checklist",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-5-care-after-initial-treatment-and-recovery/checklist",
+			"how": "guide"
+		},
+		{
+			"legacyKey": "summary/step-6",
+			"legacyTitle": "Step 6: Managing recurrent, residual or metastatic disease",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-6-managing-advanced-or-metastatic-cancer",
+			"how": "diverged"
+		},
+		{
+			"legacyKey": "summary/step-6/detection",
+			"legacyTitle": "Detection",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-6-managing-advanced-or-metastatic-cancer/detection",
+			"how": "guide"
+		},
+		{
+			"legacyKey": "summary/step-6/treatment",
+			"legacyTitle": "Treatment",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-6-managing-advanced-or-metastatic-cancer/treatment",
+			"how": "guide"
+		},
+		{
+			"legacyKey": "summary/step-6/advance-care-planning",
+			"legacyTitle": "Advance care planning",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-6-managing-advanced-or-metastatic-cancer/advance-care-planning",
+			"how": "guide"
+		},
+		{
+			"legacyKey": "summary/step-6/survivorship-and-palliative-care",
+			"legacyTitle": "Survivorship and palliative care",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-6-managing-advanced-or-metastatic-cancer/palliative-care",
+			"how": "guide"
+		},
+		{
+			"legacyKey": "summary/step-6/communication",
+			"legacyTitle": "Communication",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-6-managing-advanced-or-metastatic-cancer/communication",
+			"how": "guide"
+		},
+		{
+			"legacyKey": "summary/step-6/checklist",
+			"legacyTitle": "Checklist",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-6-managing-advanced-or-metastatic-cancer/checklist",
+			"how": "guide"
+		},
+		{
+			"legacyKey": "summary/step-7",
+			"legacyTitle": "Step 7: End-of-life care",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-7-end-of-life-care",
+			"how": "guide"
+		},
+		{
+			"legacyKey": "summary/step-7/palliative-care",
+			"legacyTitle": "Palliative care",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-7-end-of-life-care/palliative-care",
+			"how": "guide"
+		},
+		{
+			"legacyKey": "summary/step-7/communication",
+			"legacyTitle": "Communication",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-7-end-of-life-care/communication",
+			"how": "guide"
+		},
+		{
+			"legacyKey": "summary/step-7/checklist",
+			"legacyTitle": "Checklist",
+			"destination": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-7-end-of-life-care/checklist",
+			"how": "guide"
+		},
+		{
+			"legacyKey": "front-matter",
+			"legacyTitle": "Front matter",
+			"destination": "x-edition",
+			"how": "rule"
+		},
+		{
+			"legacyKey": "acknowledgement",
+			"legacyTitle": "Statement of acknowledgement",
+			"destination": "preface/statement-of-acknowledgement",
+			"how": "diverged"
+		},
+		{
+			"legacyKey": "isbn",
+			"legacyTitle": "Publication details",
+			"destination": "preface/publication-details",
+			"how": "rule"
+		},
+		{
+			"legacyKey": "contents",
+			"legacyTitle": "Contents",
+			"destination": null,
+			"how": "derived"
+		},
+		{
+			"legacyKey": "welcome-and-introduction",
+			"legacyTitle": "Welcome and introduction",
+			"destination": "preface",
+			"how": "diverged"
+		},
+		{
+			"legacyKey": "welcome-and-introduction/carmel-okane",
+			"legacyTitle": "Carmel O’Kane",
+			"destination": "preface",
+			"how": "diverged"
+		},
+		{
+			"legacyKey": "intent",
+			"legacyTitle": "Intent of the optimal care pathways",
+			"destination": "about-optimal-care-pathways/intent-of-the-optimal-care-pathways",
+			"how": "diverged"
+		},
+		{
+			"legacyKey": "resources",
+			"legacyTitle": "Optimal care pathway resources",
+			"destination": "about-optimal-care-pathways/intent-of-the-optimal-care-pathways",
+			"how": "diverged"
+		},
+		{
+			"legacyKey": "intent/context",
+			"legacyTitle": "Context",
+			"destination": "about-optimal-care-pathways/intent-of-the-optimal-care-pathways",
+			"how": "diverged"
+		},
+		{
+			"legacyKey": "principles-intro",
+			"legacyTitle": "Principles of the optimal care pathway",
+			"destination": "principles-for-optimal-cancer-care",
+			"how": "diverged"
+		},
+		{
+			"legacyKey": "principle-1",
+			"legacyTitle": "Principle 1: Patient-centred care",
+			"destination": "population-based-considerations-for-the-principles-for-optimal/person-centred-care",
+			"how": "proposed"
+		},
+		{
+			"legacyKey": "principle-1/informed-choice-and-consent",
+			"legacyTitle": "Informed choice and consent",
+			"destination": "population-based-considerations-for-the-principles-for-optimal/person-centred-care",
+			"how": "merged"
+		},
+		{
+			"legacyKey": "principle-1/referral-choices-and-informed-financial-consent",
+			"legacyTitle": "Referral choices and informed financial consent",
+			"destination": "population-based-considerations-for-the-principles-for-optimal/person-centred-care",
+			"how": "merged"
+		},
+		{
+			"legacyKey": "principle-1/intersectionality",
+			"legacyTitle": "Intersectionality",
+			"destination": "population-based-considerations-for-the-principles-for-optimal/person-centred-care",
+			"how": "merged"
+		},
+		{
+			"legacyKey": "principle-1/shared-care",
+			"legacyTitle": "Shared care",
+			"destination": "population-based-considerations-for-the-principles-for-optimal/person-centred-care",
+			"how": "merged"
+		},
+		{
+			"legacyKey": "principle-2",
+			"legacyTitle": "Principle 2: Safe and quality care",
+			"destination": "population-based-considerations-for-the-principles-for-optimal/safe-and-quality-care",
+			"how": "proposed"
+		},
+		{
+			"legacyKey": "principle-2/patient-reported-experience-and-outcome-measures",
+			"legacyTitle": "Patient-reported experience and outcome measures",
+			"destination": "population-based-considerations-for-the-principles-for-optimal/safe-and-quality-care",
+			"how": "merged"
+		},
+		{
+			"legacyKey": "principle-3",
+			"legacyTitle": "Principle 3: Multidisciplinary care",
+			"destination": "population-based-considerations-for-the-principles-for-optimal/multidisciplinary-care",
+			"how": "proposed"
+		},
+		{
+			"legacyKey": "principle-4",
+			"legacyTitle": "Principle 4: Supportive care",
+			"destination": "population-based-considerations-for-the-principles-for-optimal/supportive-care",
+			"how": "proposed"
+		},
+		{
+			"legacyKey": "principle-4/more-information",
+			"legacyTitle": "More information",
+			"destination": "population-based-considerations-for-the-principles-for-optimal/supportive-care",
+			"how": "merged"
+		},
+		{
+			"legacyKey": "principle-4/key-review-points",
+			"legacyTitle": "Key review points",
+			"destination": "population-based-considerations-for-the-principles-for-optimal/supportive-care",
+			"how": "merged"
+		},
+		{
+			"legacyKey": "principle-5",
+			"legacyTitle": "Principle 5: Care coordination",
+			"destination": "population-based-considerations-for-the-principles-for-optimal/navigation-and-care-coordination",
+			"how": "proposed"
+		},
+		{
+			"legacyKey": "principle-5/intake-cancer-nurse-coordinators-bendigo-health-regional-cancer",
+			"legacyTitle": "Intake cancer nurse coordinators – Bendigo Health, Regional Cancer Centre, Victoria",
+			"destination": "population-based-considerations-for-the-principles-for-optimal/navigation-and-care-coordination",
+			"how": "merged"
+		},
+		{
+			"legacyKey": "principle-6",
+			"legacyTitle": "Principle 6: Communication",
+			"destination": "population-based-considerations-for-the-principles-for-optimal/communication",
+			"how": "proposed"
+		},
+		{
+			"legacyKey": "principle-7",
+			"legacyTitle": "Principle 7: Research and clinical trials",
+			"destination": "population-based-considerations-for-the-principles-for-optimal/research-and-clinical-trials",
+			"how": "proposed"
+		},
+		{
+			"legacyKey": "principle-7/barriers-facing-regional-rural-and-remote-australians",
+			"legacyTitle": "Barriers facing regional, rural and remote Australians",
+			"destination": "population-based-considerations-for-the-principles-for-optimal/research-and-clinical-trials",
+			"how": "merged"
+		},
+		{
+			"legacyKey": "principle-7/tele-trials",
+			"legacyTitle": "Tele-trials",
+			"destination": "population-based-considerations-for-the-principles-for-optimal/research-and-clinical-trials",
+			"how": "merged"
+		},
+		{
+			"legacyKey": "principle-7/clinical-trial-networks",
+			"legacyTitle": "Clinical trial networks",
+			"destination": "population-based-considerations-for-the-principles-for-optimal/research-and-clinical-trials",
+			"how": "merged"
+		},
+		{
+			"legacyKey": "principle-7/education-and-training",
+			"legacyTitle": "Education and training",
+			"destination": "population-based-considerations-for-the-principles-for-optimal/research-and-clinical-trials",
+			"how": "merged"
+		},
+		{
+			"legacyKey": "principles-intro/delivering-optimal-care-for-people-living-in-rural-and-remote",
+			"legacyTitle": "Delivering optimal care for people living in rural and remote areas – further considerations",
+			"destination": "population-based-considerations-for-the-principles-for-optimal/delivering-optimal-care-for-people-living-in-rural-and-remote",
+			"how": "unplaced"
+		},
+		{
+			"legacyKey": "principles-intro/delivering-optimal-care-for-people-living-in-rural-and-remote/tele-oncology",
+			"legacyTitle": "Tele-oncology",
+			"destination": "population-based-considerations-for-the-principles-for-optimal/delivering-optimal-care-for-people-living-in-rural-and-remote",
+			"how": "merged"
+		},
+		{
+			"legacyKey": "principles-intro/delivering-optimal-care-for-people-living-in-rural-and-remote/patient-assisted-travel-schemes",
+			"legacyTitle": "Patient-assisted travel schemes",
+			"destination": "population-based-considerations-for-the-principles-for-optimal/delivering-optimal-care-for-people-living-in-rural-and-remote",
+			"how": "merged"
+		},
+		{
+			"legacyKey": "principles-intro/delivering-optimal-care-for-people-living-in-rural-and-remote/referral-for-rural-and-remote-health-care",
+			"legacyTitle": "Referral for rural and remote health care",
+			"destination": "population-based-considerations-for-the-principles-for-optimal/delivering-optimal-care-for-people-living-in-rural-and-remote",
+			"how": "merged"
+		},
+		{
+			"legacyKey": "principles-intro/delivering-optimal-care-for-people-living-in-rural-and-remote/patient-and-health-providers-confidentiality",
+			"legacyTitle": "Patient and health providers’ confidentiality",
+			"destination": "population-based-considerations-for-the-principles-for-optimal/delivering-optimal-care-for-people-living-in-rural-and-remote",
+			"how": "merged"
+		},
+		{
+			"legacyKey": "contributors",
+			"legacyTitle": "Contributors and reviewers",
+			"destination": "contributors-and-reviewers",
+			"how": "diverged"
+		},
+		{
+			"legacyKey": "contributors/optimal-care-pathway-steering-committee",
+			"legacyTitle": "Optimal Care Pathway Steering Committee",
+			"destination": "contributors-and-reviewers",
+			"how": "diverged"
+		},
+		{
+			"legacyKey": "contributors/external-expert-contributors",
+			"legacyTitle": "External Expert Contributors",
+			"destination": "contributors-and-reviewers",
+			"how": "diverged"
+		},
+		{
+			"legacyKey": "contributors/external-collaborators",
+			"legacyTitle": "External collaborators",
+			"destination": "contributors-and-reviewers",
+			"how": "diverged"
+		},
+		{
+			"legacyKey": "contributors/medical-colleges-and-peak-organisations",
+			"legacyTitle": "Medical colleges and peak organisations",
+			"destination": "contributors-and-reviewers",
+			"how": "diverged"
+		},
+		{
+			"legacyKey": "contributors/invited-to-provide-feedback",
+			"legacyTitle": "invited to provide feedback",
+			"destination": "contributors-and-reviewers",
+			"how": "diverged"
+		},
+		{
+			"legacyKey": "appendix-a",
+			"legacyTitle": "Appendix A: Supportive care domains",
+			"destination": "find-out-more/appendix-a-supportive-care-domains",
+			"how": "proposed"
+		},
+		{
+			"legacyKey": "appendix-b",
+			"legacyTitle": "Appendix B: Psychological needs",
+			"destination": "find-out-more/appendix-b-psychological-needs",
+			"how": "proposed"
+		},
+		{
+			"legacyKey": "appendix-c",
+			"legacyTitle": "Appendix C: Special population groups",
+			"destination": "find-out-more/appendix-c-special-population-groups",
+			"how": "proposed"
+		},
+		{
+			"legacyKey": "appendix-c/aboriginal-and-torres-strait-islander-people",
+			"legacyTitle": "Aboriginal and Torres Strait Islander people",
+			"destination": "find-out-more/appendix-c-special-population-groups",
+			"how": "merged"
+		},
+		{
+			"legacyKey": "appendix-c/people-from-culturally-and-linguistically-diverse-backgrounds",
+			"legacyTitle": "People from culturally and linguistically diverse backgrounds",
+			"destination": "find-out-more/appendix-c-special-population-groups",
+			"how": "merged"
+		},
+		{
+			"legacyKey": "appendix-c/people-living-with-disability",
+			"legacyTitle": "People living with disability",
+			"destination": "find-out-more/appendix-c-special-population-groups",
+			"how": "merged"
+		},
+		{
+			"legacyKey": "appendix-c/people-living-with-disability/more-information",
+			"legacyTitle": "More information",
+			"destination": "find-out-more/appendix-c-special-population-groups",
+			"how": "merged"
+		},
+		{
+			"legacyKey": "appendix-c/older-adults",
+			"legacyTitle": "Older adults",
+			"destination": "find-out-more/appendix-c-special-population-groups",
+			"how": "merged"
+		},
+		{
+			"legacyKey": "appendix-c/adolescents-and-young-adults",
+			"legacyTitle": "Adolescents and young adults",
+			"destination": "find-out-more/appendix-c-special-population-groups",
+			"how": "merged"
+		},
+		{
+			"legacyKey": "appendix-c/people-in-lower-socioeconomic-groups",
+			"legacyTitle": "People in lower socioeconomic groups",
+			"destination": "find-out-more/appendix-c-special-population-groups",
+			"how": "merged"
+		},
+		{
+			"legacyKey": "appendix-c/people-living-with-a-mental-illness",
+			"legacyTitle": "People living with a mental illness",
+			"destination": "find-out-more/appendix-c-special-population-groups",
+			"how": "merged"
+		},
+		{
+			"legacyKey": "appendix-c/lesbian-gay-bisexual-transgender-intersex-queer-and-asexual",
+			"legacyTitle": "Lesbian, gay, bisexual, transgender, intersex, queer and asexual (LGBTIQA+) people",
+			"destination": "find-out-more/appendix-c-special-population-groups",
+			"how": "merged"
+		},
+		{
+			"legacyKey": "appendix-d",
+			"legacyTitle": "Appendix D: Complementary therapies",
+			"destination": "find-out-more/appendix-d-complementary-therapies",
+			"how": "proposed"
+		},
+		{
+			"legacyKey": "appendix-d/more-information",
+			"legacyTitle": "More information",
+			"destination": "find-out-more/appendix-d-complementary-therapies",
+			"how": "merged"
+		},
+		{
+			"legacyKey": "appendix-e",
+			"legacyTitle": "Appendix E: Members of the multidisciplinary team",
+			"destination": "find-out-more/appendix-e-members-of-the-multidisciplinary-team",
+			"how": "proposed"
+		},
+		{
+			"legacyKey": "resource-list",
+			"legacyTitle": "Resource list",
+			"destination": "find-out-more/resource-list",
+			"how": "proposed"
+		},
+		{
+			"legacyKey": "resource-list/for-patients-families-and-carers",
+			"legacyTitle": "For patients, families and carers",
+			"destination": "find-out-more/resource-list",
+			"how": "merged"
+		},
+		{
+			"legacyKey": "resource-list/for-patients-families-and-carers/advance-care-planning-australia",
+			"legacyTitle": "Advance Care Planning Australia",
+			"destination": "find-out-more/resource-list",
+			"how": "merged"
+		},
+		{
+			"legacyKey": "resource-list/for-patients-families-and-carers/australian-cancer-survivorship-centre",
+			"legacyTitle": "Australian Cancer Survivorship Centre",
+			"destination": "find-out-more/resource-list",
+			"how": "merged"
+		},
+		{
+			"legacyKey": "resource-list/for-patients-families-and-carers/australian-commission-on-safety-and-quality-in-health-care",
+			"legacyTitle": "Australian Commission on Safety and Quality in Health Care",
+			"destination": "find-out-more/resource-list",
+			"how": "merged"
+		},
+		{
+			"legacyKey": "resource-list/for-patients-families-and-carers/beyond-blue",
+			"legacyTitle": "Beyond Blue",
+			"destination": "find-out-more/resource-list",
+			"how": "merged"
+		},
+		{
+			"legacyKey": "resource-list/for-patients-families-and-carers/carer-gateway",
+			"legacyTitle": "Carer Gateway",
+			"destination": "find-out-more/resource-list",
+			"how": "merged"
+		},
+		{
+			"legacyKey": "resource-list/for-patients-families-and-carers/carer-help",
+			"legacyTitle": "Carer Help",
+			"destination": "find-out-more/resource-list",
+			"how": "merged"
+		},
+		{
+			"legacyKey": "resource-list/for-patients-families-and-carers/cancer-hub",
+			"legacyTitle": "Cancer Hub",
+			"destination": "find-out-more/resource-list",
+			"how": "merged"
+		},
+		{
+			"legacyKey": "resource-list/for-patients-families-and-carers/cancer-councils-cancer-information-and-support-service",
+			"legacyTitle": "Cancer Council’s Cancer Information and Support Service",
+			"destination": "find-out-more/resource-list",
+			"how": "merged"
+		},
+		{
+			"legacyKey": "resource-list/for-patients-families-and-carers/cancer-councils-cancer-connect",
+			"legacyTitle": "Cancer Council’s Cancer Connect",
+			"destination": "find-out-more/resource-list",
+			"how": "merged"
+		},
+		{
+			"legacyKey": "resource-list/for-patients-families-and-carers/canteen",
+			"legacyTitle": "Canteen",
+			"destination": "find-out-more/resource-list",
+			"how": "merged"
+		},
+		{
+			"legacyKey": "resource-list/for-patients-families-and-carers/clinical-trial-information",
+			"legacyTitle": "Clinical trial information",
+			"destination": "find-out-more/resource-list",
+			"how": "merged"
+		},
+		{
+			"legacyKey": "resource-list/for-patients-families-and-carers/caneat-pathway",
+			"legacyTitle": "CanEAT pathway",
+			"destination": "find-out-more/resource-list",
+			"how": "merged"
+		},
+		{
+			"legacyKey": "resource-list/for-patients-families-and-carers/gather-my-crew",
+			"legacyTitle": "Gather my Crew",
+			"destination": "find-out-more/resource-list",
+			"how": "merged"
+		},
+		{
+			"legacyKey": "resource-list/for-patients-families-and-carers/guides-to-best-cancer-care",
+			"legacyTitle": "Guides to best cancer care",
+			"destination": "find-out-more/resource-list",
+			"how": "merged"
+		},
+		{
+			"legacyKey": "resource-list/for-patients-families-and-carers/look-good-feel-better",
+			"legacyTitle": "Look Good, Feel Better",
+			"destination": "find-out-more/resource-list",
+			"how": "merged"
+		},
+		{
+			"legacyKey": "resource-list/for-patients-families-and-carers/palliative-care-australia",
+			"legacyTitle": "Palliative Care Australia",
+			"destination": "find-out-more/resource-list",
+			"how": "merged"
+		},
+		{
+			"legacyKey": "resource-list/for-patients-families-and-carers/quitline",
+			"legacyTitle": "Quitline",
+			"destination": "find-out-more/resource-list",
+			"how": "merged"
+		},
+		{
+			"legacyKey": "resource-list/for-patients-families-and-carers/wecan",
+			"legacyTitle": "WeCan",
+			"destination": "find-out-more/resource-list",
+			"how": "merged"
+		},
+		{
+			"legacyKey": "resource-list/for-health-providers",
+			"legacyTitle": "For health providers",
+			"destination": "find-out-more/resource-list",
+			"how": "merged"
+		},
+		{
+			"legacyKey": "resource-list/for-health-providers/angel-flight",
+			"legacyTitle": "Angel Flight",
+			"destination": "find-out-more/resource-list",
+			"how": "merged"
+		},
+		{
+			"legacyKey": "resource-list/for-health-providers/australian-cancer-survivorship-centre",
+			"legacyTitle": "Australian Cancer Survivorship Centre",
+			"destination": "find-out-more/resource-list",
+			"how": "merged"
+		},
+		{
+			"legacyKey": "resource-list/for-health-providers/australian-commission-on-safety-and-quality-in-healthcare",
+			"legacyTitle": "Australian Commission on Safety and Quality in Healthcare",
+			"destination": "find-out-more/resource-list",
+			"how": "merged"
+		},
+		{
+			"legacyKey": "resource-list/for-health-providers/cancer-council-australia",
+			"legacyTitle": "Cancer Council Australia",
+			"destination": "find-out-more/resource-list",
+			"how": "merged"
+		},
+		{
+			"legacyKey": "resource-list/for-health-providers/caneat-pathway",
+			"legacyTitle": "CanEAT pathway",
+			"destination": "find-out-more/resource-list",
+			"how": "merged"
+		},
+		{
+			"legacyKey": "resource-list/for-health-providers/caring-home",
+			"legacyTitle": "caring@home",
+			"destination": "find-out-more/resource-list",
+			"how": "merged"
+		},
+		{
+			"legacyKey": "resource-list/for-health-providers/clinical-oncology-society-of-australia-guidelines",
+			"legacyTitle": "Clinical Oncology Society of Australia Guidelines",
+			"destination": "find-out-more/resource-list",
+			"how": "merged"
+		},
+		{
+			"legacyKey": "resource-list/for-health-providers/eviq",
+			"legacyTitle": "eviQ",
+			"destination": "find-out-more/resource-list",
+			"how": "merged"
+		},
+		{
+			"legacyKey": "resource-list/for-health-providers/national-health-and-medical-research-council",
+			"legacyTitle": "National Health and Medical Research Council",
+			"destination": "find-out-more/resource-list",
+			"how": "merged"
+		},
+		{
+			"legacyKey": "resource-list/for-health-providers/royal-flying-doctor-service",
+			"legacyTitle": "Royal Flying Doctor Service",
+			"destination": "find-out-more/resource-list",
+			"how": "merged"
+		},
+		{
+			"legacyKey": "glossary",
+			"legacyTitle": "Glossary",
+			"destination": "find-out-more/glossary",
+			"how": "proposed"
+		},
+		{
+			"legacyKey": "references",
+			"legacyTitle": "References",
+			"destination": "references",
+			"how": "provenance"
+		}
+	],
+	"citations": {
+		"matched": 822,
+		"unmatched": [],
+		"byName": []
+	},
+	"timeframes": {
+		"figureRows": 0,
+		"boxes": 2,
+		"rows": []
+	},
+	"checkItems": 46,
+	"notedSections": [
+		{
+			"address": "population-based-considerations-for-the-principles-for-optimal/person-centred-care",
+			"title": "Person-centred care",
+			"note": "proposed: holds the legacy \"Principle 1: Patient-centred care\" as this population’s considerations for the principle; check it belongs here"
+		},
+		{
+			"address": "population-based-considerations-for-the-principles-for-optimal/safe-and-quality-care",
+			"title": "Safe and quality care",
+			"note": "proposed: holds the legacy \"Principle 2: Safe and quality care\" as this population’s considerations for the principle; check it belongs here"
+		},
+		{
+			"address": "population-based-considerations-for-the-principles-for-optimal/multidisciplinary-care",
+			"title": "Multidisciplinary care",
+			"note": "proposed: holds the legacy \"Principle 3: Multidisciplinary care\" as this population’s considerations for the principle; check it belongs here"
+		},
+		{
+			"address": "population-based-considerations-for-the-principles-for-optimal/supportive-care",
+			"title": "Supportive care",
+			"note": "proposed: holds the legacy \"Principle 4: Supportive care\" as this population’s considerations for the principle; check it belongs here"
+		},
+		{
+			"address": "population-based-considerations-for-the-principles-for-optimal/navigation-and-care-coordination",
+			"title": "Navigation and care coordination",
+			"note": "proposed: holds the legacy \"Principle 5: Care coordination\" as this population’s considerations for the principle; check it belongs here"
+		},
+		{
+			"address": "population-based-considerations-for-the-principles-for-optimal/communication",
+			"title": "Communication",
+			"note": "proposed: holds the legacy \"Principle 6: Communication\" as this population’s considerations for the principle; check it belongs here"
+		},
+		{
+			"address": "population-based-considerations-for-the-principles-for-optimal/research-and-clinical-trials",
+			"title": "Research and clinical trials",
+			"note": "proposed: holds the legacy \"Principle 7: Research and clinical trials\" as this population’s considerations for the principle; check it belongs here"
+		},
+		{
+			"address": "about-this-population-group/overview-of-the-population",
+			"title": "Overview of the population",
+			"note": "proposed: holds the legacy pathway’s opening text; check it is about overview of the population"
+		},
+		{
+			"address": "quick-reference-guide/the-published-guides-introduction",
+			"title": "The published guide’s introduction",
+			"note": "proposed: the published guide’s own introduction, which the guide template replaces with its own; keep what still holds in the guide’s introduction, then remove this"
+		},
+		{
+			"address": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-1-prevention-screening-and-early-detection/checklist",
+			"title": "Checklist",
+			"note": "proposed: the published guide’s “Checklist” for Step 1, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
+		},
+		{
+			"address": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-1-prevention-screening-and-early-detection/screening-recommendations",
+			"title": "Screening recommendations",
+			"note": "proposed: the published guide’s “Screening recommendations” for Step 1, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
+		},
+		{
+			"address": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-2-presentation-initial-investigations-and-referral/checklist",
+			"title": "Checklist",
+			"note": "proposed: the published guide’s “Checklist” for Step 2, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
+		},
+		{
+			"address": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-2-presentation-initial-investigations-and-referral/communication",
+			"title": "Communication",
+			"note": "proposed: the published guide’s “Communication” for Step 2, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
+		},
+		{
+			"address": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-3-diagnosis-staging-and-treatment-planning/checklist",
+			"title": "Checklist",
+			"note": "proposed: the published guide’s “Checklist” for Step 3, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
+		},
+		{
+			"address": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-3-diagnosis-staging-and-treatment-planning/treatment-planning",
+			"title": "Treatment planning",
+			"note": "proposed: the published guide’s “Treatment planning” for Step 3, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
+		},
+		{
+			"address": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-3-diagnosis-staging-and-treatment-planning/research-and-clinical-trials",
+			"title": "Research and clinical trials",
+			"note": "proposed: the published guide’s “Research and clinical trials” for Step 3, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
+		},
+		{
+			"address": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-3-diagnosis-staging-and-treatment-planning/communication",
+			"title": "Communication",
+			"note": "proposed: the published guide’s “Communication” for Step 3, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
+		},
+		{
+			"address": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-4-treatment/establish-intent-of-treatment",
+			"title": "Establish intent of treatment",
+			"note": "proposed: the published guide’s “Establish intent of treatment” for Step 4, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
+		},
+		{
+			"address": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-4-treatment/checklist",
+			"title": "Checklist",
+			"note": "proposed: the published guide’s “Checklist” for Step 4, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
+		},
+		{
+			"address": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-4-treatment/surgery",
+			"title": "Surgery",
+			"note": "proposed: the published guide’s “Surgery” for Step 4, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
+		},
+		{
+			"address": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-4-treatment/radiation-therapy",
+			"title": "Radiation therapy",
+			"note": "proposed: the published guide’s “Radiation therapy” for Step 4, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
+		},
+		{
+			"address": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-4-treatment/systemic-therapy",
+			"title": "Systemic therapy",
+			"note": "proposed: the published guide’s “Systemic therapy” for Step 4, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
+		},
+		{
+			"address": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-4-treatment/targeted-therapies-and-immunotherapy",
+			"title": "Targeted therapies and immunotherapy",
+			"note": "proposed: the published guide’s “Targeted therapies and immunotherapy” for Step 4, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
+		},
+		{
+			"address": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-4-treatment/emerging-therapies",
+			"title": "Emerging therapies",
+			"note": "proposed: the published guide’s “Emerging therapies” for Step 4, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
+		},
+		{
+			"address": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-4-treatment/palliative-care",
+			"title": "Palliative care",
+			"note": "proposed: the published guide’s “Palliative care” for Step 4, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
+		},
+		{
+			"address": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-4-treatment/communication",
+			"title": "Communication",
+			"note": "proposed: the published guide’s “Communication” for Step 4, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
+		},
+		{
+			"address": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-5-care-after-initial-treatment-and-recovery/checklist",
+			"title": "Checklist",
+			"note": "proposed: the published guide’s “Checklist” for Step 5, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
+		},
+		{
+			"address": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-5-care-after-initial-treatment-and-recovery/communication",
+			"title": "Communication",
+			"note": "proposed: the published guide’s “Communication” for Step 5, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
+		},
+		{
+			"address": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-5-care-after-initial-treatment-and-recovery/supportive-care",
+			"title": "Supportive care",
+			"note": "proposed: the published guide’s “Supportive care” for Step 5, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
+		},
+		{
+			"address": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-6-managing-advanced-or-metastatic-cancer/communication",
+			"title": "Communication",
+			"note": "proposed: the published guide’s “Communication” for Step 6, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
+		},
+		{
+			"address": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-6-managing-advanced-or-metastatic-cancer/checklist",
+			"title": "Checklist",
+			"note": "proposed: the published guide’s “Checklist” for Step 6, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
+		},
+		{
+			"address": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-7-end-of-life-care/palliative-care",
+			"title": "Palliative care",
+			"note": "proposed: the published guide’s “Palliative care” for Step 7, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
+		},
+		{
+			"address": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-7-end-of-life-care/communication",
+			"title": "Communication",
+			"note": "proposed: the published guide’s “Communication” for Step 7, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
+		},
+		{
+			"address": "quick-reference-guide/optimal-care-pathway-for-with-cancer-2/steps-of-the-optimal-care-pathway/step-7-end-of-life-care/checklist",
+			"title": "Checklist",
+			"note": "proposed: the published guide’s “Checklist” for Step 7, which the guide template has no section for; move what it holds into the step’s sections, or keep or remove it"
+		},
+		{
+			"address": "population-based-considerations-for-the-principles-for-optimal/delivering-optimal-care-for-people-living-in-rural-and-remote",
+			"title": "Delivering optimal care for people living in rural and remote areas – further considerations",
+			"note": "unplaced: the template has no considerations section for the legacy \"Delivering optimal care for people living in rural and remote areas – further considerations\"; keep, move or remove it"
+		},
+		{
+			"address": "find-out-more/appendix-a-supportive-care-domains",
+			"title": "Appendix A: Supportive care domains",
+			"note": "proposed: the sandbox record moves the legacy Appendix A: Supportive care domains into Find out more; keep, move or remove it"
+		},
+		{
+			"address": "find-out-more/appendix-b-psychological-needs",
+			"title": "Appendix B: Psychological needs",
+			"note": "proposed: the sandbox record moves the legacy Appendix B: Psychological needs into Find out more; keep, move or remove it"
+		},
+		{
+			"address": "find-out-more/appendix-c-special-population-groups",
+			"title": "Appendix C: Special population groups",
+			"note": "proposed: the sandbox record moves the legacy Appendix C: Special population groups into Find out more; keep, move or remove it"
+		},
+		{
+			"address": "find-out-more/appendix-d-complementary-therapies",
+			"title": "Appendix D: Complementary therapies",
+			"note": "proposed: the sandbox record moves the legacy Appendix D: Complementary therapies into Find out more; keep, move or remove it"
+		},
+		{
+			"address": "find-out-more/appendix-e-members-of-the-multidisciplinary-team",
+			"title": "Appendix E: Members of the multidisciplinary team",
+			"note": "proposed: the sandbox record moves the legacy Appendix E: Members of the multidisciplinary team into Find out more; keep, move or remove it"
+		},
+		{
+			"address": "find-out-more/resource-list",
+			"title": "Resource list",
+			"note": "proposed: the sandbox record moves the legacy Resource list into Find out more; keep, move or remove it"
+		},
+		{
+			"address": "find-out-more/glossary",
+			"title": "Glossary",
+			"note": "proposed: the sandbox record moves the legacy Glossary into Find out more; keep, move or remove it"
+		}
+	]
+}

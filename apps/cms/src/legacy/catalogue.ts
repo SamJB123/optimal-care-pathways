@@ -66,6 +66,8 @@ export const LEGACY_PATHWAYS: readonly LegacyPathway[] = [
 	cancer('acute-lymphoblastic-leukaemia', 'acute lymphoblastic leukaemia'),
 	cancer('acute-myeloid-leukaemia-2nd-edition', 'acute myeloid leukaemia'),
 	cancer('al-amyloidosis', 'AL amyloidosis'),
+	// First edition, March 2026 (Pancare Foundation): published after the 33 were read.
+	cancer('biliary-cancer-optimal-care-pathway', 'biliary cancer', 'design-2021', 'biliary-cancer'),
 	cancer('breast-cancer-2nd-edition', 'breast cancer'),
 	cancer('cancer-of-unknown-primary-january-2020', 'cancer of unknown primary', 'design-2020'),
 	cancer('cervical-cancer-optimal-cancer-care-pathway', 'cervical cancer', 'design-2020'),
@@ -113,6 +115,11 @@ export const LEGACY_PATHWAYS: readonly LegacyPathway[] = [
 		'adolescents and young adults with cancer',
 	),
 	population('optimal-care-pathway-for-older-people-with-cancer', 'older people with cancer'),
+	// First edition, October 2026 (Deakin University): published after the 33 were read.
+	population(
+		'optimal-care-pathway-for-people-living-in-rural-and-remote-areas-with-cancer',
+		'people living in rural and remote areas with cancer',
+	),
 ]
 
 export const legacyBySlug = (slug: string): LegacyPathway | undefined =>
