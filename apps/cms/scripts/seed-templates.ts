@@ -132,6 +132,9 @@ const emit = async (seeded: SeedResult) => {
 				citation: r.citation,
 				url: r.url,
 				printed_number: r.printedNumber,
+				// Its words as Word sets them, and its endnote's Word paragraphs (V-8, 181).
+				citation_json: r.citationJson ? JSON.stringify(r.citationJson) : null,
+				source: r.source ?? null,
 			}),
 		)
 	}

@@ -127,6 +127,10 @@
 	.ocp-citation-text p {
 		margin: 0;
 	}
+	.ocp-citation-text a {
+		color: var(--color-primary);
+		text-decoration: underline;
+	}
 	.ocp-reference-said {
 		margin: 0;
 		font-size: var(--t-sm);
