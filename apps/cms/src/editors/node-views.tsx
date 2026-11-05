@@ -203,7 +203,11 @@ export function defineTemplateNodeViews(derived: () => DerivedView, guidance: Gu
 		defineSolidNodeView<ResourceAttrs>({
 			name: 'resource',
 			hasContent: true,
-			readAttrs: asAttrs((a) => ({ title: str(a.title), url: str(a.url) })),
+			readAttrs: asAttrs((a) => ({
+				title: str(a.title),
+				url: str(a.url),
+				urlSlot: a.urlSlot === true,
+			})),
 			component: provide(viewOf(ResourceBlock)),
 			// The row the component draws is the list item; the node view's own element is
 			// layout only around it.

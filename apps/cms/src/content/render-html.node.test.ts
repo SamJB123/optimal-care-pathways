@@ -224,6 +224,42 @@ describe('renderBodyHtml', () => {
 	})
 })
 
+describe('the reader’s pathway (decision 178)', () => {
+	const linked: JsonNode = {
+		type: 'doc',
+		content: [
+			{
+				type: 'paragraph',
+				content: [
+					{
+						type: 'text',
+						text: 'Supportive care',
+						marks: [{ type: 'link', attrs: { href: '/p/principles#supportive-care' } }],
+					},
+					{ type: 'text', text: ' and ' },
+					{
+						type: 'text',
+						text: 'Advance care planning (Pathway step 6)',
+						marks: [{ type: 'pathwayLink', attrs: { address: '6.8', href: '/p/core-cancer#6.8' } }],
+					},
+				],
+			},
+		],
+	}
+
+	it('carries the pathway to another document, and points "the pathway" back into it', () => {
+		const html = renderBodyHtml(linked, { ...emptyDerived(), pathway: 'colorectal' })
+		expect(html).toContain('href="/p/principles?from=colorectal#supportive-care"')
+		expect(html).toContain('href="/p/colorectal#6.8"')
+	})
+
+	it('read alone, goes where the template points', () => {
+		const html = renderBodyHtml(linked, emptyDerived())
+		expect(html).toContain('href="/p/principles#supportive-care"')
+		expect(html).toContain('href="/p/core-cancer#6.8"')
+	})
+})
+
 describe('bodyToMarkdown', () => {
 	it('writes the nearest Markdown a reader would', () => {
 		const md = bodyToMarkdown(body, derived)

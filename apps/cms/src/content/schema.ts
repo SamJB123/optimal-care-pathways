@@ -143,6 +143,17 @@ export interface ResourceAttrs {
 	title: string
 	/** A URL, a `#address` section reference, or '' when the source printed a placeholder. */
 	url: string
+	/** The address is part of a slot: each pathway supplies it with the words it fills in
+	 *  ("Guide to Best Cancer Care for people with [cancer type]"), and publishing waits for
+	 *  it (decision 178). */
+	urlSlot?: boolean
+}
+
+export interface PathwayLinkAttrs {
+	/** The section of the reader's pathway it points at. */
+	address: string
+	/** Where it points when the page is read on its own (the cancer template's section). */
+	href: string
 }
 
 export interface GuidanceAttrs {
@@ -357,6 +368,7 @@ const defineResource = () =>
 		attrs: {
 			title: { default: '', validate: 'string' },
 			url: { default: '', validate: 'string' },
+			urlSlot: { default: false, validate: 'boolean' },
 		},
 		parseDOM: [
 			{
@@ -364,6 +376,7 @@ const defineResource = () =>
 				getAttrs: (element) => ({
 					title: attr(element, 'data-title'),
 					url: attr(element, 'data-url'),
+					urlSlot: element.hasAttribute('data-url-slot'),
 				}),
 			},
 		],
@@ -372,7 +385,12 @@ const defineResource = () =>
 			const url = String(node.attrs.url)
 			return [
 				'li',
-				{ 'data-ocp': 'resource', 'data-title': title, 'data-url': url },
+				{
+					'data-ocp': 'resource',
+					'data-title': title,
+					'data-url': url,
+					...(node.attrs.urlSlot === true ? { 'data-url-slot': '' } : {}),
+				},
 				url === ''
 					? ['span', { class: 'ocp-resource-title' }, title]
 					: ['a', { class: 'ocp-resource-title', href: url }, title],
@@ -685,6 +703,34 @@ const definePlaceholder = () =>
 		],
 	})
 
+/** A link into the reader's own pathway from a document every pathway shares: the
+ *  Principles' "Advance care planning (Pathway step 6)" (decision 178). The page resolves
+ *  it against the pathway the reader came from; read alone it goes to `href`. */
+const definePathwayLink = () =>
+	defineMarkSpec<'pathwayLink', PathwayLinkAttrs>({
+		name: 'pathwayLink',
+		attrs: { address: { validate: 'string' }, href: { validate: 'string' } },
+		inclusive: false,
+		parseDOM: [
+			{
+				tag: 'a[data-ocp="pathway"]',
+				getAttrs: (element) => ({
+					address: attr(element, 'data-address'),
+					href: attr(element, 'href'),
+				}),
+			},
+		],
+		toDOM: (mark) => [
+			'a',
+			{
+				'data-ocp': 'pathway',
+				'data-address': String(mark.attrs.address),
+				href: String(mark.attrs.href),
+			},
+			0,
+		],
+	})
+
 const defineSectionLink = () =>
 	defineMarkSpec<'sectionLink', SectionLinkAttrs>({
 		name: 'sectionLink',
@@ -857,6 +903,7 @@ export function defineContentSchema() {
 		defineInstruction(),
 		defineNote(),
 		defineSectionLink(),
+		definePathwayLink(),
 		defineInsertion(),
 		defineDeletion(),
 		defineParagraphSpec(), // last, so first in the schema (see above)
@@ -942,9 +989,11 @@ function jsonAttrs(
 	attrs: Readonly<Record<string, unknown>>,
 	where: string,
 ): Record<string, JsonAttr> | undefined {
-	// A block without an id or a source writes neither, so bodies read as they did before.
+	// A block without an id or a source writes neither, and an entry whose address is not
+	// a slot writes no `urlSlot`, so bodies read as they did before.
 	const entries = Object.entries(attrs).filter(
-		([k, v]) => !((k === 'blockId' || k === 'source') && v === null),
+		([k, v]) =>
+			!((k === 'blockId' || k === 'source') && v === null) && !(k === 'urlSlot' && v !== true),
 	)
 	return entries.length === 0
 		? undefined

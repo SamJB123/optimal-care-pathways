@@ -9,18 +9,22 @@
  */
 
 import { inArray } from 'drizzle-orm'
+import { parseNotes, type SectionNote } from '#/content/notes.ts'
 import type { JsonNode } from '#/content/schema.ts'
 import { type Db, inGroups, schema } from '#/db/index.ts'
 
 export interface RestingBody {
 	body: JsonNode | null
+	/** The section's notes (decision 177): its own, or for a shared section the core
+	 *  section's, from the same version as the body. */
+	notes: SectionNote[]
 	/** For a shared section: which core body it rests on. Null for an owned section. */
 	coreSource: 'published' | 'draft' | null
 }
 
 type SectionRow = Pick<
 	typeof schema.sections.$inferSelect,
-	'id' | 'ownership' | 'coreSectionId' | 'bodyJson'
+	'id' | 'ownership' | 'coreSectionId' | 'bodyJson' | 'notesJson'
 >
 
 /** The resting bodies of `sections`, by section id. Core bodies are read in two queries
@@ -33,7 +37,7 @@ export async function restingBodiesOf(
 	const coreIds = new Set<string>()
 	for (const s of sections) {
 		if (s.ownership === 'owned' || !s.coreSectionId)
-			out[s.id] = { body: s.bodyJson ?? null, coreSource: null }
+			out[s.id] = { body: s.bodyJson ?? null, notes: parseNotes(s.notesJson), coreSource: null }
 		else coreIds.add(s.coreSectionId)
 	}
 	if (coreIds.size === 0) return out
@@ -44,11 +48,12 @@ export async function restingBodiesOf(
 					.select({
 						sectionId: schema.publishedSections.sectionId,
 						bodyJson: schema.publishedSections.bodyJson,
+						notesJson: schema.publishedSections.notesJson,
 					})
 					.from(schema.publishedSections)
 					.where(inArray(schema.publishedSections.sectionId, group)),
 			)
-		).map((p) => [p.sectionId, p.bodyJson ?? null]),
+		).map((p) => [p.sectionId, { body: p.bodyJson ?? null, notes: parseNotes(p.notesJson) }]),
 	)
 	const unpublished = [...coreIds].filter((id) => !published.has(id))
 	const drafts = new Map(
@@ -57,17 +62,24 @@ export async function restingBodiesOf(
 			: (
 					await inGroups(unpublished, (group) =>
 						d
-							.select({ id: schema.sections.id, bodyJson: schema.sections.bodyJson })
+							.select({
+								id: schema.sections.id,
+								bodyJson: schema.sections.bodyJson,
+								notesJson: schema.sections.notesJson,
+							})
 							.from(schema.sections)
 							.where(inArray(schema.sections.id, group)),
 					)
-				).map((c) => [c.id, c.bodyJson ?? null]),
+				).map((c) => [c.id, { body: c.bodyJson ?? null, notes: parseNotes(c.notesJson) }]),
 	)
 	for (const s of sections) {
 		if (s.id in out || !s.coreSectionId) continue
-		out[s.id] = published.has(s.coreSectionId)
-			? { body: published.get(s.coreSectionId) ?? null, coreSource: 'published' }
-			: { body: drafts.get(s.coreSectionId) ?? null, coreSource: 'draft' }
+		const core = published.get(s.coreSectionId) ?? drafts.get(s.coreSectionId)
+		out[s.id] = {
+			body: core?.body ?? null,
+			notes: core?.notes ?? [],
+			coreSource: published.has(s.coreSectionId) ? 'published' : 'draft',
+		}
 	}
 	return out
 }

@@ -11,6 +11,7 @@
 import { env } from 'cloudflare:test'
 import { eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
+import type { SectionNote } from '#/content/notes.ts'
 import type { JsonNode } from '#/content/schema.ts'
 import { db, schema } from '#/db/index.ts'
 import { partSections, restingBodiesOf } from './bodies.ts'
@@ -37,6 +38,17 @@ const corePublishedBody = doc('As published.')
 const coreDraftAfterPublish = doc('Edited since publishing.')
 const coreNeverPublished = doc('Only a draft so far.')
 const ownedBody = doc('Written for this pathway.')
+
+/** A section's notes (decision 177), one per row they are read from. */
+const noteOf = (id: string, words: string): SectionNote => ({
+	id,
+	anchor: null,
+	at: 'in',
+	content: [{ type: 'paragraph', content: [text(words)] }],
+})
+const publishedNotes = [noteOf('note_published', 'As the core published it.')]
+const draftNotes = [noteOf('note_draft', 'The core draft says so.')]
+const ownNotes = [noteOf('note_own', 'This pathway’s own copy.')]
 
 beforeAll(async () => {
 	const d = db(env.DB)
@@ -92,6 +104,7 @@ beforeAll(async () => {
 			ownership: 'owned',
 			pathwayOwnership: 'shared',
 			bodyJson: coreNeverPublished,
+			notesJson: draftNotes,
 		},
 		{
 			id: P_SHARED_PUBLISHED,
@@ -146,6 +159,7 @@ beforeAll(async () => {
 			orderIndex: 1,
 			ownership: 'owned',
 			bodyJson: ownedBody,
+			notesJson: ownNotes,
 		},
 		{
 			id: P_OTHER_PART,
@@ -180,6 +194,7 @@ beforeAll(async () => {
 		hidden: false,
 		pointOfCare: false,
 		bodyJson: corePublishedBody,
+		notesJson: publishedNotes,
 		lastChangedVersionNo: 1,
 	})
 })
@@ -190,9 +205,18 @@ describe('resting bodies', () => {
 		const rows = await d.select().from(schema.sections)
 		const mine = rows.filter((r) => r.documentId === PATHWAY_ID)
 		const found = await restingBodiesOf(d, mine)
-		expect(found[P_OWNED]).toEqual({ body: ownedBody, coreSource: null })
-		expect(found[P_SHARED_PUBLISHED]).toEqual({ body: corePublishedBody, coreSource: 'published' })
-		expect(found[P_SHARED_DRAFT]).toEqual({ body: coreNeverPublished, coreSource: 'draft' })
+		// Notes travel with the body they were read beside (decision 177).
+		expect(found[P_OWNED]).toEqual({ body: ownedBody, notes: ownNotes, coreSource: null })
+		expect(found[P_SHARED_PUBLISHED]).toEqual({
+			body: corePublishedBody,
+			notes: publishedNotes,
+			coreSource: 'published',
+		})
+		expect(found[P_SHARED_DRAFT]).toEqual({
+			body: coreNeverPublished,
+			notes: draftNotes,
+			coreSource: 'draft',
+		})
 		expect(Object.keys(found).sort()).toEqual(mine.map((r) => r.id).sort())
 	})
 
@@ -204,7 +228,11 @@ describe('resting bodies', () => {
 			.where(eq(schema.sections.id, P_SHARED_PUBLISHED))
 		if (!row) throw new Error('fixture row missing')
 		expect(await restingBodiesOf(d, [row])).toEqual({
-			[P_SHARED_PUBLISHED]: { body: corePublishedBody, coreSource: 'published' },
+			[P_SHARED_PUBLISHED]: {
+				body: corePublishedBody,
+				notes: publishedNotes,
+				coreSource: 'published',
+			},
 		})
 	})
 

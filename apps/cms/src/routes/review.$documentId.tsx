@@ -372,7 +372,7 @@ function ReviewSection(props: {
 				</span>
 			</header>
 			<Show when={props.row.body} fallback={<p class="ocp-section-empty">No body.</p>}>
-				{(body) => <RenderedBody body={body()} derived={data().derived} />}
+				{(body) => <RenderedBody body={body()} derived={data().derived} notes={props.row.notes} />}
 			</Show>
 			<Show when={pages().length > 0}>
 				<SourceDisclosure url={props.pdfUrl} pages={pages()} eager={props.eager} />

@@ -17,6 +17,12 @@ import { PublishedEdition } from '#/published/PublishedEdition.tsx'
 import { printedEditionFor } from '#/server/legacy-fns.ts'
 
 export const Route = createFileRoute('/p/$slug')({
+	// The pathway the reader came from, for a document every pathway shares (decision 178):
+	// a slug, or nothing.
+	validateSearch: (search: Record<string, unknown>): { from?: string } =>
+		typeof search.from === 'string' && /^[a-z0-9][a-z0-9-]{0,120}$/.test(search.from)
+			? { from: search.from }
+			: {},
 	loader: async ({ params }) => {
 		try {
 			return { document: await publishedDocumentFull({ data: { slug: params.slug } }), error: null }
@@ -33,6 +39,7 @@ export const Route = createFileRoute('/p/$slug')({
 
 function PublishedPage() {
 	const data = Route.useLoaderData()
+	const search = Route.useSearch()
 	return (
 		<>
 			<Masthead
@@ -54,7 +61,7 @@ function PublishedPage() {
 					</main>
 				}
 			>
-				{(doc) => <PublishedEdition data={doc()} />}
+				{(doc) => <PublishedEdition data={doc()} from={search().from ?? null} />}
 			</Show>
 		</>
 	)

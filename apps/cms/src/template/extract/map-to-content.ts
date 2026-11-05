@@ -2,12 +2,20 @@
  * Stage two: the extracted document model → the content schema, section by section, plus
  * the template, document, section and reference rows the seed writes.
  *
- * This is where the template's GRAMMAR is read off the model's marks and shapes. Nothing
- * here names a colour or a page: what a developer instruction looks like is learned from
- * the document itself (the colour of the text beside its pen icons), a box is a table whose
- * rows are single cells, a band is a dark cell with light text, a highlight is an editable
- * slot, an "Or" row in the instruction colour separates alternatives, a stopwatch icon
- * opens a timeframe, and every other icon names the kind of box it heads.
+ * This is where the template's GRAMMAR is read off the model. From Word it is read from
+ * what Word records, never from formatting (decision 176):
+ *   - Cancer Australia's styles: an instruction style or the colour those styles print
+ *     in, a band style, Table col head for a header cell, Body for a timeframe's care
+ *     point;
+ *   - Word's yellow highlight → a slot;
+ *   - the icons' Office names → a box's kind (a stopwatch opens a timeframe);
+ *   - table structure → a box is a table of single-cell rows under its icon's row, and a
+ *     table of [icon | text] rows is a list;
+ *   - Cancer Australia's typed notation: an "Or" or "Option N:" row separates alternatives.
+ * Three things no metadata marks use an approved rule: instruction text outside the
+ * instruction styles, sub-headings inside boxes, resource titles. Anything else no
+ * metadata gives is decided per paragraph (leftovers.ts). A PDF source (the legacy
+ * reader) has no styles, so its grammar stays the drawing's.
  *
  *   paragraph → paragraph (runs → text with marks; a paragraph entirely in the
  *               instruction colour → guidance)
@@ -23,6 +31,7 @@
  * step number for a step, a slug path under the parent otherwise.
  */
 
+import { extractNotes } from '#/content/notes.ts'
 import {
 	BLOCK_NODE_NAMES,
 	type ColorFamily,
@@ -39,6 +48,7 @@ import {
 	hasHyperlinkNote,
 	resolveHyperlinks,
 } from './hyperlinks.ts'
+import { LEFTOVERS, type Leftovers, NO_LEFTOVERS } from './leftovers.ts'
 import type {
 	Block,
 	ExtractedDocument,
@@ -82,13 +92,19 @@ export interface MappedTemplate extends SeedResult {
 // ---------------------------------------------------------------------------
 
 interface Grammar {
-	/** Colours of developer instruction text (green in one template, purple in another). */
+	/** The colour of developer instruction text (decision 176): the colour the template's own
+	 *  instruction styles print in (green in one template, purple in another), which its
+	 *  legend declares. Empty where the source has none (a PDF, the Principles). */
 	instruction: Set<string>
-	/** Colours body prose is set in. */
-	body: Set<string>
-	/** Colours of editorial asides — whole paragraphs set in a colour of their own that is
-	 *  neither body, instruction nor a link (the Principles' purple notes). */
-	note: Set<string>
+	/** A Word source: roles are read from its styles, Word's named highlight and its icons'
+	 *  names. A PDF source (the legacy reader) has none of these. */
+	word: boolean
+	/** Roles decided one by one for this template issue (leftovers.ts). */
+	leftovers: Leftovers
+	/** Inside the template's own instructions to its developers, where the instruction colour
+	 *  DEMONSTRATES the convention ("Instructions are provided in green text") rather than
+	 *  marking an instruction. */
+	demonstration: boolean
 	/** Where each section's heading sits, for resolving internal links to the nearest one. */
 	headings: { page: number; y: number; address: string }[]
 	/** A Word source's bookmarks, each to the address of the section that holds it: where
@@ -106,33 +122,71 @@ interface Grammar {
 	notedResources: Set<JsonNode>
 }
 
-/** The band glyphs by their alt text, first match wins ("Calligraphy Pen", "Information",
- *  "Right pointing backhand index", "Stopwatch", "Clipboard Checked", "Chat", "Open hand"
- *  in the 2026 templates). Word-bounded, so "Open" is not a pen and "backhand" is not an
- *  open hand. */
+/** The box icons (decision 176). From Word, by the icon's own Office name, exactly; from a
+ *  PDF, whose alt text is whatever its drawing kept, by pattern (word-bounded, so "Open" is
+ *  not a pen and "backhand" is not an open hand). */
 const ICONS: {
+	name: string
 	test: RegExp
 	icon: string
 	kind: JsonNode['attrs'] extends infer _ ? string : never
 }[] = [
-	{ test: /\bpen\b|pencil|calligraphy/i, icon: 'pen', kind: 'developer' },
-	{ test: /information|\binfo\b/i, icon: 'info', kind: 'resources' },
-	{ test: /pointing|\bindex\b|backhand/i, icon: 'hand', kind: 'seeAlso' },
-	{ test: /stopwatch|clock|timer/i, icon: 'stopwatch', kind: 'timeframe' },
-	{ test: /clipboard|checklist|\btasks?\b/i, icon: 'clipboard', kind: 'actions' },
-	{ test: /speech|comment|bubble|\bchat\b/i, icon: 'speech', kind: 'communication' },
 	{
+		name: 'Calligraphy Pen with solid fill',
+		test: /\bpen\b|pencil|calligraphy/i,
+		icon: 'pen',
+		kind: 'developer',
+	},
+	{
+		name: 'Information with solid fill',
+		test: /information|\binfo\b/i,
+		icon: 'info',
+		kind: 'resources',
+	},
+	{
+		name: 'Right pointing backhand index with solid fill',
+		test: /pointing|\bindex\b|backhand/i,
+		icon: 'hand',
+		kind: 'seeAlso',
+	},
+	{
+		name: 'Stopwatch with solid fill',
+		test: /stopwatch|clock|timer/i,
+		icon: 'stopwatch',
+		kind: 'timeframe',
+	},
+	{
+		name: 'Clipboard Checked with solid fill',
+		test: /clipboard|checklist|\btasks?\b/i,
+		icon: 'clipboard',
+		kind: 'actions',
+	},
+	{
+		name: 'Chat with solid fill',
+		test: /speech|comment|bubble|\bchat\b/i,
+		icon: 'speech',
+		kind: 'communication',
+	},
+	{
+		name: 'Open hand with solid fill',
 		test: /\bopen hand\b|\bhands\b|\bcare\b|\bheart\b|\bsupport\b/i,
 		icon: 'care',
 		kind: 'considerations',
 	},
 ]
 
-const iconOf = (figure: Figure) => ICONS.find((i) => i.test.test(figure.alt)) ?? null
+/** A Word figure is placed in a paragraph (`line`); a PDF figure is not. */
+const fromWord = (figure: Figure) => figure.line !== undefined
 
-/** A small figure with an icon-like alt text: a band glyph, not content. */
+const iconOf = (figure: Figure) =>
+	ICONS.find((i) => (fromWord(figure) ? figure.alt === i.name : i.test.test(figure.alt))) ?? null
+
+/** A box icon, not content. From Word, by its name; whether it heads a box or illustrates a
+ *  table is the table's structure's to say. From a PDF, a small figure with an icon-like alt
+ *  text. */
 const isIcon = (figure: Figure): boolean => {
 	if (!iconOf(figure)) return false
+	if (fromWord(figure)) return true
 	const b = figure.bbox
 	if (!b) return true
 	return b[2] - b[0] <= 40 && b[3] - b[1] <= 40
@@ -226,83 +280,33 @@ const luminance = (hex: string): number => {
 	return 0.2126 * (r ?? 0) + 0.7152 * (g ?? 0) + 0.0722 * (b ?? 0)
 }
 
-/** Learn the instruction colour(s) from the template's own legend: the cells that carry the
- *  pen icon are developer instructions, so a colour ENRICHED there relative to the whole
- *  document (at least three times its overall share, and not the dominant text colour) is
- *  the instruction colour. Body colours are then the frequent colours that are not
- *  instruction. */
-function learnGrammar(model: ExtractedDocument): Pick<Grammar, 'instruction' | 'body' | 'note'> {
-	const blocks = [...model.front, ...allBlocks(model.sections)]
-	const overall = new Map<string, number>()
-	for (const p of allParagraphs(blocks))
-		for (const r of p.runs)
-			overall.set(r.colour, (overall.get(r.colour) ?? 0) + r.text.trim().length)
-	const total = [...overall.values()].reduce((n, w) => n + w, 0)
-	const dominant = [...overall.entries()].sort((a, b) => b[1] - a[1])[0]?.[0]
+/** Cancer Australia's two paragraph styles for text addressed to a template's developers. */
+const INSTRUCTION_STYLES = new Set(['OCP - instruction for writer', 'OCP Instruction prompts'])
 
-	const inPen = new Map<string, number>()
-	for (const b of blocks) {
-		if (b.kind !== 'table') continue
-		for (const row of b.rows) {
-			for (const cell of row.cells) {
-				if (!cell.blocks.some((c) => c.kind === 'figure' && iconOf(c)?.icon === 'pen')) continue
-				for (const p of allParagraphs(cell.blocks))
-					for (const r of p.runs)
-						inPen.set(r.colour, (inPen.get(r.colour) ?? 0) + r.text.trim().length)
-			}
+/** Cancer Australia's styles for a box's title band. */
+const BAND_STYLES = new Set(['White bold header', 'OCP box title'])
+
+/** Cancer Australia's style for a table's header cells. */
+const HEADER_STYLE = 'Table col head'
+
+/**
+ * The instruction colour (decision 176): the colour the template prints its instruction-
+ * STYLED text in. That is its styles' own green in the cancer template; the population
+ * template overrides it with purple on every run. Its legend names the colour ("Instructions
+ * are provided in green text"). Weighed by characters, black aside. None where no paragraph
+ * uses an instruction style (the Principles).
+ */
+function instructionColours(model: ExtractedDocument): Set<string> {
+	const weight = new Map<string, number>()
+	for (const p of allParagraphs([...model.front, ...allBlocks(model.sections)])) {
+		if (!p.style || !INSTRUCTION_STYLES.has(p.style)) continue
+		for (const r of p.runs) {
+			const ink = r.text.trim().length
+			if (ink > 0 && r.colour !== '#000000') weight.set(r.colour, (weight.get(r.colour) ?? 0) + ink)
 		}
 	}
-	const penTotal = [...inPen.values()].reduce((n, w) => n + w, 0)
-	const instruction = new Set<string>()
-	for (const [colour, w] of inPen) {
-		if (colour === dominant || luminance(colour) > 0.9 || penTotal === 0) continue
-		const share = w / penTotal
-		const overallShare = (overall.get(colour) ?? 0) / Math.max(1, total)
-		if (share >= 0.2 && share > overallShare * 3) instruction.add(colour)
-	}
-
-	const body = new Set<string>()
-	let covered = 0
-	for (const [colour, w] of [...overall.entries()].sort((a, b) => b[1] - a[1])) {
-		if (instruction.has(colour)) continue
-		if (covered / Math.max(1, total) > 0.85) break
-		body.add(colour)
-		covered += w
-	}
-	// A note colour sets whole paragraphs (two or more) and nothing else: not body, not an
-	// instruction, not a link's blue, not a heading's navy.
-	const wholeParagraphs = new Map<string, { all: number; prose: number }>()
-	const linked = new Set<string>()
-	for (const p of allParagraphs(blocks)) {
-		const inked = p.runs.filter((r) => r.text.trim() !== '')
-		for (const r of inked) if (r.link) linked.add(r.colour)
-		const colour = inked[0]?.colour
-		if (!colour || !inked.every((r) => r.colour === colour)) continue
-		const entry = wholeParagraphs.get(colour) ?? { all: 0, prose: 0 }
-		entry.all++
-		// A box title ("Find out more") is a whole paragraph in its colour too, but bold
-		// throughout; a note is prose.
-		if (!inked.every((r) => r.bold)) entry.prose++
-		wholeParagraphs.set(colour, entry)
-	}
-	const note = new Set<string>()
-	for (const [colour, { all, prose }] of wholeParagraphs) {
-		if (prose < 2 || prose * 2 < all) continue
-		if (body.has(colour) || instruction.has(colour) || linked.has(colour)) continue
-		// A note is set in a COLOUR; grey text (a diagram's muted labels) is a shade of the
-		// body's black.
-		if (luminance(colour) > 0.6 || luminance(colour) < 0.08 || isGrey(colour)) continue
-		note.add(colour)
-	}
-	return { instruction, body, note }
-}
-
-/** A colour with no hue to speak of: its channels within a few steps of each other. */
-const isGrey = (hex: string): boolean => {
-	const r = Number.parseInt(hex.slice(1, 3), 16)
-	const g = Number.parseInt(hex.slice(3, 5), 16)
-	const b = Number.parseInt(hex.slice(5, 7), 16)
-	return Math.max(r, g, b) - Math.min(r, g, b) < 30
+	const top = [...weight.entries()].sort((a, b) => b[1] - a[1])[0]?.[0]
+	return new Set(top ? [top] : [])
 }
 
 // ---------------------------------------------------------------------------
@@ -423,40 +427,22 @@ const samePlaceholder = (a: TextRun, b: TextRun): boolean =>
 	!isNote(a) &&
 	!isNote(b)
 
-/** Runs as the reader means them, before marks are decided:
- *   - a run that is only punctuation takes the colour of the run before it (Word gives a
- *     full stop after a placeholder the placeholder's colour, or a prompt's green);
- *   - a typed token in a colour of its own whose brackets Word drew in the neighbouring
- *     runs ("<" + "hyperlink to be added" + ">") gets its brackets back, so it reads as
- *     the one token it is. */
-function readableRuns(runs: TextRun[], g: Grammar): TextRun[] {
-	const out = runs.map((r) => ({ ...r }))
-	for (const [i, r] of out.entries()) {
-		const previous = out[i - 1]
-		if (previous && /^\s*[.,;:!?)\]]+\s*$/.test(r.text) && r.colour !== previous.colour)
-			r.colour = previous.colour
-	}
-	for (const [i, r] of out.entries()) {
-		const previous = out[i - 1]
-		const next = out[i + 1]
-		if (!previous || !next || r.text.trim() === '') continue
-		if (g.body.has(r.colour) || g.instruction.has(r.colour) || r.background !== null) continue
-		if (previous.text.endsWith('<') && next.text.startsWith('>')) {
-			previous.text = previous.text.slice(0, -1)
-			next.text = next.text.slice(1)
-			r.text = `<${r.text.trim()}>`
-		}
-	}
-	return out
-}
-
 function inlineOf(
 	runs: TextRun[],
 	g: Grammar,
-	options: { instructionAsMark: boolean },
+	options: {
+		instructionAsMark: boolean
+		/** The whole paragraph is an instruction kept among content (an item of a mixed
+		 *  list): every run but a slot is marked, whatever its colour. */
+		allInstruction?: boolean
+	},
 ): JsonNode[] {
 	const out: JsonNode[] = []
-	const readable = normalisePlaceholders(readableRuns(runs, g))
+	const readable = normalisePlaceholders(runs)
+	// Closing punctuation belongs to the words before it: the full stop after a prompt is
+	// the prompt's, whatever colour Word gave it, and a full stop after a slot is not a
+	// prompt.
+	let lastWordsInstruction = false
 	for (const [index, r] of readable.entries()) {
 		// The separator Word printed between two markers of one raised run ("34,35,36")
 		// is the renderer's to draw: one comma, not the printed one and the drawn one.
@@ -501,18 +487,21 @@ function inlineOf(
 				if (address) marks.push({ type: 'sectionLink', attrs: { address } })
 			}
 		}
+		// A slot is what the source highlights (from Word, its yellow highlight: wordRuns).
 		const trimmed = r.text.trim()
-		if (
-			r.background !== null ||
-			(ANGLE_TOKEN.test(trimmed) && !g.body.has(r.colour) && !g.instruction.has(r.colour))
-		) {
+		const closing = /^[\s.,;:!?)\]’”]+$/.test(r.text)
+		const instructionRun: boolean = closing ? lastWordsInstruction : g.instruction.has(r.colour)
+		if (r.background !== null) {
 			placeholder = true
 			marks.push({ type: 'placeholder', attrs: { label: trimmed } })
-		} else if (options.instructionAsMark && g.instruction.has(r.colour)) {
+		} else if (
+			options.instructionAsMark &&
+			!g.demonstration &&
+			(options.allInstruction === true || instructionRun)
+		) {
 			marks.push({ type: 'instruction' })
-		} else if (g.note.has(r.colour)) {
-			marks.push({ type: 'note' })
 		}
+		if (!closing && trimmed !== '') lastWordsInstruction = !placeholder && instructionRun
 		// A '\n' in a run is a hard line break the author typed.
 		const pieces = r.text.split('\n')
 		for (const [index, piece] of pieces.entries()) {
@@ -594,9 +583,51 @@ function linkTarget(
 
 const isInstructionRun = (r: TextRun, g: Grammar) =>
 	r.text.trim() === '' || g.instruction.has(r.colour)
-const isInstructionParagraph = (p: Paragraph, g: Grammar) =>
-	p.runs.some((r) => r.text.trim() !== '') &&
-	p.runs.every((r) => isInstructionRun(r, g) || r.footnote !== null || r.endnote !== null)
+
+/** An author's link note in a paragraph's text, however Word split it over runs. */
+const NOTE_SPAN = /<\s*(?:hyperlink\b|https?:\/\/)[^>]*>/gi
+
+/**
+ * A paragraph that is an instruction to the template's developers (decision 176):
+ *   - one Cancer Australia set in an instruction style, unless none of its words is in the
+ *     instruction colour (the style misapplied to real content and set back to black: the
+ *     eviQ Haematology Protocols entry, an example sentence);
+ *   - one in any other style whose every word is in the instruction colour (most of the
+ *     templates' instructions are set this way);
+ *   - one decided so (leftovers.ts).
+ * What says nothing of its own counts neither way: spaces, bare punctuation, a citation or
+ * note marker, and an author's link note ("<hyperlink to be added>", set in the link
+ * colour inside a green instruction). Inside the template's own instructions the colour
+ * only demonstrates the convention, so nothing there is an instruction of its own.
+ */
+const isInstructionParagraph = (p: Paragraph, g: Grammar): boolean => {
+	if (g.demonstration) return false
+	const decided = p.paraId ? g.leftovers.paragraphs[p.paraId] : undefined
+	if (decided?.role === 'instruction') return true
+	if (decided?.role === 'content') return false
+	const text = p.runs.map((r) => r.text).join('')
+	const notes = [...text.matchAll(NOTE_SPAN)].map((m) => [m.index, m.index + m[0].length])
+	let at = 0
+	const words = p.runs.filter((r) => {
+		// The run's visible characters, without the spaces around them.
+		const start = at + (r.text.length - r.text.trimStart().length)
+		const end = at + r.text.trimEnd().length
+		at += r.text.length
+		const inNote = notes.some(([from, to]) => start >= (from ?? 0) && end <= (to ?? 0))
+		return (
+			r.text.trim() !== '' &&
+			!inNote &&
+			!/^[\s.,;:!?()[\]<>–—-]+$/.test(r.text) &&
+			r.footnote === null &&
+			r.endnote === null
+		)
+	})
+	if (words.length === 0) return false
+	const coloured = words.filter((r) => isInstructionRun(r, g)).length
+	return p.style !== undefined && INSTRUCTION_STYLES.has(p.style)
+		? coloured > 0
+		: coloured === words.length
+}
 
 // ---------------------------------------------------------------------------
 // Blocks
@@ -607,8 +638,10 @@ const paragraphNode = (
 	g: Grammar,
 	options: { markInstruction?: boolean } = {},
 ): JsonNode | null => {
+	const instruction = isInstructionParagraph(p, g)
 	const content = inlineOf(p.runs, g, {
-		instructionAsMark: options.markInstruction || !isInstructionParagraph(p, g),
+		instructionAsMark: options.markInstruction || !instruction,
+		allInstruction: options.markInstruction === true && instruction,
 	})
 	if (content.length === 0) return null
 	const attrs = {
@@ -636,10 +669,20 @@ const IDENTIFIED = new Set<string>(BLOCK_NODE_NAMES)
  * from it. Where a block came from is its `source`, kept apart; a later template issue is
  * matched to these blocks by that (T-3), so a matched block keeps its id.
  */
-export function mintBlockIds(body: JsonNode, mint: (place: number) => string): JsonNode {
+export function mintBlockIds(
+	body: JsonNode,
+	mint: (place: number) => string,
+	options: {
+		/** Only blocks without an id: those a repair made after the ids were minted (an
+		 *  empty paragraph where only instructions stood), leaving every other id, and the
+		 *  notes anchored to them, as they are. */
+		onlyMissing?: boolean
+	} = {},
+): JsonNode {
 	let place = 0
 	const visit = (node: JsonNode): JsonNode => {
-		const own = IDENTIFIED.has(node.type) ? mint(++place) : null
+		const has = typeof node.attrs?.blockId === 'string'
+		const own = IDENTIFIED.has(node.type) && !(options.onlyMissing && has) ? mint(++place) : null
 		const content = node.content?.map(visit)
 		const out: JsonNode = own ? { ...node, attrs: { ...node.attrs, blockId: own } } : { ...node }
 		if (content) out.content = content
@@ -827,7 +870,9 @@ const cellFigures = (cell: TableCell): Figure[] =>
 	cell.blocks.flatMap((b) => (b.kind === 'figure' ? [b] : []))
 const cellIsIconOnly = (cell: TableCell) =>
 	cellText(cell) === '' && cellFigures(cell).length > 0 && cellFigures(cell).every(isIcon)
-const cellIsBand = (cell: TableCell): boolean => {
+/** A cell printed dark with light text: how a solid tile looks (`calloutAttrs`, presentation
+ *  only), and, from a PDF, which has no styles, a band. */
+const cellPrintedDark = (cell: TableCell): boolean => {
 	const paragraphs = allParagraphs(cell.blocks)
 	if (paragraphs.length === 0 || cell.background === null) return false
 	const runs = paragraphs.flatMap((p) => p.runs).filter((r) => r.text.trim() !== '')
@@ -837,6 +882,33 @@ const cellIsBand = (cell: TableCell): boolean => {
 		runs.every((r) => luminance(r.colour) > 0.8)
 	)
 }
+
+/** A paragraph with words in it. */
+const worded = (cell: TableCell): Paragraph[] =>
+	allParagraphs(cell.blocks).filter((p) => plainText(p.runs).trim() !== '')
+
+/** A role Cancer Australia's style gives a cell's every paragraph, or one decided so. */
+const cellStyled = (
+	cell: TableCell,
+	g: Grammar,
+	styles: ReadonlySet<string>,
+	role: string,
+): boolean => {
+	const paragraphs = worded(cell)
+	return (
+		paragraphs.length > 0 &&
+		paragraphs.every(
+			(p) =>
+				(p.style !== undefined && styles.has(p.style)) ||
+				(p.paraId !== undefined && g.leftovers.paragraphs[p.paraId]?.role === role),
+		)
+	)
+}
+
+/** A box's title band (decision 176): from Word, a cell set in a band style; from a PDF, a
+ *  cell printed dark with light text. */
+const cellIsBand = (cell: TableCell, g: Grammar): boolean =>
+	g.word ? cellStyled(cell, g, BAND_STYLES, 'band') : cellPrintedDark(cell)
 
 const cellIsEmpty = (cell: TableCell) => cellText(cell) === '' && cellFigures(cell).length === 0
 
@@ -864,7 +936,7 @@ function classifyRow(
 	const paragraphs = allParagraphs(only.blocks)
 	const textOnly = cellText(only)
 	if (/^or$/i.test(textOnly)) return { row, kind: 'or', icon, cells }
-	if (cellIsBand(only)) return { row, kind: icon ? 'icon-band' : 'band', icon, cells }
+	if (cellIsBand(only, g)) return { row, kind: icon ? 'icon-band' : 'band', icon, cells }
 	if (
 		paragraphs.length > 0 &&
 		paragraphs.every((p) => isInstructionParagraph(p, g)) &&
@@ -873,18 +945,16 @@ function classifyRow(
 		const option = Number(OPTION_ROW.exec(textOnly)?.[1] ?? 0)
 		return { row, kind: 'instruction', icon, cells, ...(option > 0 ? { option } : {}) }
 	}
-	// A box's title beside its icon, printed light ("Find out more" on pale blue in the
-	// October templates, where July printed it as a dark band): its band, not a group
-	// header among its entries.
-	if (
-		icon &&
-		TITLED_ICONS.has(icon.kind) &&
-		only.background !== null &&
-		only.blocks.length === 1 &&
-		paragraphs.length === 1 &&
-		textOnly.split(/\s+/).length <= 6 &&
-		!/[.!?]$/.test(textOnly)
-	)
+	// A box's title beside its icon ("Find out more", "See also"): from Word, the one
+	// paragraph in the icon's row; from a PDF, a short light-printed line without a stop.
+	const titleBesideIcon = g.word
+		? only.blocks.length === 1 && paragraphs.length === 1
+		: only.background !== null &&
+			only.blocks.length === 1 &&
+			paragraphs.length === 1 &&
+			textOnly.split(/\s+/).length <= 6 &&
+			!/[.!?]$/.test(textOnly)
+	if (icon && TITLED_ICONS.has(icon.kind) && titleBesideIcon)
 		return { row, kind: 'icon-band', icon, cells }
 	return { row, kind: 'content', icon, cells }
 }
@@ -922,7 +992,12 @@ function tableNode(rows: ClassifiedRow[], g: Grammar, mode: 'box' | 'real' = 'bo
 					g,
 					{ keepIcons: mode === 'real' },
 				)
-				const header = cell.header && cell.background !== null && luminance(cell.background) < 0.97
+				// A header cell (decision 176): from Word, one set in Table col head (Word's table
+				// look marks a first row and column on every table, so it says nothing); from a
+				// PDF, a shaded cell its structure tags as a header.
+				const header = g.word
+					? cellStyled(cell, g, new Set([HEADER_STYLE]), 'header')
+					: cell.header && cell.background !== null && luminance(cell.background) < 0.97
 				const background = cell.background ? familyOf(cell.background) : null
 				// A cell that holds only the template's prompt (a key table's right-hand cell)
 				// gets a line to write on after it: in a pathway the prompt leaves for the
@@ -943,11 +1018,12 @@ function tableNode(rows: ClassifiedRow[], g: Grammar, mode: 'box' | 'real' = 'bo
 	}
 }
 
-/** Consecutive check-list rows of a box become one check list; group-header rows stay
- *  paragraphs between them. */
-/** A shaded single row inside a banded box holding one short paragraph and no list is a
- *  group header ("For people who may be at risk due to inherited factors"): a sub-band. */
-const isGroupHeader = (r: ClassifiedRow, rows: ClassifiedRow[]): boolean => {
+/** A sub-heading inside a box ("For people who may be at risk due to inherited factors",
+ *  "Guidelines and frameworks"): a sub-band. Word's styles do not mark them (the October
+ *  templates set them in five styles), so this is one of the three places a formatting
+ *  rule is used (decision 176): a row of the box holding only one paragraph, all of it
+ *  bold and unlinked, on a fill of its own among the box's rows. */
+const isGroupHeader = (r: ClassifiedRow, rows: ClassifiedRow[], g: Grammar): boolean => {
 	const cell = r.cells[0]
 	if (!cell || r.kind !== 'content' || cell.background === null) return false
 	// Under any heading row — a band, or an icon row (a Find out more box's grey
@@ -964,8 +1040,11 @@ const isGroupHeader = (r: ClassifiedRow, rows: ClassifiedRow[]): boolean => {
 	// A row with an address, linked or in an author's note ("Malnutrition screening tool
 	// <hyperlink https://…>"), is an entry, never a group's name.
 	if (runs.some((r) => r.link) || HYPERLINK_NOTE.test(text)) return false
-	// A header names a group; a statement ends in a full stop.
-	return text.split(/\s+/).length <= 14 && !/[.!?]$/.test(text)
+	if (!g.word) return text.split(/\s+/).length <= 14 && !/[.!?]$/.test(text)
+	const words = runs.filter(
+		(r) => r.text.trim() !== '' && r.footnote === null && r.endnote === null,
+	)
+	return words.length > 0 && words.every((r) => r.bold)
 }
 
 /** Find out more / See also entries (decision 64): a paragraph's leading bold or linked
@@ -1033,10 +1112,17 @@ function withoutHyperlinkNotes(source: TextRun[]): TextRun[] {
 }
 
 /** Whether a paragraph opens a resource entry: it leads with bold or linked text (a
- *  title). Anything else continues the entry before it. */
-const opensResource = (p: Paragraph): boolean => {
+ *  title). Anything else continues the entry before it. A paragraph led by a prompt to the
+ *  developer ("<Delete this point if Section 1.1.3 is deleted> For information about …")
+ *  is not led by a title, however Word set the prompt's first character. */
+const opensResource = (p: Paragraph, g: Grammar): boolean => {
 	const first = p.runs.find((r) => r.text.trim() !== '')
-	return first !== undefined && (first.bold || first.link !== null) && !isHyperlinkNote(first)
+	return (
+		first !== undefined &&
+		(first.bold || first.link !== null) &&
+		!isHyperlinkNote(first) &&
+		!g.instruction.has(first.colour)
+	)
 }
 
 /** A row that is one short plain line and not a lead-in ("Resources for practical and
@@ -1055,16 +1141,55 @@ const isBareTitleRow = (blocks: Block[]): boolean => {
 function noteResource(node: JsonNode, paragraphs: Paragraph[], g: Grammar): JsonNode {
 	// The entry's provenance, set on the node itself: the resolver knows it by identity.
 	node.attrs = { ...node.attrs, ...sourceAttr(paragraphs.map((p) => p.paraId)) }
+	// An address decided for the entry, where the one typed is broken (leftovers.ts).
+	const lead = paragraphs[0]?.paraId
+	const decided = lead !== undefined ? g.leftovers.urls[lead] : undefined
+	if (decided) node.attrs = { ...node.attrs, url: decided.url }
 	if (node.attrs?.url === '' && hasHyperlinkNote(plainText(paragraphs.flatMap((p) => p.runs))))
 		g.notedResources.add(node)
 	return node
 }
 
+/** The runs split so that one ends exactly where a decided title does (leftovers.ts), and
+ *  the index of the first run after it. A title that is not there is a stale decision. */
+function splitAtTitle(runs: TextRun[], title: string): { runs: TextRun[]; end: number } {
+	const at = plainText(runs).indexOf(title)
+	if (at < 0) throw new Error(`decided resource title not found: "${title}"`)
+	const stop = at + title.length
+	const out: TextRun[] = []
+	let end = -1
+	let seen = 0
+	for (const r of runs) {
+		const from = seen
+		seen += r.text.length
+		if (end < 0 && seen > stop && from < stop) {
+			out.push(
+				{ ...r, text: r.text.slice(0, stop - from) },
+				{ ...r, text: r.text.slice(stop - from) },
+			)
+			end = out.length - 1
+			continue
+		}
+		out.push(r)
+		if (end < 0 && seen === stop) end = out.length
+	}
+	return { runs: out, end }
+}
+
 function resourceNode(paragraphs: Paragraph[], g: Grammar): JsonNode {
 	const [lead, ...more] = paragraphs
-	const runs = (lead?.runs ?? []).filter(
-		(r) => r.text !== '' || r.footnote !== null || r.endnote !== null,
-	)
+	const decided = lead?.paraId !== undefined ? g.leftovers.titles[lead.paraId] : undefined
+	const split = decided
+		? splitAtTitle(
+				(lead?.runs ?? []).filter(
+					(r) => r.text !== '' || r.footnote !== null || r.endnote !== null,
+				),
+				decided.title,
+			)
+		: null
+	const runs =
+		split?.runs ??
+		(lead?.runs ?? []).filter((r) => r.text !== '' || r.footnote !== null || r.endnote !== null)
 	// Title = the leading run(s) that are bold or linked, stopping at a placeholder or
 	// instruction token or a hyperlink note. A highlighted run that keeps the title's
 	// bold or link ("Guide to Best Cancer Care for people with [cancer type]") is part of
@@ -1077,11 +1202,24 @@ function resourceNode(paragraphs: Paragraph[], g: Grammar): JsonNode {
 	let titleEnd = 0
 	while (titleEnd < runs.length && runs[titleEnd]?.text.trim() === '') titleEnd++
 	const titleStart = titleEnd
+	const titled = (run: TextRun | undefined) =>
+		run !== undefined && (run.bold || run.link !== null) && !isToken(run)
 	while (titleEnd < runs.length) {
 		const run = runs[titleEnd]
-		if (!run || !(run.bold || run.link !== null) || isToken(run)) break
+		// A space carries no weight: a plain space between two bold runs is inside the title
+		// ("Australian Commission on Safety and Quality in Healthcare" · " " · "National
+		// Clinical Trials Governance Framework and user guide").
+		if (run?.text.trim() === '' && !titled(run)) {
+			let next = titleEnd + 1
+			while (runs[next]?.text.trim() === '') next++
+			if (!titled(runs[next])) break
+			titleEnd = next
+			continue
+		}
+		if (!titled(run)) break
 		titleEnd++
 	}
+	if (split) titleEnd = split.end
 	// A row set without bold or link ("Resources for practical and social support") is
 	// titled by its whole line, less any note.
 	if (titleEnd === titleStart) {
@@ -1140,7 +1278,14 @@ function boxContent(rows: ClassifiedRow[], g: Grammar, kind: string = 'plain'): 
 	const flushColumns = () => {
 		if (columns.length > 0) {
 			const rows = columns.map((r) => r.row)
-			out.push(...(iconRowsList(rows, g) ?? tileColumns(rows, g) ?? [tableNode(columns, g)]))
+			// Column rows in a box: an icon list by structure; tiles where decided (from Word)
+			// or drawn so (from a PDF); otherwise a table.
+			const tiled = g.word
+				? layoutOf(rows, g) === 'tiles'
+					? decidedLayout(tileColumns(rows, g, true), rows)
+					: null
+				: tileColumns(rows, g)
+			out.push(...(iconRowsList(rows, g) ?? tiled ?? [tableNode(columns, g)]))
 		}
 		columns = []
 	}
@@ -1168,7 +1313,7 @@ function boxContent(rows: ClassifiedRow[], g: Grammar, kind: string = 'plain'): 
 			out.push(bannerNode(cell, g))
 			continue
 		}
-		if (isGroupHeader(r, rows)) {
+		if (isGroupHeader(r, rows, g)) {
 			flushEntry()
 			const banner = bannerNode(cell, g)
 			out.push({ ...banner, attrs: { ...banner.attrs, tone: 'sub' } })
@@ -1187,7 +1332,8 @@ function boxContent(rows: ClassifiedRow[], g: Grammar, kind: string = 'plain'): 
 						const paragraphs = item.blocks.filter((x): x is Paragraph => x.kind === 'paragraph')
 						const lead = paragraphs[0]
 						flushEntry()
-						if (lead && opensResource(lead) && !isInstructionParagraph(lead, g)) entry = paragraphs
+						if (lead && opensResource(lead, g) && !isInstructionParagraph(lead, g))
+							entry = paragraphs
 						else out.push(...blockNodes([{ ...b, items: [item] }], g))
 					}
 					flushEntry()
@@ -1195,7 +1341,7 @@ function boxContent(rows: ClassifiedRow[], g: Grammar, kind: string = 'plain'): 
 				}
 				const prose =
 					b.kind === 'paragraph' && !isInstructionParagraph(b, g) && plainText(b.runs).trim() !== ''
-				if (prose && (opensResource(b) || isBareTitleRow(cell.blocks))) {
+				if (prose && (opensResource(b, g) || isBareTitleRow(cell.blocks))) {
 					flushEntry()
 					entry = [b]
 				} else if (prose && entry) entry.push(b)
@@ -1299,7 +1445,11 @@ function timeframeNodes(rows: ClassifiedRow[], g: Grammar): JsonNode[] {
 		if (!cell) continue
 		const paragraphs = cell.blocks.filter((b): b is Paragraph => b.kind === 'paragraph')
 		const lead = paragraphs[0]
-		const isLead = lead?.runs.filter((x) => x.text.trim()).every((x) => x.bold)
+		// A care point (decision 176): from Word, the row's first paragraph set in Body, its
+		// statements being set in Table text; from a PDF, a bold first paragraph.
+		const isLead = g.word
+			? lead?.style === 'Body'
+			: lead?.runs.filter((x) => x.text.trim()).every((x) => x.bold)
 		if (
 			isLead &&
 			(r.icon?.icon === 'stopwatch' ||
@@ -1342,11 +1492,16 @@ function timeframeNodes(rows: ClassifiedRow[], g: Grammar): JsonNode[] {
 const isRealTable = (table: Table, g: Grammar): boolean => {
 	const kinds = table.rows.map((r) => classifyRow(r, g, { collapseEmpty: false }).kind)
 	const columns = kinds.filter((k) => k === 'columns').length
-	return (
-		kinds.every((k) => k === 'columns' || k === 'content') &&
-		columns * 2 >= kinds.length &&
-		columns > 0
-	)
+	// From Word, by structure alone: no heading row (an icon's, a band, guidance, an "Or")
+	// and rows of columns. From a PDF, most rows must be columns.
+	const structural = kinds.every((k) => k === 'columns' || k === 'content') && columns > 0
+	if (g.word) {
+		// A table decided to be tiles that also has rows of one cell is a box whose column
+		// rows are its tiles ("Types of Optimal Care Pathways"): not a table.
+		const boxedTiles = layoutOf(table.rows, g) === 'tiles' && columns < kinds.length
+		return structural && !boxedTiles
+	}
+	return structural && columns * 2 >= kinds.length
 }
 
 function tableNodes(table: Table, g: Grammar): JsonNode[] {
@@ -1358,12 +1513,31 @@ function tableNodes(table: Table, g: Grammar): JsonNode[] {
 		)
 	)
 		return []
+	// From Word, a table whose every row is [icon | text] is a list whose items carry the
+	// icon, whatever its icons are named (the Principles set box icons, the clipboard and
+	// the speech bubble, as pictures in such lists). Its structure says so, not its icons:
+	// a box's heading is ONE such row, its content the single-cell rows after it.
+	if (g.word) {
+		const listed = iconRowsList(table.rows, g, 2)
+		if (listed) return listed
+	}
 	if (isRealTable(table, g)) {
 		const iconRows = iconRowsList(table.rows, g)
 		if (iconRows) return iconRows
-		const diagram = diagramColumns(table.rows, g)
+		// From Word, a table drawn as tiles or as a diagram is decided per table (leftovers.ts,
+		// decision 176): Word has no flag for a layout grid. From a PDF, the drawing decides.
+		const layout = g.word ? layoutOf(table.rows, g) : undefined
+		const diagram = g.word
+			? layout === 'diagram'
+				? decidedLayout(diagramColumns(table.rows, g, true), table.rows)
+				: null
+			: diagramColumns(table.rows, g)
 		if (diagram) return diagram
-		const tiles = tileColumns(table.rows, g)
+		const tiles = g.word
+			? layout === 'tiles'
+				? decidedLayout(tileColumns(table.rows, g, true), table.rows)
+				: null
+			: tileColumns(table.rows, g)
 		if (tiles) return tiles
 		return [
 			tableNode(
@@ -1449,6 +1623,16 @@ function boxSegmentNodes(rows: ClassifiedRow[], g: Grammar): JsonNode[] {
 	const isCallout = (r: ClassifiedRow) => {
 		const cell = r.cells[0]
 		const background = cell?.background ?? null
+		// From Word, only a row decided so (leftovers.ts): no Word metadata says a row
+		// stacked into a box is a box of its own.
+		if (g.word)
+			return (
+				r !== heading &&
+				cell !== undefined &&
+				worded(cell).some(
+					(p) => p.paraId !== undefined && g.leftovers.paragraphs[p.paraId]?.role === 'callout',
+				)
+			)
 		if (
 			!heading ||
 			heading.icon === null ||
@@ -1463,7 +1647,7 @@ function boxSegmentNodes(rows: ClassifiedRow[], g: Grammar): JsonNode[] {
 		// bordered table is not a second box); a short header row is a sub-band, not a
 		// statement.
 		if (allParagraphs(cell.blocks).some((p) => isInstructionParagraph(p, g))) return false
-		if (isGroupHeader(r, rows)) return false
+		if (isGroupHeader(r, rows, g)) return false
 		// White is no shade: Word sets it on a Find out more box's entry rows (October).
 		return (
 			background !== headingBackground &&
@@ -1550,7 +1734,7 @@ function boxNodes(rows: ClassifiedRow[], icons: (typeof ICONS)[number][], g: Gra
 
 /** Rows of [icon | text] (decision 59): a list whose items carry the icon. Only when
  *  EVERY row is exactly that shape; anything else is a table. */
-function iconRowsList(rows: TableRow[], g: Grammar): JsonNode[] | null {
+function iconRowsList(rows: TableRow[], g: Grammar, minItems = 1): JsonNode[] | null {
 	const isSpacer = (row: TableRow) =>
 		row.cells.every((cell) => !cellHasText(cell) && cellFigures(cell).length === 0)
 	const live = rows.filter((row) => !isSpacer(row))
@@ -1598,7 +1782,7 @@ function iconRowsList(rows: TableRow[], g: Grammar): JsonNode[] | null {
 		covered = Math.max(0, lead.rowSpan - 1)
 		items.push({ icon: figures[0] ?? null, label, blocks: text.blocks })
 	}
-	if (withIcon * 2 < items.length) return null
+	if (withIcon * 2 < items.length || items.length < minItems) return null
 	return items.map(({ icon, label, blocks }) => {
 		const content = blockNodes(blocks, g)
 		if (label) {
@@ -1629,8 +1813,11 @@ const cellHasText = (cell: TableCell): boolean => cellText(cell) !== ''
  * stack of the cells that sit in it (a spanning shaded cell as a callout in its family);
  * a column that holds only icons folds into its neighbour as icon rows.
  */
-function diagramColumns(rows: TableRow[], g: Grammar): JsonNode[] | null {
-	if (!rows.some((row) => row.cells.some((cell) => cell.rowSpan >= 3 && cellHasText(cell))))
+function diagramColumns(rows: TableRow[], g: Grammar, decided = false): JsonNode[] | null {
+	if (
+		!decided &&
+		!rows.some((row) => row.cells.some((cell) => cell.rowSpan >= 3 && cellHasText(cell)))
+	)
 		return null
 	// Place every cell on the grid its spans describe.
 	const width = Math.max(...rows.map((row) => row.cells.reduce((n, c) => n + c.colSpan, 0)))
@@ -1738,7 +1925,7 @@ const calloutAttrs = (
 	kind: 'callout',
 	icon: '',
 	family,
-	variant: cell && cellIsBand(cell) ? 'solid' : 'soft',
+	variant: cell && cellPrintedDark(cell) ? 'solid' : 'soft',
 })
 
 const wordsOf = (cell: TableCell): number =>
@@ -1751,11 +1938,14 @@ const wordsOf = (cell: TableCell): number =>
  *  are tiles — short, and mostly centred or picture-led. Each row becomes `columns`; a
  *  shaded tile is a callout box in its family. Real data tables (left-aligned prose,
  *  header rows over values) are not tiles. */
-function tileColumns(rows: TableRow[], g: Grammar): JsonNode[] | null {
+function tileColumns(rows: TableRow[], g: Grammar, decided = false): JsonNode[] | null {
 	const width = rows[0]?.cells.length ?? 0
 	if (width < 2 || rows.length === 0) return null
 	if (!rows.every((row) => row.cells.length === width)) return null
 	const cells = rows.flatMap((row) => row.cells)
+	// A table decided to be tiles (leftovers.ts) is tiles; from a PDF, the drawing says so:
+	// short cells, mostly centred or picture-led.
+	if (decided) return tilesOf(rows, g)
 	if (
 		cells.some(
 			(cell) =>
@@ -1768,6 +1958,23 @@ function tileColumns(rows: TableRow[], g: Grammar): JsonNode[] | null {
 			cellFigures(cell).length > 0 || allParagraphs(cell.blocks).some((p) => p.align === 'center'),
 	).length
 	if (tileLike * 2 < cells.length) return null
+	return tilesOf(rows, g)
+}
+
+/** A table's layout decided per table (leftovers.ts), by its first row's Word id. */
+const layoutOf = (rows: TableRow[], g: Grammar) => {
+	const first = rows[0]?.paraId
+	return first !== undefined ? g.leftovers.layouts[first]?.layout : undefined
+}
+
+/** A decided layout that did not apply is a stale decision, never a silent fallback. */
+function decidedLayout(nodes: JsonNode[] | null, rows: TableRow[]): JsonNode[] {
+	if (!nodes) throw new Error(`decided layout does not fit table ${rows[0]?.paraId ?? '?'}`)
+	return nodes
+}
+
+/** Each row a `columns`; a shaded tile a callout box in its family. */
+function tilesOf(rows: TableRow[], g: Grammar): JsonNode[] {
 	return rows.map(
 		(row): JsonNode => ({
 			type: 'columns',
@@ -1987,9 +2194,9 @@ export interface BlockMapper {
 
 /**
  * A mapper for a PLAIN document — a legacy pathway read off its drawing — where no colour
- * is an instruction, a note or a placeholder: every colour is body, so runs map to text
- * with their marks and nothing folds into guidance. Footnotes and figures are the
- * model's; internal links resolve against the headings given.
+ * is an instruction: runs map to text with their marks and nothing folds into guidance.
+ * Footnotes and figures are the model's; internal links resolve against the headings
+ * given.
  */
 export function createBlockMapper(
 	model: ExtractedDocument,
@@ -1999,15 +2206,13 @@ export function createBlockMapper(
 		referenceId?: (number: number) => string
 	},
 ): BlockMapper {
-	const colours = new Set<string>()
-	for (const p of allParagraphs([...model.front, ...allBlocks(model.sections)]))
-		for (const r of p.runs) colours.add(r.colour)
 	const stats = emptyStats()
 	const figureIndex = new Map(contentFigures(model).map(({ figure, index }) => [figure, index]))
 	const g: Grammar = {
 		instruction: new Set(),
-		body: colours,
-		note: new Set(),
+		word: false,
+		leftovers: NO_LEFTOVERS,
+		demonstration: false,
 		headings: options.headings ?? [],
 		anchors: new Map(),
 		referenceId: options.referenceId ?? ((n) => String(n)),
@@ -2024,42 +2229,61 @@ export function createBlockMapper(
 	}
 }
 
-/** The template's placeholder highlight is the run background most highlighted text
- *  carries (yellow, by its own legend). Any other highlight is editorial, such as Cancer
- *  Australia's cyan "highlight these as additions", and not part of the template: it is
- *  set aside so it neither marks a slot nor makes a section the pathway's own. */
-function placeholderHighlightsOnly(model: ExtractedDocument): ExtractedDocument {
-	const runsOf = (m: ExtractedDocument): TextRun[] => [
-		...allParagraphs([...m.front, ...allBlocks(m.sections)]).flatMap((p) => p.runs),
-		...m.footnotes.flatMap((f) => allParagraphs(f.blocks).flatMap((p) => p.runs)),
-		...m.endnotes.flatMap((e) => e.runs),
-		...(function headings(list: Section[]): TextRun[] {
-			return list.flatMap((s) => [...s.heading, ...headings(s.children)])
-		})(m.sections),
-	]
-	const weight = new Map<string, number>()
-	for (const r of runsOf(model))
-		if (r.background) weight.set(r.background, (weight.get(r.background) ?? 0) + r.text.length)
-	if (weight.size <= 1) return model
-	const placeholder = [...weight.entries()].sort((a, b) => b[1] - a[1])[0]?.[0]
+const SLOT = '#ffff00'
+
+/**
+ * A Word source's runs as the template means them (decision 176):
+ *   - its slots: what Word highlights yellow, the colour the templates' legend names
+ *     ("[Text highlighted in yellow] indicates words to be added / adapted"), and the
+ *     shaded runs decided to be slots (leftovers.ts). Nothing else marks one: run shading,
+ *     and Cancer Australia's cyan "highlight these as additions", are not part of the
+ *     template;
+ *   - its links, each to the address Word carries, except a link decided to stand for
+ *     another (leftovers.ts), where Word's address is one no reader can open.
+ */
+function wordRuns(model: ExtractedDocument, leftovers: Leftovers): ExtractedDocument {
 	const clean = structuredClone(model)
-	for (const r of runsOf(clean))
-		if (r.background && r.background !== placeholder) r.background = null
+	const visit = (runs: TextRun[], paraId: string | undefined) => {
+		const slots = paraId ? (leftovers.slots[paraId] ?? []) : []
+		const links = paraId ? (leftovers.links[paraId] ?? []) : []
+		for (const r of runs) {
+			r.background = r.highlight === 'yellow' || slots.some((d) => d.text === r.text) ? SLOT : null
+			const link = r.link
+			const decided = link && 'url' in link ? links.find((l) => l.from === link.url) : undefined
+			if (decided) r.link = { url: decided.to }
+		}
+	}
+	for (const p of allParagraphs([...clean.front, ...allBlocks(clean.sections)]))
+		visit(p.runs, p.paraId)
+	for (const f of clean.footnotes) for (const p of allParagraphs(f.blocks)) visit(p.runs, p.paraId)
+	for (const e of clean.endnotes) visit(e.runs, undefined)
+	const headings = (list: Section[]) => {
+		for (const s of list) {
+			visit(s.heading, s.paraId)
+			headings(s.children)
+		}
+	}
+	headings(clean.sections)
 	return clean
 }
 
 export function mapTemplate(input: MapInput): MappedTemplate {
 	const { template, orgId, id } = input
-	const model = placeholderHighlightsOnly(input.model)
+	const leftovers = LEFTOVERS[template.key] ?? NO_LEFTOVERS
+	// A Word source has no pages; its roles are read from its metadata (decision 176).
+	const word = input.model.pages === 0
+	const model = word ? wordRuns(input.model, leftovers) : input.model
 	// Ids are the kind's, not the issue's: the core document and a section that keeps its
 	// address are the same rows from one template issue to the next.
 	const documentId = id('document', `core:${template.kind}`)
-	const learned = learnGrammar(model)
 	const stats = emptyStats()
 	const placed = placeSections(model)
 	const figureIndex = new Map(contentFigures(model).map(({ figure, index }) => [figure, index]))
 	const g: Grammar = {
-		...learned,
+		instruction: instructionColours(model),
+		word,
+		leftovers,
+		demonstration: false,
 		headings: placed.map((p) => ({ page: p.section.page, y: p.section.y, address: p.address })),
 		anchors: new Map(
 			placed.flatMap((p) => (p.section.anchors ?? []).map((a) => [a, p.address] as const)),
@@ -2120,6 +2344,9 @@ export function mapTemplate(input: MapInput): MappedTemplate {
 		// (the snapshot schematic) or figure (the steps schematic) is replaced by the node
 		// the CMS renders from the document.
 		const derived = template.derived.find((d) => d.address === p.address)
+		// The template's own instructions to its developers: there the instruction colour
+		// demonstrates the convention, it marks nothing.
+		const sg: Grammar = INSTRUCTIONS_SUBTREE.test(p.address) ? { ...g, demonstration: true } : g
 		const body =
 			p.address === 'contents'
 				? []
@@ -2127,13 +2354,13 @@ export function mapTemplate(input: MapInput): MappedTemplate {
 					? [
 							...blockNodes(
 								p.section.blocks.filter(
-									(b) => !(b.kind === 'table' && isRealTable(b, g)) && b.kind !== 'figure',
+									(b) => !(b.kind === 'table' && isRealTable(b, sg)) && b.kind !== 'figure',
 								),
-								g,
+								sg,
 							),
 							{ type: derived.node },
 						]
-					: blockNodes(p.section.blocks, g)
+					: blockNodes(p.section.blocks, sg)
 		const number = p.section.number
 		const mapped: JsonNode = {
 			type: 'doc',
@@ -2159,6 +2386,17 @@ export function mapTemplate(input: MapInput): MappedTemplate {
 			bodyJson,
 			(place) => `blk_${id('block', `${key}:${place}`).replace(/[^A-Za-z0-9]/g, '')}`,
 		)
+		// The instructions leave the body for the section's notes, anchored to the blocks
+		// just named (decision 177).
+		const extracted = extractNotes(
+			bodyJson,
+			(index) => `note_${id('block', `${key}:note:${index}`).replace(/[^A-Za-z0-9]/g, '')}`,
+		)
+		bodyJson = mintBlockIds(
+			extracted.body,
+			(place) => `blk_${id('block', `${key}:filled:${place}`).replace(/[^A-Za-z0-9]/g, '')}`,
+			{ onlyMissing: true },
+		)
 		return {
 			id: sectionId(p),
 			documentId,
@@ -2177,6 +2415,7 @@ export function mapTemplate(input: MapInput): MappedTemplate {
 			apparatus,
 			instructions: INSTRUCTIONS_SUBTREE.test(p.address),
 			bodyJson,
+			notes: extracted.notes,
 			sourcePages: sourcePagesOf(p.section),
 			icon: p.section.icon ? g.figureSrc(p.section.icon) : null,
 			titleCitations: p.section.heading.flatMap((r) => {

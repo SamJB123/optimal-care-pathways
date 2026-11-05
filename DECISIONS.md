@@ -416,7 +416,7 @@ Formatting, accuracy and structure are "a really, really high priority"; visual 
   session-derived. The CMS's D1 presence mirror for the atlas is a deviation from
   room-service — an atlas-level presence room (hive pattern) is the likely replacement (open question).
 
-## Decisions 158–175: Word templates, block-level layering, pathway updates, derived cross-references, block ids (2026-11-05)
+## Decisions 158–178: Word templates, block-level layering, pathway updates, derived cross-references, block ids, metadata-first classification, instructions as metadata, every link note resolved (2026-11-05)
 
 Prompted by Cancer Australia's October 2026 template drafts (Word files, sent to NCEG for
 review; CAPS meets 18 November) and by two pathway redrafts its supplier made in Word on
@@ -548,6 +548,92 @@ PDFs. Where a decision below changes an earlier one, the earlier entry says so.
      (Superseded the first cut, which made the id the Word id with a letter for the
      block's kind: it lost banners' and entries' Word ids, needed collision suffixes, and
      ids that encode kind or origin mislead when either changes.)
+176. CLASSIFY FROM WORD'S METADATA, NOT ITS FORMATTING (owner, 2026-11-05). Every role the
+     mapper gives template content is read from what Word records, never from colour,
+     fill, luminance, bold, size or word counts:
+     - outline levels → sections; numbering → lists and their ✓/✗/•/– markers;
+     - table structure → rows, cells and merges;
+     - paragraph and character styles;
+     - Word's named highlight → yellow is a slot, cyan is Cancer Australia's addition;
+     - the icon's Office name → box kind;
+     - bookmarks, fields and note references.
+
+     Where Cancer Australia's styles carry a role, it is read from them:
+     - White bold header / OCP box title → a box's title band;
+     - Body vs Table text in a timeframe row → care point vs statement;
+     - Table col head → a header cell;
+     - the two instruction styles → instructions.
+
+     A formatting rule is used only where the owner agreed one is NEEDED. That approval
+     covers the need, never a particular rule: a rule that misreads anything gets fixed.
+     The three places:
+     - instruction text outside the instruction styles: the colour the template's own
+       instruction styles print in, which the legend declares;
+     - sub-headings inside boxes;
+     - resource-entry titles.
+
+     Small leftovers with no metadata are decided one by one, by Word paragraph id, with
+     the owner, never by rule. Cancer Australia's typed conventions are its notation:
+     "Or", "Option N:", "<hyperlink…>", "<Optional>", square brackets round a slot, typed
+     heading numbers, named sections. Nothing is left as a known gap: whatever does not
+     fit is resolved so the mapping is exact, and is also reported to Cancer Australia
+     as a template issue. (Found by reading all five templates: the reader resolved each
+     paragraph's style and then discarded it, so every role was guessed from formatting.)
+
+     A link Word carries to an address no reader can open is decided the same way
+     (owner, 2026-11-05; all 1,351 linked runs checked):
+     - "eviQ Referral Guidelines" in 3.2.1 of both OCP templates links to a local Dropbox
+       file, Word having resolved a scheme-less address against it. It links to
+       https://www.eviq.org.au/cancer-genetics/referral-guidelines, checked live.
+     - The Principles' introduction ("The Principles for Optimal Cancer Care provide a
+       foundation …") links to Cancer Australia's internal SharePoint copy of the same
+       draft. It links to the Principles in the CMS, seeded from that draft
+       (byte-identical).
+177. INSTRUCTIONS ARE METADATA, NOT CONTENT (owner, 2026-11-05). A template's instructions
+     to its developers are stored apart from the section body. Each is anchored by block
+     id to what it governs, or to the section when it governs all of it. Bodies hold only
+     pathway content, so publishing has nothing to strip. The margin, the template views
+     and Word export render from that metadata. Inline prompts ("<Optional>", "<delete if
+     not relevant>") are a property of their block.
+
+     The design (2026-11-05):
+     - Storage: a section's `notes_json` holds its notes,
+       `{ id, anchor: blockId | null, at: 'before' | 'after' | 'in', content: block nodes,
+       inline?, done?, doneBy?, doneAt? }[]`, and so does `version_sections.notes_json`.
+       The notes are read-only: their words come from Word (159), and no editor tool
+       writes instructions.
+     - Anchoring: a note governs the block after it, or the one before it when it ends
+       its container, or the container when it is alone in it, or the whole section
+       (anchor null). The margin lights that block while the note is pointed at.
+     - Inline prompts: a prompt inside content becomes an `inline` note on its block, and
+       its words leave the text.
+     - Leftover containers: once notes leave, containers are repaired as publishing
+       already repairs them.
+     - Pathways: a pathway section created from the core copies the core's notes with its
+       body, as it copies the body today, and keeps its own done state there. A shared
+       section reads the core's notes.
+     - Ticking a note done writes the section's notes, never its body. The open-items
+       gate counts undone notes.
+178. EVERY LINK NOTE RESOLVES (owner, 2026-11-05; the 30 of 218 the rules left).
+     - Words that name a section but not its exact heading point at it by explicit
+       decision. Each is also reported to Cancer Australia. The 22 decided:
+       - "Patient-reported outcome and experience measures (in Safe and quality care
+         Principle)" ×12, and the Principles' "Patient-reported outcome measures (in Safe
+         and Quality Care)" → that section of the Safe and quality care Principle;
+       - "Supportive care following completion of active treatment" ×4 → Step 5's
+         Supportive care;
+       - "Section 5.3 Plans following completion of active treatment" ×2 → 5.3;
+       - "Step 6: Management of …" → Step 6;
+       - "…highlighted in Step 5" (cancer 6.6) → 5.2;
+       - "Voluntary assisted dying" (population 6.8) → 7.3.
+     - Links to other OCPs point at the CMS's own library of published pathways of that
+       kind (population-based or cancer-specific), consumer resources included.
+     - A note that depends on the pathway resolves per reading pathway:
+       - the Principles' "Advance care planning (Pathway step 6)" points at 6.8 of the
+         pathway the reader came from, or the cancer template's 6.8 when read alone;
+       - "Guide to Best Cancer Care for [X]" is part of its slot: each pathway supplies
+         its guide's address with the [X] it fills, and the editor requires it before
+         publishing.
 - Process (owner, 2026-11-05): Cancer Australia responds to the implementation, not to a
   list of proposals.
 

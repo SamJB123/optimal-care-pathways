@@ -41,6 +41,12 @@ export interface TextRun {
 	footnote: number | null
 	/** Index into the document's endnotes (the run is the marker). */
 	endnote: number | null
+	/** From a Word source: the character style the run is set in, by the name the template
+	 *  gives it ("OCP Instruction prompts Char", "Hyperlink"). */
+	charStyle?: string
+	/** From a Word source: the run's highlight by Word's own name for it ("yellow",
+	 *  "cyan"). `background` holds run shading too; this is the highlight alone. */
+	highlight?: string
 }
 
 export type Alignment = 'left' | 'center' | 'right'
@@ -57,6 +63,9 @@ export interface Paragraph {
 	paraId?: string
 	/** Bookmarks set in this paragraph, from a Word source (where internal links land). */
 	anchors?: string[]
+	/** From a Word source: the paragraph style, by the name the template gives it ("OCP -
+	 *  instruction for writer", "Checklist", "Table col head"). */
+	style?: string
 }
 
 export type ListMarker = 'bullet' | 'dash' | 'check' | 'cross' | 'number' | 'other'

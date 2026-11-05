@@ -31,6 +31,7 @@ import {
 } from '#/content/derived.ts'
 import { type AnnotatedBody, annotateChanges, bodyHash } from '#/content/diff.ts'
 import { bodyToMarkdown } from '#/content/markdown.ts'
+import { parseNotes, type SectionNote } from '#/content/notes.ts'
 import {
 	blockingPlaceholders,
 	publishAsFor,
@@ -79,7 +80,7 @@ export interface Lifecycle {
 	/** A body as published HTML (decision 97): the site's own renderer, run to a string.
 	 *  Injected so this module stays free of the view layer and the runtime tests can
 	 *  run it without compiling Solid. */
-	renderHtml(body: JsonNode, derived: DerivedView): string
+	renderHtml(body: JsonNode, derived: DerivedView, notes?: readonly SectionNote[]): string
 	/** Drop cached responses carrying these tags (the document's PDF, decision 126);
 	 *  best-effort, after the publish has committed. */
 	purge?(tags: string[]): Promise<void>
@@ -216,6 +217,8 @@ export interface ResolvedSection {
 	row: SectionRow
 	/** The body this section renders: its own, or its core section's. */
 	body: JsonNode | null
+	/** Its notes (decision 177): its own, or its core section's, as the body. */
+	notes: SectionNote[]
 	/** The body as it would publish (guidance stripped, subject filled): what "changed
 	 *  since the published version", a review's pin and the diff are all measured on, so
 	 *  ticking guidance done or filling the subject is never a change to review. */
@@ -242,28 +245,45 @@ export async function resolveSections(
 	const coreIds = rows.flatMap((r) =>
 		r.ownership === 'shared' && r.coreSectionId ? [r.coreSectionId] : [],
 	)
-	const cores = new Map<string, { body: JsonNode | null; source: 'published' | 'draft' }>()
+	const cores = new Map<
+		string,
+		{ body: JsonNode | null; notes: SectionNote[]; source: 'published' | 'draft' }
+	>()
 	if (coreIds.length > 0) {
 		const published = await inGroups(coreIds, (group) =>
 			lc.d
 				.select({
 					sectionId: schema.publishedSections.sectionId,
 					bodyJson: schema.publishedSections.bodyJson,
+					notesJson: schema.publishedSections.notesJson,
 				})
 				.from(schema.publishedSections)
 				.where(inArray(schema.publishedSections.sectionId, group)),
 		)
 		for (const p of published)
-			cores.set(p.sectionId, { body: p.bodyJson ?? null, source: 'published' })
+			cores.set(p.sectionId, {
+				body: p.bodyJson ?? null,
+				notes: parseNotes(p.notesJson),
+				source: 'published',
+			})
 		const missing = coreIds.filter((id) => !cores.has(id))
 		if (missing.length > 0) {
 			const drafts = await inGroups(missing, (group) =>
 				lc.d
-					.select({ id: schema.sections.id, bodyJson: schema.sections.bodyJson })
+					.select({
+						id: schema.sections.id,
+						bodyJson: schema.sections.bodyJson,
+						notesJson: schema.sections.notesJson,
+					})
 					.from(schema.sections)
 					.where(inArray(schema.sections.id, group)),
 			)
-			for (const c of drafts) cores.set(c.id, { body: c.bodyJson ?? null, source: 'draft' })
+			for (const c of drafts)
+				cores.set(c.id, {
+					body: c.bodyJson ?? null,
+					notes: parseNotes(c.notesJson),
+					source: 'draft',
+				})
 		}
 	}
 	return outlineOrder(rows).map((row) => {
@@ -276,6 +296,10 @@ export async function resolveSections(
 		return {
 			row,
 			body,
+			notes:
+				row.ownership === 'shared' && row.coreSectionId
+					? (shared?.notes ?? [])
+					: parseNotes(row.notesJson),
 			publishable: publishBody(body, document.subject, publishAsFor(document.kind)),
 			coreSource:
 				row.ownership === 'shared' && row.coreSectionId ? (shared?.source ?? 'draft') : null,
@@ -665,7 +689,7 @@ export async function publishReadiness(
 			: { key: 'placeholders', level: 'ok', message: 'No placeholder text is left.' },
 	)
 
-	const guidance = resolved.filter((s) => asWritten(s) && openItemsIn(s.body) > 0)
+	const guidance = resolved.filter((s) => asWritten(s) && openItemsIn(s.body, s.notes) > 0)
 	items.push(
 		guidance.length > 0
 			? {
@@ -902,8 +926,13 @@ export async function publish(
 				hidden,
 				pointOfCare: s.row.pointOfCare,
 				bodyJson: s.body,
+				// A template's notes publish with it (decision 177): its own page prints them,
+				// and its pathways' shared sections read them. A pathway publishes none.
+				notesJson: document.kind === 'core' && s.notes.length > 0 ? s.notes : null,
 				bodyHash: await bodyHash(s.body),
-				html: s.body ? lc.renderHtml(s.body, derived) : null,
+				html: s.body
+					? lc.renderHtml(s.body, derived, document.kind === 'core' ? s.notes : undefined)
+					: null,
 				markdown: s.body ? bodyToMarkdown(s.body, derived) : null,
 				lastChangedVersionNo: unchanged ? was.lastChangedVersionNo : draft.versionNo,
 			}
@@ -1044,6 +1073,26 @@ async function coreBodyOf(lc: Lifecycle, coreSectionId: string): Promise<JsonNod
 			.limit(1)
 	)[0]
 	return draft?.bodyJson ?? null
+}
+
+/** A core section's notes from the same version `coreBodyOf` reads (decision 177). */
+async function coreNotesOf(lc: Lifecycle, coreSectionId: string): Promise<SectionNote[]> {
+	const published = (
+		await lc.d
+			.select({ notesJson: schema.publishedSections.notesJson })
+			.from(schema.publishedSections)
+			.where(eq(schema.publishedSections.sectionId, coreSectionId))
+			.limit(1)
+	)[0]
+	if (published) return parseNotes(published.notesJson)
+	const draft = (
+		await lc.d
+			.select({ notesJson: schema.sections.notesJson })
+			.from(schema.sections)
+			.where(eq(schema.sections.id, coreSectionId))
+			.limit(1)
+	)[0]
+	return parseNotes(draft?.notesJson)
 }
 
 // ---------------------------------------------------------------------------
@@ -1510,11 +1559,18 @@ export async function divergeSection(lc: Lifecycle, input: { sectionId: string; 
 	if (row.ownership !== 'shared' || !row.coreSectionId)
 		refuse('This section is already the pathway’s own.')
 	const body = row.coreSectionId ? await coreBodyOf(lc, row.coreSectionId) : null
+	// The core's notes come with its body, ticks cleared: this pathway's to work through.
+	const notes = row.coreSectionId
+		? (await coreNotesOf(lc, row.coreSectionId)).map(
+				({ done: _done, doneBy: _by, doneAt: _at, ...n }) => n,
+			)
+		: []
 	const updated = await lc.d
 		.update(schema.sections)
 		.set({
 			ownership: 'owned',
 			bodyJson: body,
+			notesJson: notes.length > 0 ? notes : null,
 			draftHash: await publishableHash(body, document.subject, publishAsFor(document.kind)),
 			updatedAt: new Date(),
 			updatedBy: input.userId,
@@ -1550,6 +1606,7 @@ export async function revertSection(lc: Lifecycle, input: { sectionId: string; u
 		.set({
 			ownership: 'shared',
 			bodyJson: null,
+			notesJson: null,
 			draftHash: await publishableHash(core, document.subject),
 			updatedAt: new Date(),
 			updatedBy: input.userId,
@@ -1562,6 +1619,35 @@ export async function revertSection(lc: Lifecycle, input: { sectionId: string; u
 	})
 	void publishSectionRows(document.id, updated)
 	return updated[0]
+}
+
+/** A drafter ticks a note of the template done, or not (decision 177): the section's
+ *  notes change, never its body. Only a section the document holds itself has its own
+ *  notes to tick; a shared section's are the core's. */
+export async function markNoteDone(
+	lc: Lifecycle,
+	input: { sectionId: string; noteId: string; done: boolean; userId: string; by: string },
+): Promise<SectionNote[]> {
+	const row = (
+		await lc.d
+			.select()
+			.from(schema.sections)
+			.where(eq(schema.sections.id, input.sectionId))
+			.limit(1)
+	)[0]
+	if (!row) return refuse('Section not found.')
+	const document = await documentOf(lc, row.documentId)
+	await requireRole(lc, input.userId, document, 'member', 'tick a note')
+	if (row.ownership !== 'owned') return refuse('This section’s notes are the template’s own.')
+	const notes = parseNotes(row.notesJson)
+	if (!notes.some((n) => n.id === input.noteId)) return refuse('That note is not in this section.')
+	const next = notes.map((n) => {
+		if (n.id !== input.noteId) return n
+		const { done: _done, doneBy: _by, doneAt: _at, ...rest } = n
+		return input.done ? { ...rest, done: true, doneBy: input.by, doneAt: Date.now() } : rest
+	})
+	await lc.d.update(schema.sections).set({ notesJson: next }).where(eq(schema.sections.id, row.id))
+	return next
 }
 
 function chunk<T>(items: T[], size: number): T[][] {

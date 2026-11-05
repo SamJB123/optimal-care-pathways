@@ -266,6 +266,8 @@ class Reader {
 	constructor(
 		readonly pkg: DocxPackage,
 		body: Element,
+		/** Heading paragraphs, by id, whose text after a line break is body text. */
+		private readonly headingTails: ReadonlySet<string> = new Set(),
 	) {
 		this.rels = this.relsOf('word/document.xml')
 		for (const [part, tag, into] of [
@@ -352,9 +354,10 @@ class Reader {
 		)
 
 		if (isHeading && runs.some((r) => r.text.trim() !== '')) {
-			// A soft return in a heading either breaks the heading's own line (the title's
-			// "Optimal Care Pathway / for people with …", same size) or ends the heading with
-			// body text set smaller after it (3.2.3 Pharmacogenetics): split only the latter.
+			// A soft return in a heading breaks the heading's own line (the title's "Optimal
+			// Care Pathway / for people with …"), except in a heading decided to end with body
+			// text typed after it (3.2.3 Pharmacogenetics; leftovers.ts, decision 176): nothing
+			// in Word tells the two apart.
 			const breakAt = runs.findIndex((r) => r.text.includes('\n'))
 			let headRuns = runs
 			let rest: TextRun[] = []
@@ -365,12 +368,8 @@ class Reader {
 				const after = { ...r, text: r.text.slice(cut + 1) }
 				const head = [...runs.slice(0, breakAt), before]
 				const tail = [after, ...runs.slice(breakAt + 1)]
-				const sizeOf = (list: TextRun[], pick: 'max' | 'first') => {
-					const sized = list.filter((x) => x.text.trim() !== '').map((x) => x.size)
-					return pick === 'max' ? Math.max(0, ...sized) : (sized[0] ?? 0)
-				}
-				const smaller = sizeOf(tail, 'first') < sizeOf(head, 'max') - 1
-				if (plainText(tail).trim() !== '' && smaller) {
+				const bodyAfter = paraId !== undefined && this.headingTails.has(paraId)
+				if (plainText(tail).trim() !== '' && bodyAfter) {
 					headRuns = head.filter((x) => x.text !== '' || x.endnote !== null)
 					rest = tail
 				} else headRuns = runs.map((x) => ({ ...x, text: x.text.replace(/\s*\n\s*/g, ' ') }))
@@ -447,6 +446,8 @@ class Reader {
 		}
 		if (paraId) block.paraId = paraId
 		if (anchors && anchors.length > 0) block.anchors = anchors
+		const style = this.pkg.styles.name(props.style)
+		if (style) block.style = style
 		return block
 	}
 
@@ -487,6 +488,9 @@ class Reader {
 
 	private run(r: Element, st: InlineState) {
 		const props = this.pkg.styles.run(st.style, runProps(kid(r, 'rPr')))
+		const charStyle = this.pkg.styles.name(props.charStyle)
+		const makeRun = (text: string, p: RunProps, link: Link, notes: Notes = {}) =>
+			runOf(text, p, link, { ...notes, ...(charStyle ? { charStyle } : {}) })
 		for (const el of kids(r, undefined)) {
 			if (is(el, 'fldChar')) {
 				const type = attr(el, 'fldCharType')
@@ -749,17 +753,20 @@ function hyperlinkField(instruction: string): Link {
 
 const round = (n: number) => Math.round(n * 100) / 100
 
-function makeRun(
-	text: string,
-	props: RunProps,
-	link: Link,
-	notes: { footnote?: number; endnote?: number } = {},
-): TextRun {
-	const highlight =
-		props.highlight && props.highlight !== 'none' ? (HIGHLIGHT[props.highlight] ?? null) : null
+interface Notes {
+	footnote?: number
+	endnote?: number
+	charStyle?: string
+}
+
+function runOf(text: string, props: RunProps, link: Link, notes: Notes = {}): TextRun {
+	const named = props.highlight && props.highlight !== 'none' ? props.highlight : null
+	const highlight = named ? (HIGHLIGHT[named] ?? null) : null
 	const shading =
 		props.shading && props.shading !== 'auto' && props.shading !== '#ffffff' ? props.shading : null
 	return {
+		...(notes.charStyle ? { charStyle: notes.charStyle } : {}),
+		...(named ? { highlight: named } : {}),
 		text,
 		bold: props.bold === true,
 		italic: props.italic === true,
@@ -796,6 +803,8 @@ function mergeRuns(runs: TextRun[]): TextRun[] {
 			last.size === r.size &&
 			last.colour === r.colour &&
 			last.background === r.background &&
+			last.charStyle === r.charStyle &&
+			last.highlight === r.highlight &&
 			sameLink(last.link, r.link)
 		)
 			last.text += r.text
@@ -1006,13 +1015,21 @@ export interface DocxRead {
 	media: Map<string, Uint8Array>
 }
 
-export function readDocx(bytes: Uint8Array, source: string): DocxRead {
+export function readDocx(
+	bytes: Uint8Array,
+	source: string,
+	options: {
+		/** Heading paragraphs, by Word id, whose text after a line break is body text typed
+		 *  into the heading (leftovers.ts). */
+		headingTails?: ReadonlySet<string>
+	} = {},
+): DocxRead {
 	const pkg = new DocxPackage(bytes)
 	const doc = pkg.xml('word/document.xml')
 	if (!doc) throw new Error(`${source}: no word/document.xml`)
 	const body = kid(doc.documentElement, 'body')
 	if (!body) throw new Error(`${source}: no document body`)
-	const reader = new Reader(pkg, body)
+	const reader = new Reader(pkg, body, options.headingTails)
 	const items = reader.container(body)
 	const outline = new Outline()
 	place(items, outline)

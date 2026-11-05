@@ -153,6 +153,21 @@ export const replyToSuggestion = createServerFn({ method: 'POST' })
 		return reply ? commentWire(reply) : null
 	})
 
+/** Tick one of the template's notes done in a section the document holds (decision 177);
+ *  the section's notes as they now stand. */
+export const markNoteDone = createServerFn({ method: 'POST' })
+	.inputValidator(
+		z.object({
+			sectionId: z.string().min(1).max(64),
+			noteId: z.string().min(1).max(80),
+			done: z.boolean(),
+			by: z.string().max(200),
+		}),
+	)
+	.handler(async ({ data, context }) =>
+		lifecycle.markNoteDone(await lifecycleOf(), { ...data, userId: requireUser(context.userId) }),
+	)
+
 export const divergeSection = createServerFn({ method: 'POST' })
 	.inputValidator(z.object({ sectionId: z.string().min(1).max(64) }))
 	.handler(async ({ data, context }) => {

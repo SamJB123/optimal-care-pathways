@@ -49,6 +49,7 @@ import {
 	text,
 	uniqueIndex,
 } from 'drizzle-orm/sqlite-core'
+import type { SectionNote } from '#/content/notes.ts'
 import type { JsonNode } from '#/content/schema.ts'
 
 const timestampMs = (name: string) => integer(name, { mode: 'timestamp_ms' })
@@ -183,10 +184,13 @@ export const sections = sqliteTable(
 		/** Belongs in the quick reference guide (a derived view). */
 		pointOfCare: bool('point_of_care').notNull().default(false),
 		/** The draft body, ProseMirror JSON in the content schema (src/content/schema.ts),
-		 *  folded from the section room. Drafting guidance (the template's green and purple
-		 *  text) lives INSIDE the body as `guidance` nodes, where the author needs it, and is
-		 *  stripped at publish. Null when shared. */
+		 *  folded from the section room: content only. Null when shared. */
 		bodyJson: text('body_json', { mode: 'json' }).$type<JsonNode>(),
+		/** The section's notes (decision 177): the template's instructions to the people
+		 *  who write a pathway, each anchored by block id to what it governs, kept beside
+		 *  the body, never in it. A pathway section made from the core copies them with its
+		 *  body and keeps its own ticks. Null when shared (the core's are read) or none. */
+		notesJson: text('notes_json', { mode: 'json' }).$type<SectionNote[]>(),
 		/** Provenance: the pages of the source PDF this section was extracted from, as
 		 *  printed ("13" or "13-14"). Set by the seed for core documents and by the legacy
 		 *  import; null on sections an author created. The review page reads it. */
@@ -317,6 +321,9 @@ export const versionSections = sqliteTable(
 		hidden: bool('hidden').notNull(),
 		pointOfCare: bool('point_of_care').notNull(),
 		bodyJson: text('body_json', { mode: 'json' }).$type<JsonNode>(),
+		/** A core version's notes as published (decision 177): what the template's own page
+		 *  prints at their anchors, and what a pathway's shared section reads. */
+		notesJson: text('notes_json', { mode: 'json' }).$type<SectionNote[]>(),
 		/** `bodyHash` of `body_json`: the published side of `sections.draft_hash`. */
 		bodyHash: text('body_hash'),
 		html: text('html'),
@@ -478,6 +485,7 @@ export const publishedSections = sqliteView('published_sections').as((qb) =>
 			ownership: versionSections.ownership,
 			pointOfCare: versionSections.pointOfCare,
 			bodyJson: versionSections.bodyJson,
+			notesJson: versionSections.notesJson,
 			html: versionSections.html,
 			markdown: versionSections.markdown,
 			lastChangedVersionNo: versionSections.lastChangedVersionNo,

@@ -11,7 +11,8 @@
  */
 
 import { Dynamic, type JSX } from '@solidjs/web'
-import { For, Match, Show, Switch, untrack } from 'solid-js'
+import { createContext, For, Match, Show, Switch, untrack, useContext } from 'solid-js'
+import { publishedSectionHref, withReadingPathway } from '#/lib/hrefs.ts'
 import {
 	BannerBlock,
 	BoxBlock,
@@ -35,6 +36,7 @@ import {
 	VariantsBlock,
 } from './blocks.tsx'
 import { type DerivedView, emptyDerived } from './derived.ts'
+import type { SectionNote } from './notes.ts'
 import { boxAttrsOf, guidanceAttrsOf, type JsonMark, type JsonNode } from './schema.ts'
 // The body's own styles travel with the renderer: a page that renders a body (the
 // review page, the hub) gets them without mounting an editor. The list sheet is the
@@ -44,28 +46,82 @@ import '@prosekit/extensions/list/style.css'
 import '#/editors/section.css'
 
 /** A body, rendered. `derived` is the page's derived view; without it citations show
- *  '?' and the snapshot is empty. */
+ *  '?' and the snapshot is empty. `notes`, where a page prints the template as written
+ *  (its own published page, its review), are printed where they stood (decision 177);
+ *  everywhere else they are the margin's. */
 export function RenderedBody(props: {
 	body: JsonNode
 	derived?: DerivedView
 	guidance?: GuidanceMode
+	notes?: readonly SectionNote[]
 }) {
 	// Where guidance shows is a constant of the document a body belongs to.
 	const guidance = untrack(() => props.guidance ?? 'inline')
+	const placed = untrack(() => notesByAnchor(props.notes ?? []))
 	return (
 		<DerivedContext value={() => props.derived ?? emptyDerived()}>
 			<GuidanceModeContext value={guidance}>
-				<div class="ocp-body ocp-body-static" data-guidance={guidance}>
-					<Blocks nodes={props.body.content ?? []} />
-				</div>
+				<NotesContext value={placed}>
+					<div class="ocp-body ocp-body-static" data-guidance={guidance}>
+						<NoteBlocks notes={placed.get(null)?.in ?? []} />
+						<Blocks nodes={props.body.content ?? []} />
+					</div>
+				</NotesContext>
 			</GuidanceModeContext>
 		</DerivedContext>
 	)
 }
 
-function Blocks(props: { nodes: JsonNode[] }) {
+/** Notes by the block they stand beside, and where; null for the whole section. */
+type PlacedNotes = Map<
+	string | null,
+	{ before: SectionNote[]; after: SectionNote[]; in: SectionNote[] }
+>
+
+function notesByAnchor(notes: readonly SectionNote[]): PlacedNotes {
+	const out: PlacedNotes = new Map()
+	for (const n of notes) {
+		const at = out.get(n.anchor) ?? { before: [], after: [], in: [] }
+		at[n.anchor === null ? 'in' : n.at].push(n)
+		out.set(n.anchor, at)
+	}
+	return out
+}
+
+const NotesContext = createContext<PlacedNotes>(new Map())
+
+/** A template's notes, printed as its guidance. A note inside its block (a prompt, or the
+ *  only thing in a box) prints just before the block. */
+function NoteBlocks(props: { notes: readonly SectionNote[] }) {
 	return (
-		<For each={props.nodes}>{(node, i) => <Block node={node} next={props.nodes[i() + 1]} />}</For>
+		<For each={props.notes}>
+			{(n) => (
+				<GuidanceBlock
+					attrs={guidanceAttrsOf({ done: n.done, doneBy: n.doneBy, doneAt: n.doneAt })}
+				>
+					<Blocks nodes={n.content} />
+				</GuidanceBlock>
+			)}
+		</For>
+	)
+}
+
+function Blocks(props: { nodes: JsonNode[] }) {
+	const notes = useContext(NotesContext)
+	return (
+		<For each={props.nodes}>
+			{(node, i) => {
+				const id = typeof node.attrs?.blockId === 'string' ? node.attrs.blockId : null
+				const here = id ? notes.get(id) : undefined
+				return (
+					<>
+						<Show when={here}>{(h) => <NoteBlocks notes={[...h().before, ...h().in]} />}</Show>
+						<Block node={node} next={props.nodes[i() + 1]} />
+						<Show when={here}>{(h) => <NoteBlocks notes={h().after} />}</Show>
+					</>
+				)
+			}}
+		</For>
 	)
 }
 
@@ -362,6 +418,14 @@ function Marked(props: {
 	const inner = () => (
 		<Marked marks={props.marks} index={props.index + 1} text={props.text} printed={props.printed} />
 	)
+	// The pathway this reading belongs to (decision 178): links to other published
+	// documents carry it, and a link into "the pathway" resolves to it.
+	const derived = useContext(DerivedContext)
+	const pathway = () => derived().pathway ?? null
+	const hrefOf = (href: string) => {
+		const p = pathway()
+		return p ? withReadingPathway(href, p) : href
+	}
 	return (
 		<Show when={mark()} fallback={props.text}>
 			{(m) => (
@@ -384,9 +448,20 @@ function Marked(props: {
 					<Match when={m().type === 'subscript'}>
 						<sub>{inner()}</sub>
 					</Match>
+					<Match when={m().type === 'pathwayLink'}>
+						<a
+							data-ocp="pathway"
+							href={(() => {
+								const p = pathway()
+								return p ? publishedSectionHref(p, str(m().attrs?.address)) : str(m().attrs?.href)
+							})()}
+						>
+							{inner()}
+						</a>
+					</Match>
 					<Match when={m().type === 'link'}>
 						<a
-							href={str(m().attrs?.href)}
+							href={hrefOf(str(m().attrs?.href))}
 							target={str(m().attrs?.target) || undefined}
 							rel={str(m().attrs?.rel) || undefined}
 							// Words that are the address itself, or words whose address the same run

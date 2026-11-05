@@ -9,8 +9,10 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { beforeAll, describe, expect, it } from 'vitest'
+import { withNotes } from '#/content/notes.ts'
 import { BLOCK_ID, BLOCK_NODE_NAMES, type JsonNode, parseBody } from '#/content/schema.ts'
 import { TEMPLATE_ISSUE, templateByKey } from '../templates.ts'
+import { readOptionsFor } from './leftovers.ts'
 import { type MappedTemplate, mapTemplate } from './map-to-content.ts'
 import { readDocx } from './read-docx.ts'
 
@@ -20,7 +22,7 @@ const map = (key: string): MappedTemplate => {
 	const template = templateByKey(key)
 	const bytes = new Uint8Array(readFileSync(join(sourceDir, template.sourceFile)))
 	return mapTemplate({
-		model: readDocx(bytes, template.sourceFile).model,
+		model: readDocx(bytes, template.sourceFile, readOptionsFor(key)).model,
 		template,
 		orgId: 'test-org',
 		id: (kind, key) => `${kind}:${key}`,
@@ -106,6 +108,43 @@ describe('stage two from Word: the October drafts mapped to the content schema',
 		expect(placeholderTexts(population)).not.toContain('See also')
 	})
 
+	it('links only where a reader can follow: each link Word gives a local or internal address is decided', () => {
+		// In the bodies and in the notes beside them (decision 177).
+		const linksIn = (m: MappedTemplate) => {
+			const out: { text: string; href: string }[] = []
+			const walk = (n: JsonNode) => {
+				for (const k of n.marks ?? [])
+					if (k.type === 'link') out.push({ text: n.text ?? '', href: String(k.attrs?.href ?? '') })
+				for (const c of n.content ?? []) walk(c)
+			}
+			for (const s of m.sections) {
+				walk(s.bodyJson)
+				for (const note of s.notes) for (const c of note.content) walk(c)
+			}
+			return out
+		}
+		for (const m of [cancer, population, principles])
+			expect(
+				linksIn(m).filter((l) => /^file:|sharepoint\.com/i.test(l.href)),
+				m.template.id,
+			).toEqual([])
+		// "eviQ Referral Guidelines" (decision 176, leftovers.ts): Word resolved the address
+		// against a local folder.
+		for (const m of [cancer, population])
+			expect(linksIn(m).filter((l) => l.text === 'eviQ Referral Guidelines')).toEqual([
+				{
+					text: 'eviQ Referral Guidelines',
+					href: 'https://www.eviq.org.au/cancer-genetics/referral-guidelines',
+				},
+			])
+		// The Principles' introduction linked to the internal copy of its own draft.
+		expect(
+			linksIn(principles).filter((l) =>
+				l.text.startsWith('The Principles for Optimal Cancer Care provide'),
+			),
+		).toEqual([expect.objectContaining({ href: '/p/principles' })])
+	})
+
 	it('serves each figure as its own file, and drops the metafile no browser shows', () => {
 		for (const [m, key] of [
 			[cancer, 'cancer-template'],
@@ -162,6 +201,12 @@ describe('stage two from Word: the October drafts mapped to the content schema',
  */
 describe('the grammar of the October cancer template', () => {
 	const body = (address: string): JsonNode[] => at(cancer, address).bodyJson.content ?? []
+	/** The section as Word prints it: its notes put back where they stood (decision 177),
+	 *  so a placement test checks the extraction and its inverse together. */
+	const printed = (address: string): JsonNode[] => {
+		const s = at(cancer, address)
+		return withNotes(s.bodyJson, s.notes).content ?? []
+	}
 	const find = (list: JsonNode[], type: string): JsonNode[] => {
 		const out: JsonNode[] = []
 		const walk = (n: JsonNode) => {
@@ -186,7 +231,7 @@ describe('the grammar of the October cancer template', () => {
 			.map((n) => n.text ?? '')
 
 	it('reads a pen box as a developer box, its prompt as guidance, its key table kept', () => {
-		const epidemiology = body('about-this-cancer/epidemiology-and-burden-of-disease')
+		const epidemiology = printed('about-this-cancer/epidemiology-and-burden-of-disease')
 		const [box] = find(epidemiology, 'box')
 		expect(box?.attrs).toMatchObject({
 			kind: 'developer',
@@ -213,7 +258,7 @@ describe('the grammar of the October cancer template', () => {
 	it('reads October’s "Option 2:" rows as alternatives, as it reads "Or" rows', () => {
 		// 1.1.1: the box's prompt (with Option 1's), then two alternatives; the second opens
 		// with its own prompt.
-		const [box] = find(body('1.1.1'), 'box')
+		const [box] = find(printed('1.1.1'), 'box')
 		expect(box?.content?.map((n) => n.type)).toEqual(['guidance', 'variants'])
 		expect(textOf(box?.content?.slice(0, 1) ?? [])).toMatch(/Option 1:/)
 		const [variants] = find(box ? [box] : [], 'variants')
@@ -246,9 +291,11 @@ describe('the grammar of the October cancer template', () => {
 		expect(marked(summary, 'placeholder').some((p) => p.startsWith('Select from the list'))).toBe(
 			false,
 		)
-		expect(textOf(find(summary, 'guidance'))).toContain(
+		expect(textOf(find(printed('4.3.1'), 'guidance'))).toContain(
 			'Select from the list of treatment modalities',
 		)
+		// The prompt is the section's note, not its content (decision 177).
+		expect(textOf(find(summary, 'guidance'))).toBe('')
 		expect(marked(body('3.2.2'), 'placeholder')).toContain(
 			'liquid biopsy / circulating tumour DNA (ctDNA).',
 		)
@@ -279,7 +326,11 @@ describe('the grammar of the October cancer template', () => {
 		const snapshot = body('snapshot-of-optimal-timeframes')
 		expect(find(snapshot, 'table')).toEqual([])
 		expect(snapshot.at(-1)?.type).toBe('timeframeSnapshot')
-		expect(find(snapshot, 'box').map((b) => b.attrs?.kind)).toEqual(['developer', 'callout'])
+		// The pen box held only its prompt: the prompt is the section's note (decision 177),
+		// and the box leaves with it.
+		expect(find(snapshot, 'box').map((b) => b.attrs?.kind)).toEqual(['callout'])
+		const [prompt] = at(cancer, 'snapshot-of-optimal-timeframes').notes
+		expect(textOf(prompt?.content ?? [])).toMatch(/^Complete the schematic/)
 	})
 
 	it('keeps a checklist box whole, and a pen box with no content of its own out', () => {
@@ -393,8 +444,10 @@ describe('the grammar of the October cancer template', () => {
 		}
 		for (const s of cancer.sections) walk(s.bodyJson)
 		expect([...unsourced.keys()].sort()).toEqual(
-			expect.arrayContaining(['guidance', 'list', 'resourceList', 'variants']),
+			expect.arrayContaining(['list', 'resourceList', 'variants']),
 		)
+		// The template's instructions are its notes, never its content (decision 177).
+		expect(unsourced.has('guidance')).toBe(false)
 		for (const kind of ['banner', 'resource', 'table', 'box:developer', 'box:resources'])
 			expect(unsourced.get(kind) ?? 0, kind).toBe(0)
 	})

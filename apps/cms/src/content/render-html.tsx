@@ -6,9 +6,15 @@
 
 import { renderToString } from '@solidjs/web'
 import type { DerivedView } from './derived.ts'
+import type { SectionNote } from './notes.ts'
 import { RenderedBody } from './render.tsx'
 import type { JsonNode } from './schema.ts'
 
-export function renderBodyHtml(body: JsonNode, derived: DerivedView): string {
-	return renderToString(() => <RenderedBody body={body} derived={derived} />)
+/** `notes`: a template's own, printed where they stood (decision 177). */
+export function renderBodyHtml(
+	body: JsonNode,
+	derived: DerivedView,
+	notes?: readonly SectionNote[],
+): string {
+	return renderToString(() => <RenderedBody body={body} derived={derived} notes={notes} />)
 }

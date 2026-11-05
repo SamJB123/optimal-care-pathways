@@ -166,28 +166,6 @@
 	display: none;
 }
 
-/* The note under the reader's eye in the margin lights the block it stands beside: the
-   one after it, or, for a note at the end of its box, the one before. In the editor the
-   anchor sits inside its node-view wrapper, so the wrapper is the sibling. */
-.ocp-body
-	:is(
-		.ocp-guidance-anchor[data-lit],
-		[data-solid-block="guidance"]:has(.ocp-guidance-anchor[data-lit])
-	)
-	+ *,
-.ocp-body
-	*:has(
-		+ :is(
-				.ocp-guidance-anchor[data-lit],
-				[data-solid-block="guidance"]:has(.ocp-guidance-anchor[data-lit])
-			):last-child
-	) {
-	border-radius: 0.3rem;
-	outline: 2px solid color-mix(in oklab, var(--color-success) 45%, transparent);
-	outline-offset: 0.35rem;
-	transition: outline-color var(--dur-quick) var(--ease-out);
-}
-
 /* An instruction written inside a shared sentence ("<for prostate cancer OCP only add:
    …>") is the template talking to the drafter: in a pathway it leaves the sentence for
    the margin, and the sentence reads without it. */

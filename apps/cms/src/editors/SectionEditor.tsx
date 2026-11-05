@@ -280,25 +280,6 @@ export default function SectionEditor(props: {
 		redo: () => undoManager.redo(),
 		focus: () => editor.focus(),
 		body: () => jsonOf(editor.view.state.doc),
-		setGuidanceDone(index, done, by) {
-			const { state } = editor.view
-			const notes: { node: PmNode; pos: number }[] = []
-			state.doc.descendants((node, pos) => {
-				if (node.type.name !== 'guidance') return true
-				notes.push({ node, pos })
-				return false
-			})
-			const found = notes[index]
-			if (!found) return
-			editor.view.dispatch(
-				state.tr.setNodeMarkup(found.pos, undefined, {
-					...found.node.attrs,
-					done,
-					doneBy: done ? by : '',
-					doneAt: done ? Date.now() : 0,
-				}),
-			)
-		},
 		insert(nodes: JsonNode[]) {
 			const { state } = editor.view
 			const content = nodes.map((json) => state.schema.nodeFromJSON(json))

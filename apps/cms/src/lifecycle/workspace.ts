@@ -46,8 +46,6 @@ export interface EditorControl {
 	focus(): void
 	/** The body as the editor holds it now. */
 	body(): JsonNode
-	/** Mark the `index`th guidance note (in reading order) done or not, as `by`. */
-	setGuidanceDone(index: number, done: boolean, by: string): void
 	/** Insert template content at the caret (the '/' menu, the Cite tool). */
 	insert(nodes: JsonNode[]): void
 	/** Apply a link, or a typed cross-reference, to the selection. */

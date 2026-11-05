@@ -9,6 +9,7 @@
 import { Link } from '@tanstack/solid-router'
 import { For, Show } from 'solid-js'
 import type { NumberedReference } from '#/api/published.ts'
+import type { SectionNote } from '#/content/notes.ts'
 import type { JsonNode } from '#/content/schema.ts'
 import { imprintDate } from '#/lib/labels.ts'
 import { editionLink, guideLink, guidePdfHref, pdfHref, publishedLink } from '#/lib/links.ts'
@@ -42,6 +43,8 @@ export interface PublishedEditionData {
 		titleCitations: string[]
 		ownership: 'shared' | 'owned'
 		body: JsonNode | null
+		/** A template's notes (decision 177); none for a pathway. */
+		notes?: SectionNote[]
 	}[]
 	references: NumberedReference[]
 	accent: string | null
@@ -66,12 +69,17 @@ const editionName = (e: { version: number; label: string | null }) =>
 	e.label ?? `Edition ${e.version}`
 const dated = (iso: string | null) => (iso ? imprintDate(Date.parse(iso)) : null)
 
-export function PublishedEdition(props: { data: PublishedEditionData }) {
+export function PublishedEdition(props: {
+	data: PublishedEditionData
+	/** The pathway the reader came from (`?from=`), for a document every pathway shares. */
+	from?: string | null
+}) {
 	const doc = () => props.data.document
 	const current = () => props.data.editions.find((e) => e.status === 'published') ?? null
 	const earlier = () => current() !== null && current()?.version !== doc().version
 	return (
 		<ReadingDocument
+			pathway={doc().kind === 'pathway' ? doc().slug : (props.from ?? null)}
 			accent={props.data.accent}
 			document={{
 				title: doc().title,

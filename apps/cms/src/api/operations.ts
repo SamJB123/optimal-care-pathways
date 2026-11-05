@@ -20,6 +20,7 @@ import {
 	timeframeRows,
 } from '#/content/derived.ts'
 import { bodyToMarkdown } from '#/content/markdown.ts'
+import { parseNotes } from '#/content/notes.ts'
 import { renderBodyHtml } from '#/content/render-html.tsx'
 import type { JsonNode } from '#/content/schema.ts'
 import { schema } from '#/db/index.ts'
@@ -145,7 +146,35 @@ const content = z
 
 const define = operationsFor<ApiContext>()
 
-const section = outlineEntry.extend({ content })
+/** A template's note (decision 177): its instruction to the people who write a pathway,
+ *  kept beside the body and anchored to one of its blocks. */
+const note = z.object({
+	id: z.string(),
+	anchor: z
+		.string()
+		.nullable()
+		.describe('The `blockId` of the block in `content` (json) it governs; null for the section'),
+	at: z
+		.enum(['before', 'after', 'in'])
+		.describe('Where it stood against that block: before it, after it, or inside it'),
+	inline: z
+		.boolean()
+		.optional()
+		.describe('A prompt written inside the block’s own sentence ("<Optional>")'),
+	content: z
+		.array(z.looseObject({ type: z.string() }))
+		.describe('Its words, as content-schema block nodes'),
+})
+
+const section = outlineEntry.extend({
+	content,
+	notes: z
+		.array(note)
+		.optional()
+		.describe(
+			'A template’s instructions for this section, beside its content (core documents only)',
+		),
+})
 
 /** A frozen section's body in one form. */
 const contentIn = (s: Pick<FrozenSection, 'bodyJson' | 'html' | 'markdown'>, form: Format) =>
@@ -207,10 +236,24 @@ const sectionOf = (
 	slugValue: string,
 	s: FrozenSection,
 	form: Format,
-): z.output<typeof section> => ({
-	...outlineOf(ctx, slugValue, s),
-	content: contentIn(s, form),
-})
+): z.output<typeof section> => {
+	const notes = parseNotes(s.notesJson)
+	return {
+		...outlineOf(ctx, slugValue, s),
+		content: contentIn(s, form),
+		...(notes.length > 0
+			? {
+					notes: notes.map((n) => ({
+						id: n.id,
+						anchor: n.anchor,
+						at: n.at,
+						...(n.inline ? { inline: true } : {}),
+						content: n.content.map((c) => ({ ...c })),
+					})),
+				}
+			: {}),
+	}
+}
 
 /** What rendering a body of a published version needs beyond the body: the document's
  *  citation numbers and its timeframe boxes, as the publisher derived them. */

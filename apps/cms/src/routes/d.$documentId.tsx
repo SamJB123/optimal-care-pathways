@@ -336,8 +336,10 @@ function DocumentShell() {
 		setDiffView,
 		openPublish,
 		openRequestReview: () => setAsking(true),
+		// The template's notes sit beside the body (decision 177), so every document reads
+		// them in its margin; only a body written before 177 still holds guidance inline.
 		get guidance() {
-			return data().document.kind === 'core' ? 'inline' : 'margin'
+			return 'margin' as const
 		},
 		showHidden,
 		setShowHidden,

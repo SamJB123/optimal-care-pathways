@@ -13,6 +13,7 @@
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
+import { readOptionsFor } from '../src/template/extract/leftovers.ts'
 import type { Block, ExtractedDocument, Section } from '../src/template/extract/model.ts'
 import { readDocx } from '../src/template/extract/read-docx.ts'
 import {
@@ -75,7 +76,11 @@ const summary = (m: ExtractedDocument): string => {
 
 const extract = (template: TemplateInfo) => {
 	const source = join(dataDir, 'source', template.sourceFile)
-	const { model, media } = readDocx(new Uint8Array(readFileSync(source)), template.sourceFile)
+	const { model, media } = readDocx(
+		new Uint8Array(readFileSync(source)),
+		template.sourceFile,
+		readOptionsFor(template.key),
+	)
 
 	const outDir = join(dataDir, 'extracted')
 	mkdirSync(outDir, { recursive: true })

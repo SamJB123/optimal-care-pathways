@@ -29,9 +29,12 @@
  * the contents page is derived and dropped.
  */
 
+import type { SectionNote } from '#/content/notes.ts'
 import type { JsonNode } from '#/content/schema.ts'
 import type * as schema from '#/db/schema.ts'
-import type { SeedResult, SectionRow as CoreSectionRow } from '#/template/rows.ts'
+import type { SectionRow as CoreSectionRow, SeedResult } from '#/template/rows.ts'
+import { addressSegment } from '../lib/outline.ts'
+import { createBlockMapper, templateAddressSegment } from '../template/extract/map-to-content.ts'
 import type {
 	Block,
 	ExtractedDocument,
@@ -39,9 +42,7 @@ import type {
 	Section,
 	Table,
 } from '../template/extract/model.ts'
-import { addressSegment } from '../lib/outline.ts'
 import { plainText } from '../template/extract/model.ts'
-import { createBlockMapper, templateAddressSegment } from '../template/extract/map-to-content.ts'
 import { type LegacyPathway, legacyFigureUrl } from './catalogue.ts'
 import { requirePlacement } from './placements.ts'
 
@@ -928,12 +929,31 @@ interface DraftSection {
 	pages: string[]
 }
 
-/** A section's guidance: its guidance nodes and developer boxes, which tell the author
- *  what the template asks for here. */
+/** A section's developer boxes, which hold what the template asks for here (and, in a
+ *  body written before decision 177, its guidance blocks). */
 function guidanceOf(body: JsonNode | null | undefined): JsonNode[] {
 	if (!body?.content) return []
 	return body.content.filter(
 		(n) => n.type === 'guidance' || (n.type === 'box' && n.attrs?.kind === 'developer'),
+	)
+}
+
+/** A core section's notes for a pathway's own copy (decision 177): ticks cleared. */
+const notesForCopy = (notes: readonly SectionNote[]): SectionNote[] | null =>
+	notes.length > 0 ? notes.map(({ done: _d, doneBy: _b, doneAt: _a, ...n }) => n) : null
+
+/** Notes against a body they were not written for: one whose block the body lacks
+ *  governs the whole section. */
+function reanchored(notes: SectionNote[] | null | undefined, body: JsonNode): SectionNote[] | null {
+	if (!notes || notes.length === 0) return null
+	const ids = new Set<string>()
+	const collect = (n: JsonNode) => {
+		if (typeof n.attrs?.blockId === 'string') ids.add(n.attrs.blockId)
+		for (const c of n.content ?? []) collect(c)
+	}
+	collect(body)
+	return notes.map((n) =>
+		n.anchor && !ids.has(n.anchor) ? { ...n, anchor: null, at: 'in' as const } : n,
 	)
 }
 
@@ -1283,6 +1303,7 @@ export function mapLegacy(input: LegacyImportInput): LegacyImport {
 				coreSectionId: shared ? s.id : null,
 				pointOfCare: false,
 				bodyJson: shared ? null : s.bodyJson,
+				notesJson: shared ? null : notesForCopy(s.notes),
 				migrationNote: null,
 			},
 		})
@@ -1474,7 +1495,7 @@ export function mapLegacy(input: LegacyImportInput): LegacyImport {
 			heading: (title) => title,
 		},
 		{
-			test: /^communication\b(?![^]*\b(?:general practitioner|gp)\b)/i,
+			test: /^communication\b(?![\s\S]*\b(?:general practitioner|gp)\b)/i,
 			home: (step) => `${step}/supportive-care`,
 			heading: (title) => title,
 		},
@@ -2288,9 +2309,11 @@ export function mapLegacy(input: LegacyImportInput): LegacyImport {
 		const placed = d.contributions.flatMap((c) =>
 			c.heading ? [headingNode(c.heading, 3), ...c.nodes] : c.nodes,
 		)
+		const bodyJson = bodyOf([...placed, ...d.guidance])
 		return {
 			...d.row,
-			bodyJson: bodyOf([...placed, ...d.guidance]),
+			bodyJson,
+			notesJson: reanchored(d.row.notesJson, bodyJson),
 			sourcePages: [...new Set(d.pages)].join(', '),
 		}
 	})

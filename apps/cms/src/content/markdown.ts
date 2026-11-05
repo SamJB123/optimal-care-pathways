@@ -77,6 +77,9 @@ function marked(text: string, marks: JsonMark[]): string {
 			case 'sectionLink':
 				out = `[${out}](#${str(mark.attrs?.address)})`
 				break
+			case 'pathwayLink':
+				out = `[${out}](${str(mark.attrs?.href)})`
+				break
 			default:
 				break
 		}

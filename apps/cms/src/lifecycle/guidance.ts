@@ -1,15 +1,18 @@
 /**
- * The template's notes to a drafter, read out of a section's body for the margin: each
- * guidance block (in reading order — the order the editor counts them in, so a note's
- * index is the block it ticks), and each instruction written inside a shared sentence.
+ * The template's notes to a drafter, as the margin shows them (decision 177): read from
+ * the section's notes, which sit beside its body, each anchored by block id to what it
+ * governs. A guidance note can be ticked done; a prompt written inside a sentence
+ * ("<Optional>") is shown, never ticked.
  */
 
-import { guidanceAttrsOf, type JsonNode } from '#/content/schema.ts'
+import { noteParagraphs, type SectionNote } from '#/content/notes.ts'
 
 export interface GuidanceNote {
 	kind: 'guidance'
-	/** Its place among the section's guidance blocks: what the editor ticks. */
-	index: number
+	/** The note's id: what a tick names. */
+	id: string
+	/** The block it governs (its `data-block-id`), or null for the whole section. */
+	anchor: string | null
 	/** The note's text, block by block. */
 	paragraphs: string[]
 	done: boolean
@@ -19,43 +22,36 @@ export interface GuidanceNote {
 
 export interface InstructionNote {
 	kind: 'instruction'
+	id: string
+	anchor: string | null
 	text: string
 }
 
 export type MarginNote = GuidanceNote | InstructionNote
 
-const textOf = (node: JsonNode): string =>
-	node.type === 'text' ? (node.text ?? '') : (node.content ?? []).map(textOf).join('')
-
-/** A guidance block's text as paragraphs (its first-level blocks, lists as their items). */
-function paragraphsOf(node: JsonNode): string[] {
-	return (node.content ?? [])
-		.flatMap((block) =>
-			block.type === 'list' ? (block.content ?? []).map(textOf) : [textOf(block)],
-		)
-		.map((t) => t.replace(/\s+/g, ' ').trim())
-		.filter((t) => t.length > 0)
-}
-
-export function marginNotesOf(body: JsonNode | null | undefined): MarginNote[] {
-	if (!body) return []
-	const notes: MarginNote[] = []
-	let index = 0
-	const walk = (node: JsonNode) => {
-		if (node.type === 'guidance') {
-			const attrs = guidanceAttrsOf(node.attrs ?? {})
-			notes.push({ kind: 'guidance', index: index++, paragraphs: paragraphsOf(node), ...attrs })
-			return
+export function marginNotesOf(notes: readonly SectionNote[] | null | undefined): MarginNote[] {
+	return (notes ?? []).map((n): MarginNote => {
+		const paragraphs = noteParagraphs(n)
+		if (n.inline)
+			return {
+				kind: 'instruction',
+				id: n.id,
+				anchor: n.anchor,
+				text: paragraphs
+					.join(' ')
+					.replace(/^\s*<\s*|\s*>\s*$/g, '')
+					.trim(),
+			}
+		return {
+			kind: 'guidance',
+			id: n.id,
+			anchor: n.anchor,
+			paragraphs,
+			done: n.done === true,
+			doneBy: n.doneBy ?? '',
+			doneAt: n.doneAt ?? 0,
 		}
-		if (node.type === 'text' && node.marks?.some((m) => m.type === 'instruction')) {
-			const text = (node.text ?? '').replace(/^\s*<\s*|\s*>\s*$/g, '').trim()
-			if (text) notes.push({ kind: 'instruction', text })
-			return
-		}
-		for (const child of node.content ?? []) walk(child)
-	}
-	walk(body)
-	return notes
+	})
 }
 
 /** How many notes still wait for the drafter. */

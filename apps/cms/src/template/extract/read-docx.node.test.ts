@@ -10,6 +10,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { beforeAll, describe, expect, it } from 'vitest'
+import { readOptionsFor } from './leftovers.ts'
 import type {
 	Block,
 	ExtractedDocument,
@@ -24,7 +25,11 @@ import { readDocx } from './read-docx.ts'
 
 const sourceDir = join(import.meta.dirname, '..', '..', '..', 'template', '2026-10', 'source')
 const read = (key: string) =>
-	readDocx(new Uint8Array(readFileSync(join(sourceDir, `${key}.docx`))), `${key}.docx`)
+	readDocx(
+		new Uint8Array(readFileSync(join(sourceDir, `${key}.docx`))),
+		`${key}.docx`,
+		readOptionsFor(key),
+	)
 
 let cancer: ExtractedDocument
 let population: ExtractedDocument

@@ -10,7 +10,7 @@ import { Link } from '@tanstack/solid-router'
 import { createMemo, createSignal, For, Show } from 'solid-js'
 import { familyStyle } from '#/lib/family.ts'
 import { monthDate, shortDate } from '#/lib/labels.ts'
-import { guideLink, guidePdfHref, pdfHref, publishedLink } from '#/lib/links.ts'
+import { guideLink, guidePdfHref, libraryLink, pdfHref, publishedLink } from '#/lib/links.ts'
 import type { LibraryEntry } from '#/server/atlas.ts'
 import { SpineGlyph } from './Masthead.tsx'
 import './library.css'
@@ -45,7 +45,11 @@ function EntryLinks(props: { entry: LibraryEntry }) {
 	)
 }
 
-export function Library(props: { entries: readonly LibraryEntry[] }) {
+export function Library(props: {
+	entries: readonly LibraryEntry[]
+	/** Show one kind of pathway only (`/library?kind=`, decision 178). */
+	kind?: 'cancer' | 'population' | null
+}) {
 	const [query, setQuery] = createSignal('')
 	const principles = () => props.entries.find((e) => e.audience === 'principles')
 	const pathways = createMemo(() => {
@@ -106,7 +110,14 @@ export function Library(props: { entries: readonly LibraryEntry[] }) {
 						when={props.entries.some((e) => e.kind === 'pathway')}
 						fallback={<p class="ocp-muted">No pathway has been published here yet.</p>}
 					>
-						<For each={GROUPS}>
+						<Show when={GROUPS.find((group) => group.key === props.kind)}>
+							{(only) => (
+								<p class="ocp-muted ocp-library-only">
+									{only().label} only. <Link {...libraryLink()}>Every pathway</Link>
+								</p>
+							)}
+						</Show>
+						<For each={GROUPS.filter((group) => !props.kind || group.key === props.kind)}>
 							{(group) => (
 								<Show when={pathways().some((e) => e.audience === group.key)}>
 									<section class="ocp-library-group" aria-label={group.label}>

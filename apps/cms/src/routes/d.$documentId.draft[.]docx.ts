@@ -19,9 +19,9 @@ import {
 	sectionLabels,
 	timeframeRows,
 } from '#/content/derived.ts'
+import { withNotes } from '#/content/notes.ts'
 import { type Db, schema } from '#/db/index.ts'
 import { draftDocx } from '#/export/docx.ts'
-import { lifecycleOf } from '#/server/lifecycle-env.ts'
 import {
 	documentOf,
 	foldRoom,
@@ -30,6 +30,7 @@ import {
 	resolveSections,
 	roleOn,
 } from '#/server/lifecycle.ts'
+import { lifecycleOf } from '#/server/lifecycle-env.ts'
 
 const FILES_PREFIX = '/files/'
 
@@ -124,7 +125,12 @@ const serve = async ({
 			printedNumber: s.row.printedNumber,
 			title: s.row.title ?? s.row.address,
 			titleCitations: s.row.titleCitations ?? [],
-			body: s.publishable,
+			// A template exports as Word prints it, its notes where they stood (decision
+			// 177); a pathway's draft carries none.
+			body:
+				document.kind === 'core' && s.publishable && s.notes.length > 0
+					? withNotes(s.publishable, s.notes)
+					: s.publishable,
 		})),
 		derived,
 		references,

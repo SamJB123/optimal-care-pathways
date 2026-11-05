@@ -21,8 +21,8 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { publishableHash } from '../src/content/publish.ts'
 import { normalBody, parseBody } from '../src/content/schema.ts'
-import { searchText } from '../src/server/search-index.ts'
 import { LEGACY_PATHWAYS } from '../src/legacy/catalogue.ts'
+import { draftingText } from '../src/server/search-index.ts'
 import { hyperlinkTargets } from '../src/template/extract/hyperlinks.ts'
 import { mapTemplate } from '../src/template/extract/map-to-content.ts'
 import type { ExtractedDocument } from '../src/template/extract/model.ts'
@@ -92,7 +92,7 @@ const emit = async (seeded: SeedResult) => {
 	statements.push(`DELETE FROM section_search WHERE document_id = ${q(d.id)};`)
 	for (const s of result.sections)
 		statements.push(
-			`INSERT INTO section_search (section_id, document_id, title, body) VALUES (${q(s.id)}, ${q(d.id)}, ${q([s.printedNumber, s.title].filter(Boolean).join(' '))}, ${q(searchText(s.bodyJson).slice(0, SEARCH_CHARS))});`,
+			`INSERT INTO section_search (section_id, document_id, title, body) VALUES (${q(s.id)}, ${q(d.id)}, ${q([s.printedNumber, s.title].filter(Boolean).join(' '))}, ${q(draftingText(s.bodyJson, s.notes).slice(0, SEARCH_CHARS))});`,
 		)
 	for (const s of result.sections) {
 		parseBody(s.bodyJson) // throws on a body the content schema rejects
@@ -115,6 +115,7 @@ const emit = async (seeded: SeedResult) => {
 				apparatus: s.apparatus,
 				instructions: s.instructions,
 				body_json: JSON.stringify(s.bodyJson),
+				notes_json: s.notes.length > 0 ? JSON.stringify(s.notes) : null,
 				source_pages: s.sourcePages,
 				icon: s.icon,
 				title_citations: s.titleCitations.length > 0 ? JSON.stringify(s.titleCitations) : null,

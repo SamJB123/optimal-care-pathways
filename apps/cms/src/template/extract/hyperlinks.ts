@@ -28,8 +28,9 @@
 
 import type { JsonMark, JsonNode, SectionRefForm } from '#/content/schema.ts'
 import type { TemplateKind } from '#/db/schema.ts'
-import { publishedHref } from '#/lib/hrefs.ts'
+import { libraryHref, publishedHref, publishedSectionHref } from '#/lib/hrefs.ts'
 import type { SeedResult } from '../rows.ts'
+import { templateByKey } from '../templates.ts'
 
 /** The note as the templates print it, however Word spaced its brackets. */
 const NOTE = /<\s*hyperlink to be added\s*>/gi
@@ -62,6 +63,9 @@ export interface HyperlinkTargets {
 	principles: { slug: string; sections: readonly TargetSection[] }
 	/** The pathways, by the subject their title names. */
 	pathways: readonly { slug: string; subject: string }[]
+	/** Where a link into "the reader's pathway" goes when the page is read alone: the
+	 *  cancer template (decision 178). */
+	readingDefault: { slug: string }
 }
 
 /** The document a note sits in: a step's cross-reference must find its step here. */
@@ -81,8 +85,22 @@ export type HyperlinkTarget =
 			 *  and the title won: what was printed, and why the title's section. */
 			corrected?: string
 	  }
+	/** A section of the reader's own pathway, from a document every pathway shares
+	 *  (decision 178); `href` is where it goes read alone. */
+	| { kind: 'pathway'; address: string; href: string; name: string }
+	/** An entry's address that each pathway supplies with the words it fills in. */
+	| { kind: 'slot'; name: string }
 
-export type HyperlinkRule = 'principle' | 'document' | 'pathway' | 'step' | 'section'
+export type HyperlinkRule =
+	| 'principle'
+	| 'document'
+	| 'pathway'
+	| 'step'
+	| 'section'
+	| 'decided'
+	| 'library'
+	| 'reading'
+	| 'slot'
 
 export type HyperlinkResolution =
 	| { outcome: 'resolved'; rule: HyperlinkRule; words: string; target: HyperlinkTarget }
@@ -103,9 +121,14 @@ type Groups = Record<string, string | undefined>
 
 interface Rule {
 	rule: HyperlinkRule
+	/** The documents the rule applies in; every document when absent. */
+	kinds?: readonly TemplateKind[]
 	/** Matched against the words before the note (since the block began or the note
 	 *  before); the `words` group is the span the link goes on. Needs the `d` flag. */
 	pattern: RegExp
+	/** Spans of the words before the note that go with the note (the brackets of
+	 *  "<Cancer-specific OCPs>"). */
+	strip?: (match: RegExpExecArray) => [number, number][]
 	target: (groups: Groups, context: Context) => HyperlinkTarget | { reason: string }
 	/** A cross-reference by number: the span of the words that a `sectionRef` replaces,
 	 *  printing the target's number (and title) as they stand, and which it prints. The
@@ -228,9 +251,131 @@ function sectionTarget(
 	}
 }
 
+/**
+ * Words that name a section, though not by its heading, decided one by one (decision 178;
+ * each is also a template issue for Cancer Australia). `in` is the document the section
+ * is in: the one the note sits in, or the Principles. A decided reference prints the
+ * section's number and title as they stand.
+ */
+const DECIDED: readonly {
+	kinds: readonly TemplateKind[]
+	words: string
+	in: 'self' | 'principles'
+	address: string
+	ref?: boolean
+}[] = [
+	{
+		kinds: ['cancer', 'population'],
+		words: 'Patient-reported outcome and experience measures (in Safe and quality care Principle)',
+		in: 'principles',
+		address: 'safe-and-quality-care/patient-reported-outcome-and-experience-measures',
+	},
+	{
+		kinds: ['principles'],
+		words: 'Patient-reported outcome measures (in Safe and Quality Care)',
+		in: 'principles',
+		address: 'safe-and-quality-care/patient-reported-outcome-and-experience-measures',
+	},
+	{
+		kinds: ['cancer', 'population'],
+		words: 'Supportive care following completion of active treatment',
+		in: 'self',
+		address: '5/supportive-care',
+	},
+	{
+		kinds: ['cancer', 'population'],
+		words: 'Section 5.3 Plans following completion of active treatment',
+		in: 'self',
+		address: '5.3',
+		ref: true,
+	},
+	{
+		kinds: ['cancer'],
+		words: 'Step 6: Management of residual, recurrent or metastatic disease',
+		in: 'self',
+		address: '6',
+		ref: true,
+	},
+	{
+		kinds: ['cancer'],
+		words: 'Considerations for health and wellbeing highlighted in Step 5',
+		in: 'self',
+		address: '5.2',
+	},
+	{ kinds: ['population'], words: 'Voluntary assisted dying', in: 'self', address: '7.3' },
+]
+
+function decidedTarget(
+	decided: (typeof DECIDED)[number],
+	{ doc, targets }: Context,
+): HyperlinkTarget | { reason: string } {
+	if (decided.in === 'principles') {
+		const s = targets.principles.sections.find((x) => x.address === decided.address)
+		if (!s) return { reason: `The Principles document has no section ${decided.address}.` }
+		if (doc.kind === 'principles')
+			return { kind: 'section', address: s.address, name: s.title ?? s.address }
+		return {
+			kind: 'link',
+			href: publishedSectionHref(targets.principles.slug, s.address),
+			name: `${s.title ?? s.address} (Principles for Optimal Cancer Care)`,
+		}
+	}
+	const s = doc.sections.find((x) => x.address === decided.address)
+	if (!s) return { reason: `This document has no section ${decided.address}.` }
+	const label = /\./.test(s.address) ? s.address : `Step ${s.address}`
+	return {
+		kind: 'section',
+		address: s.address,
+		name: `${label}: ${s.title ?? ''}`,
+		key: s.key ?? null,
+	}
+}
+
+const DECIDED_RULES: readonly Rule[] = DECIDED.map(
+	(d): Rule => ({
+		rule: 'decided',
+		kinds: d.kinds,
+		pattern: new RegExp(`(?<words>${escapeRegExp(d.words)})\\.?\\s*$`, 'di'),
+		target: (_, c) => decidedTarget(d, c),
+		...(d.ref
+			? {
+					// A step's whole words print as it stands; a numbered section's number on.
+					ref: (m: RegExpExecArray) => {
+						const words = m.indices?.groups?.words
+						if (!words) return null
+						const digit = /\./.test(d.address) ? (m.groups?.words ?? '').search(/\d/) : 0
+						return { span: [words[0] + Math.max(0, digit), words[1]], form: 'label' as const }
+					},
+				}
+			: {}),
+	}),
+)
+
+/** From the Principles, which every pathway shares: a section of the reader's own pathway
+ *  (decision 178), decided by its words, and where it goes read alone. */
+const READING: readonly { words: string; address: string }[] = [
+	{ words: 'Advance care planning (Pathway step 6)', address: '6.8' },
+]
+
+const READING_RULES: readonly Rule[] = READING.map(
+	(r): Rule => ({
+		rule: 'reading',
+		kinds: ['principles'],
+		pattern: new RegExp(`^\\s*(?<words>${escapeRegExp(r.words)})\\s*$`, 'di'),
+		target: (_, { targets }) => ({
+			kind: 'pathway',
+			address: r.address,
+			href: publishedSectionHref(targets.readingDefault.slug, r.address),
+			name: `${r.words}: section ${r.address} of the reader's pathway`,
+		}),
+	}),
+)
+
 /** The rules, first match wins. A rule that matches but finds no target leaves the note
  *  with its reason; later rules are not tried. */
 const RULES: readonly Rule[] = [
+	...DECIDED_RULES,
+	...READING_RULES,
 	{
 		// "Equity <Link to Principle>": the pathway templates' list of the Principles, where
 		// the authors' second note asks for the same link and goes with the first.
@@ -324,6 +469,27 @@ const RULES: readonly Rule[] = [
 		target: (g, c) => sectionTarget(g.number, g.title, c),
 		ref: numberedRef,
 	},
+	{
+		// Other OCPs as a kind (decision 178): "Population-based OCPs", "<Cancer-specific
+		// OCPs>", "Population-based OCP(s) contain … expertise", "Cancer-specific OCP
+		// consumer resources". The CMS's own library of published pathways of that kind;
+		// a bracketed name loses its brackets with the note.
+		rule: 'library',
+		pattern:
+			/(?<lt><\s*)?(?<words>\b(?<kind>Population-based|Cancer-specific) OCP(?:\(s\)|s)?(?: consumer resources)?)(?<gt>\s*>)?(?:\s+contain\b[^<>]*)?\s*$/di,
+		target: (g) => {
+			const kind = /^population/i.test(g.kind ?? '') ? 'population' : 'cancer'
+			return {
+				kind: 'link',
+				href: libraryHref(kind),
+				name: kind === 'population' ? 'Population-based OCPs' : 'Cancer-specific OCPs',
+			}
+		},
+		strip: (m) =>
+			[m.indices?.groups?.lt, m.indices?.groups?.gt].filter(
+				(span): span is [number, number] => span !== undefined,
+			),
+	},
 ]
 
 interface Matched {
@@ -333,6 +499,8 @@ interface Matched {
 	end: number
 	/** A cross-reference: the span a `sectionRef` replaces, and the atom. */
 	ref?: { start: number; end: number; atom: JsonNode }
+	/** Spans that go with the note. */
+	strip?: [number, number][]
 }
 
 function match(before: string, context: Context): Matched {
@@ -343,6 +511,7 @@ function match(before: string, context: Context): Matched {
 			end: 0,
 		}
 	for (const rule of RULES) {
+		if (rule.kinds && !rule.kinds.includes(context.doc.kind)) continue
 		const m = rule.pattern.exec(before)
 		const span = m?.indices?.groups?.words
 		if (!m || !span) continue
@@ -351,10 +520,12 @@ function match(before: string, context: Context): Matched {
 			return { resolution: { outcome: 'left', reason: target.reason }, start: 0, end: 0 }
 		const [start, end] = span
 		const ref = target.kind === 'section' ? rule.ref?.(m) : null
+		const strip = rule.strip?.(m)
 		return {
 			resolution: { outcome: 'resolved', rule: rule.rule, words: before.slice(start, end), target },
 			start,
 			end,
+			...(strip && strip.length > 0 ? { strip } : {}),
 			...(ref && target.kind === 'section'
 				? {
 						ref: {
@@ -386,7 +557,21 @@ export const resolveWords = (
 const markOf = (target: HyperlinkTarget): JsonMark =>
 	target.kind === 'link'
 		? { type: 'link', attrs: { href: target.href } }
-		: { type: 'sectionLink', attrs: { address: target.address } }
+		: target.kind === 'pathway'
+			? { type: 'pathwayLink', attrs: { address: target.address, href: target.href } }
+			: target.kind === 'section'
+				? { type: 'sectionLink', attrs: { address: target.address } }
+				: (() => {
+						throw new Error(`a ${target.kind} target marks no words`)
+					})()
+
+/** Where an entry's address goes, for a target (an entry carries a url, not a mark). */
+const urlOf = (target: HyperlinkTarget): string =>
+	target.kind === 'link' || target.kind === 'pathway'
+		? target.href
+		: target.kind === 'section'
+			? `#${target.address}`
+			: ''
 
 /** A textblock's inline content, one item per character (atoms whole), so marks can be
  *  laid over any span and the note cut out whatever runs drew it. */
@@ -452,9 +637,10 @@ function resolveInline(
 		const noteStart = note.index
 		const noteEnd = noteStart + note[0].length
 		const before = flat.slice(from, noteStart)
-		const { resolution, start, end, ref } = match(before, context)
+		const { resolution, start, end, ref, strip } = match(before, context)
 		found.push({ text: sentenceOf(flat, noteStart, noteEnd), resolution })
 		if (resolution.outcome === 'resolved') {
+			for (const [s, e] of strip ?? []) cut.push({ start: from + s, end: from + e })
 			const wordsEnd = from + end
 			// A cross-reference's number (and title) become the derived atom; any other
 			// target marks the words.
@@ -498,12 +684,24 @@ export function resolveHyperlinks(
 		let next = node
 		if (node.type === 'resource' && node.attrs?.url === '' && noted(node)) {
 			const title = String(node.attrs.title ?? '')
-			const { resolution } = match(title, context)
-			found.push({ text: `${title} <hyperlink to be added>`, resolution })
-			if (resolution.outcome === 'resolved') {
-				const { target } = resolution
-				const url = target.kind === 'link' ? target.href : `#${target.address}`
-				next = { ...node, attrs: { ...node.attrs, url } }
+			// The pathway's own consumer guide (decision 178): its address is part of the
+			// slot the title carries, supplied by each pathway.
+			if (/^Guide to Best Cancer Care for\b/i.test(title)) {
+				found.push({
+					text: `${title} <hyperlink to be added>`,
+					resolution: {
+						outcome: 'resolved',
+						rule: 'slot',
+						words: title,
+						target: { kind: 'slot', name: "the pathway's own consumer guide" },
+					},
+				})
+				next = { ...node, attrs: { ...node.attrs, urlSlot: true } }
+			} else {
+				const { resolution } = match(title, context)
+				found.push({ text: `${title} <hyperlink to be added>`, resolution })
+				if (resolution.outcome === 'resolved')
+					next = { ...node, attrs: { ...node.attrs, url: urlOf(resolution.target) } }
 			}
 		}
 		const content = next.content
@@ -527,5 +725,6 @@ export function hyperlinkTargets(
 			sections: principles.sections.map((s) => ({ address: s.address, title: s.title })),
 		},
 		pathways: pathways.map((p) => ({ slug: p.pathwaySlug, subject: p.subject })),
+		readingDefault: { slug: templateByKey('cancer-template').coreSlug },
 	}
 }

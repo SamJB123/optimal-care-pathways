@@ -111,13 +111,15 @@
 		font-size: var(--t-xs);
 	}
 	.ocp-library-links a,
-	.ocp-library-dev a {
+	.ocp-library-dev a,
+	.ocp-library-only a {
 		color: var(--color-base-content-muted);
 		text-decoration: none;
 		border-block-end: 1px solid var(--hair-strong);
 	}
 	.ocp-library-links a:hover,
-	.ocp-library-dev a:hover {
+	.ocp-library-dev a:hover,
+	.ocp-library-only a:hover {
 		color: var(--color-base-content);
 		border-block-end-color: currentColor;
 	}

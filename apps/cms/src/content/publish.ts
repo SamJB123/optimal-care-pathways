@@ -43,11 +43,14 @@ const placeholderLabel = (node: JsonNode): string | null => {
 	return typeof placeholder.attrs?.label === 'string' ? placeholder.attrs.label : (node.text ?? '')
 }
 
-/** Placeholders in a body that are not the subject's — the ones a drafter must replace. */
+/** Placeholders in a body that are not the subject's — the ones a drafter must replace —
+ *  and entries whose address is the pathway's to supply and is not there yet (decision
+ *  178: "Guide to Best Cancer Care for people with [cancer type]"). */
 export function blockingPlaceholders(body: JsonNode | null): number {
 	if (!body) return 0
 	let n = 0
 	walkNodes(body, (node) => {
+		if (node.type === 'resource' && node.attrs?.urlSlot === true && !node.attrs?.url) n++
 		if (node.type !== 'text') return
 		const label = placeholderLabel(node)
 		if (label === null) return
@@ -75,16 +78,24 @@ const isInstruction = (node: JsonNode): boolean =>
 	node.type === 'text' && (node.marks?.some((m) => m.type === 'instruction') ?? false)
 
 /** An instruction's text leaves the sentence it sat in: the space it leaves behind goes
- *  with it when the sentence closes or continues with punctuation after it. */
+ *  with it when the sentence closes or continues with punctuation after it, and when it
+ *  opened the sentence ("<Optional> Content migrated …"). */
 function withoutInstructions(content: JsonNode[]): JsonNode[] {
 	const out: JsonNode[] = []
+	let opened = false
 	for (let i = 0; i < content.length; i++) {
 		const node = content[i]
 		if (!node) continue
 		if (!isInstruction(node)) {
+			if (opened && out.length === 0 && node.type === 'text') {
+				const rest = (node.text ?? '').replace(/^\s+/, '')
+				if (rest.length > 0) out.push({ ...node, text: rest })
+				continue
+			}
 			out.push(node)
 			continue
 		}
+		if (out.length === 0) opened = true
 		const before = out.at(-1)
 		const after = content.slice(i + 1).find((n) => !isInstruction(n))
 		const closes =
@@ -98,6 +109,50 @@ function withoutInstructions(content: JsonNode[]): JsonNode[] {
 	return out
 }
 
+/** Words of their own in inline content: a letter or digit, or an atom (a citation, a
+ *  cross-reference, a figure). */
+const hasWords = (content: readonly JsonNode[]): boolean =>
+	content.some((n) =>
+		n.type === 'text' ? /[\p{L}\p{N}]/u.test(n.text ?? '') : n.type !== 'hardBreak',
+	)
+
+/**
+ * A body without guidance or the instructions written inside its sentences, its
+ * containers repaired: the one stripping that publishing and the extraction of a section's
+ * notes (decision 177) share. A paragraph that was nothing but an instruction leaves with
+ * it ("<add categories if required>."), not as an empty line or a stray stop. `text`
+ * rewrites each text node that stays (publishing fills the subject there).
+ */
+function stripped(node: JsonNode, text: (node: JsonNode) => JsonNode[]): JsonNode[] {
+	if (node.type === 'guidance') return []
+	if (node.type === 'text') return text(node)
+	if (!node.content) return [node]
+	const kept = withoutInstructions(node.content)
+	if (
+		kept.length !== node.content.length &&
+		contentSchema.nodes[node.type]?.isTextblock &&
+		!hasWords(kept)
+	)
+		return []
+	const content = kept.flatMap((c) => stripped(c, text))
+	const type = contentSchema.nodes[node.type]
+	if (!type) return [{ ...node, content }]
+	const fragment = Fragment.fromJSON(contentSchema, content)
+	if (type.validContent(fragment)) return [{ ...node, content }]
+	// The stripping left this container invalid: drop a container that only held the
+	// stripped content, fill one that is part of a structure.
+	if (DROPPED_WHEN_EMPTY.has(node.type) && content.every((c) => c.type === 'banner')) return []
+	const filled = type.createAndFill(node.attrs ?? null, fragment)
+	return filled ? [jsonOf(filled)] : []
+}
+
+/** A body without its guidance and instructions (decision 177: they are the section's
+ *  notes, not its content). */
+export function withoutGuidance(body: JsonNode): JsonNode {
+	const [doc] = stripped(body, (n) => [n])
+	return !doc || (doc.content?.length ?? 0) === 0 ? emptyBody() : doc
+}
+
 /** The body as published: for a pathway, guidance and instructions stripped and the
  *  subject placeholders filled; for the template's own page, as written. */
 export function publishBody(
@@ -107,38 +162,19 @@ export function publishBody(
 ): JsonNode | null {
 	if (!body) return null
 	if (as === 'template') return body
-	const fill = (node: JsonNode): JsonNode[] => {
-		if (node.type === 'guidance') return []
-		if (node.type === 'text') {
-			const label = placeholderLabel(node)
-			if (
-				label !== null &&
-				(isSubjectPlaceholder(label) || isSubjectPlaceholder(node.text ?? ''))
-			) {
-				const marks = node.marks?.filter((m) => m.type !== 'placeholder') ?? []
-				const { marks: _dropped, ...rest } = node
-				// The subject in place of the bracketed form, the stop after it kept.
-				const written = node.text ?? ''
-				const text = SUBJECT_WHOLE.test(written.trim())
-					? written.replace(SUBJECT, subject)
-					: subject
-				return [marks.length > 0 ? { ...rest, text, marks } : { ...rest, text }]
-			}
-			return [node]
+	const fillSubject = (node: JsonNode): JsonNode[] => {
+		const label = placeholderLabel(node)
+		if (label !== null && (isSubjectPlaceholder(label) || isSubjectPlaceholder(node.text ?? ''))) {
+			const marks = node.marks?.filter((m) => m.type !== 'placeholder') ?? []
+			const { marks: _dropped, ...rest } = node
+			// The subject in place of the bracketed form, the stop after it kept.
+			const written = node.text ?? ''
+			const text = SUBJECT_WHOLE.test(written.trim()) ? written.replace(SUBJECT, subject) : subject
+			return [marks.length > 0 ? { ...rest, text, marks } : { ...rest, text }]
 		}
-		if (!node.content) return [node]
-		const content = withoutInstructions(node.content).flatMap(fill)
-		const type = contentSchema.nodes[node.type]
-		if (!type) return [{ ...node, content }]
-		const fragment = Fragment.fromJSON(contentSchema, content)
-		if (type.validContent(fragment)) return [{ ...node, content }]
-		// The stripping left this container invalid: drop a container that only held the
-		// stripped content, fill one that is part of a structure.
-		if (DROPPED_WHEN_EMPTY.has(node.type) && content.every((c) => c.type === 'banner')) return []
-		const filled = type.createAndFill(node.attrs ?? null, fragment)
-		return filled ? [jsonOf(filled)] : []
+		return [node]
 	}
-	const [doc] = fill(body)
+	const [doc] = stripped(body, fillSubject)
 	if (!doc) return null
 	return (doc.content?.length ?? 0) === 0 ? emptyBody() : doc
 }

@@ -38,6 +38,10 @@ const RULE_LABELS: Record<HyperlinkRule, string> = {
 	pathway: 'A named pathway → its published page',
 	step: 'A step → cross-reference to that step',
 	section: 'A numbered section → cross-reference to it',
+	decided: 'Words decided to name a section (decision 178) → that section',
+	library: 'Other OCPs as a kind → the library of that kind',
+	reading: "From the Principles → that section of the reader's own pathway",
+	slot: "The pathway's own consumer guide → an address each pathway supplies",
 }
 
 const documents = mapped.map((m) => ({
@@ -80,10 +84,15 @@ const sectionLabel = (s: { address: string; printedNumber: string | null; title:
 
 const outcomeCell = (o: Listed['occurrences'][number]): string => {
 	if (o.outcome === 'left') return `<strong>Left as is.</strong> ${escapeHtml(o.reason)}`
+	const t = o.target
 	const where =
-		o.target.kind === 'link'
-			? `link <code>${escapeHtml(o.target.href)}</code>`
-			: `cross-reference <code>${escapeHtml(o.target.address)}</code>${o.target.key ? ` key <code>${escapeHtml(o.target.key)}</code>` : ''} <span class="muted">(in the showing document)</span>${o.target.corrected ? `<br><strong>Corrected:</strong> ${escapeHtml(o.target.corrected)}` : ''}`
+		t.kind === 'link'
+			? `link <code>${escapeHtml(t.href)}</code>`
+			: t.kind === 'pathway'
+				? `section <code>${escapeHtml(t.address)}</code> of the reader's pathway; read alone, <code>${escapeHtml(t.href)}</code>`
+				: t.kind === 'slot'
+					? 'an address each pathway supplies (publishing waits for it)'
+					: `cross-reference <code>${escapeHtml(t.address)}</code>${t.key ? ` key <code>${escapeHtml(t.key)}</code>` : ''} <span class="muted">(in the showing document)</span>${t.corrected ? `<br><strong>Corrected:</strong> ${escapeHtml(t.corrected)}` : ''}`
 	return `${escapeHtml(o.target.name)}<br>${where}<br><span class="muted">on “${escapeHtml(o.words)}”</span>`
 }
 

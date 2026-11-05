@@ -355,6 +355,19 @@ export function ResourceBlock(props: BlockProps<ResourceAttrs>) {
 							data-url=""
 						>
 							{props.attrs.title}
+							{/* An address that is the pathway's to supply (decision 178): a slot
+							    until it is there, and publishing waits for it. */}
+							<Show when={props.attrs.urlSlot}>
+								{' '}
+								<mark
+									data-ocp="placeholder"
+									data-label="its address"
+									data-ui-color-base="warning"
+									title="Add this guide's address: the pathway publishes once it is there."
+								>
+									its address
+								</mark>
+							</Show>
 						</span>
 					}
 				>
@@ -403,7 +416,11 @@ export function ResourceBlock(props: BlockProps<ResourceAttrs>) {
 								</Field>
 								<Field
 									label="Link"
-									hint="A web address (https://…), or # and a section number (#4.2) for a section of this document. Leave it empty for none."
+									hint={
+										props.attrs.urlSlot
+											? 'This pathway’s own guide: its web address (https://…). The pathway publishes once it is here.'
+											: 'A web address (https://…), or # and a section number (#4.2) for a section of this document. Leave it empty for none.'
+									}
 								>
 									<TextInput
 										value={draftUrl()}

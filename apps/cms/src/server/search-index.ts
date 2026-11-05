@@ -10,6 +10,7 @@
  */
 
 import { sql } from 'drizzle-orm'
+import { noteParagraphs, type SectionNote } from '#/content/notes.ts'
 import type { JsonNode } from '#/content/schema.ts'
 import type { Db } from '#/db/index.ts'
 
@@ -40,8 +41,19 @@ export interface IndexedSection {
 	printedNumber: string | null
 	/** The body the section holds itself; null for a shared section (not indexed). */
 	body: JsonNode | null
+	/** Its notes (decision 177): drafters search the template's instructions too. */
+	notes?: readonly SectionNote[] | null
 	ownership: 'shared' | 'owned'
 }
+
+/** What drafting search holds for a section: its words, then its notes' words. */
+export const draftingText = (
+	body: JsonNode | null | undefined,
+	notes: readonly SectionNote[] | null | undefined,
+): string =>
+	[searchText(body), ...(notes ?? []).map((n) => noteParagraphs(n).join('\n'))]
+		.filter((t) => t.length > 0)
+		.join('\n')
 
 /** The statements that make the index hold `section` as it now stands. */
 export function indexStatements(d: Db, section: IndexedSection) {
@@ -51,7 +63,7 @@ export function indexStatements(d: Db, section: IndexedSection) {
 	return [
 		drop,
 		d.run(
-			sql`INSERT INTO section_search (section_id, document_id, title, body) VALUES (${section.id}, ${section.documentId}, ${title}, ${searchText(section.body)})`,
+			sql`INSERT INTO section_search (section_id, document_id, title, body) VALUES (${section.id}, ${section.documentId}, ${title}, ${draftingText(section.body, section.notes)})`,
 		),
 	]
 }

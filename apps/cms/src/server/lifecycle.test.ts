@@ -539,6 +539,57 @@ describe('the pathway', () => {
 		expect(reverted?.ownership).toBe('shared')
 		expect(reverted?.bodyJson).toBeNull()
 	})
+
+	it('ticks a note of the template done in the section’s notes, never in its body (decision 177)', async () => {
+		const d = db(env.DB)
+		const before = (
+			await d.select().from(schema.sections).where(eq(schema.sections.id, P_OWNED)).limit(1)
+		)[0]
+		await d
+			.update(schema.sections)
+			.set({
+				notesJson: [
+					{
+						id: 'note_team',
+						anchor: null,
+						at: 'in',
+						content: [{ type: 'paragraph', content: [{ type: 'text', text: 'List members.' }] }],
+					},
+				],
+			})
+			.where(eq(schema.sections.id, P_OWNED))
+		const ticked = await lc.markNoteDone(lifecycle(), {
+			sectionId: P_OWNED,
+			noteId: 'note_team',
+			done: true,
+			userId: `member@${PATHWAY_ORG}`,
+			by: 'A member',
+		})
+		expect(ticked[0]).toMatchObject({ id: 'note_team', done: true, doneBy: 'A member' })
+		const after = (
+			await d.select().from(schema.sections).where(eq(schema.sections.id, P_OWNED)).limit(1)
+		)[0]
+		expect(after?.bodyJson).toEqual(before?.bodyJson)
+		expect(after?.draftHash).toBe(before?.draftHash)
+		// Unticked, the note is open again; a shared section's notes are the template's own.
+		const reopened = await lc.markNoteDone(lifecycle(), {
+			sectionId: P_OWNED,
+			noteId: 'note_team',
+			done: false,
+			userId: `member@${PATHWAY_ORG}`,
+			by: 'A member',
+		})
+		expect(reopened[0]?.done).toBeUndefined()
+		await expect(
+			lc.markNoteDone(lifecycle(), {
+				sectionId: P_SHARED,
+				noteId: 'note_team',
+				done: true,
+				userId: `member@${PATHWAY_ORG}`,
+				by: 'A member',
+			}),
+		).rejects.toThrow(/template’s own/)
+	})
 })
 
 describe('a draft that removes sections', () => {

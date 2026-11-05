@@ -34,13 +34,14 @@ import {
 	createSignal,
 	For,
 	Loading,
+	onCleanup,
 	onSettled,
 	Show,
 	untrack,
 	useContext,
 } from 'solid-js'
+import type { SectionNote } from '#/content/notes.ts'
 import { RenderedBody } from '#/content/render.tsx'
-import type { JsonNode } from '#/content/schema.ts'
 import { ago, shortDate } from '#/lib/labels.ts'
 import { legacyLink, sectionAnchor, workspaceLink } from '#/lib/links.ts'
 import { legacyOriginsOf } from '#/server/legacy-fns.ts'
@@ -49,6 +50,7 @@ import {
 	addComment,
 	decideSection,
 	divergeSection,
+	markNoteDone,
 	revertSection,
 	suggestionsForCore,
 } from '#/server/lifecycle-fns.ts'
@@ -71,6 +73,31 @@ import {
 	sectionLabel,
 } from './workspace.ts'
 import './margin.css'
+
+const LIT = 'ocp-lit-block'
+
+/**
+ * Lights one block of a section, by its `data-block-id`, or none (decision 177). It does this
+ * with a style rule naming the block, not an attribute set on it: the editor redraws any node
+ * whose DOM it did not write itself, so an attribute set inside it is gone at the next read.
+ */
+function lightBlock(sectionAnchorId: string, anchor: string | null) {
+	let style = document.getElementById(LIT)
+	if (!anchor) {
+		style?.remove()
+		return
+	}
+	if (!style) {
+		style = document.createElement('style')
+		style.id = LIT
+		document.head.appendChild(style)
+	}
+	style.textContent = `#${CSS.escape(sectionAnchorId)} [data-block-id="${CSS.escape(anchor)}"] {
+	border-radius: 0.3rem;
+	outline: 2px solid color-mix(in oklab, var(--color-success) 45%, transparent);
+	outline-offset: 0.35rem;
+}`
+}
 
 export function Margin() {
 	const workspace = useContext(DocumentContext)
@@ -188,43 +215,26 @@ function SectionMargin(props: { sectionId: string }) {
 		}
 	}
 
-	// ---- the template's notes -------------------------------------------------------
-	const [body, setBody] = createSignal<JsonNode | null>(null)
-	const [notesTick, setNotesTick] = createSignal(0)
-	const readBody = () => {
-		const control = workspace.editors.get(props.sectionId)
-		if (control) {
-			setBody(control.body())
-			return
-		}
-		void workspace.bodies.load(props.sectionId).then((r) => setBody(r.body))
-	}
+	// ---- the template's notes (decision 177) -----------------------------------------
+	// They sit beside the body, so typing never moves them: read once per section, and
+	// again after a tick.
+	const [sectionNotes, setSectionNotes] = createSignal<SectionNote[]>([])
 	onSettled(() => {
-		readBody()
-		// A drafter typing elsewhere in the section can add or remove notes: read again now
-		// and then while the margin is on this section.
-		const again = setInterval(readBody, 4000)
-		return () => clearInterval(again)
+		void workspace.bodies.load(props.sectionId).then((r) => setSectionNotes(r.notes))
 	})
-	const notes = createMemo(() => {
-		notesTick()
-		return workspace.guidance === 'margin' ? marginNotesOf(body()) : []
-	})
-	const light = (index: number | null) => {
-		const host = document.getElementById(sectionAnchor(untrack(() => s()?.address ?? '')))
-		const marks = host ? [...host.querySelectorAll<HTMLElement>('[data-ocp="guidance"]')] : []
-		marks.forEach((m, i) => {
-			if (i === index) m.dataset.lit = ''
-			else delete m.dataset.lit
+	const notes = createMemo(() => marginNotesOf(sectionNotes()))
+	/** The block a note governs, lit in the text while the note is pointed at. */
+	const light = (anchor: string | null) =>
+		lightBlock(sectionAnchor(untrack(() => s()?.address ?? '')), anchor)
+	onCleanup(() => lightBlock('', null))
+	const tick = (id: string, done: boolean) =>
+		run(async () => {
+			const next = await markNoteDone({
+				data: { sectionId: props.sectionId, noteId: id, done, by: workspace.selfName() },
+			})
+			setSectionNotes(next)
+			workspace.bodies.forget(props.sectionId)
 		})
-	}
-	const tick = (index: number, done: boolean) => {
-		const control = workspace.editors.get(props.sectionId)
-		if (!control) return
-		control.setGuidanceDone(index, done, workspace.selfName())
-		setBody(control.body())
-		setNotesTick((n) => n + 1)
-	}
 
 	// ---- what the previous edition said -----------------------------------------------
 	const origins = createMemo(() =>
@@ -306,7 +316,7 @@ function SectionMargin(props: { sectionId: string }) {
 										canTick={
 											canEdit() &&
 											row().ownership === 'owned' &&
-											workspace.editors.get(row().id) !== undefined
+											workspace.document.kind === 'pathway'
 										}
 										onTick={tick}
 										onLight={light}
@@ -556,15 +566,20 @@ function SectionMargin(props: { sectionId: string }) {
 function NoteView(props: {
 	note: MarginNote
 	canTick: boolean
-	onTick: (index: number, done: boolean) => void
-	onLight: (index: number | null) => void
+	onTick: (id: string, done: boolean) => void
+	onLight: (anchor: string | null) => void
 }) {
 	const [open, setOpen] = createSignal(false)
 	return (
 		<Show
 			when={props.note.kind === 'guidance' ? props.note : null}
 			fallback={
-				<div class="ocp-note" data-kind="instruction">
+				<div
+					class="ocp-note"
+					data-kind="instruction"
+					onPointerEnter={() => props.onLight(props.note.anchor)}
+					onPointerLeave={() => props.onLight(null)}
+				>
 					<p>{props.note.kind === 'instruction' ? props.note.text : ''}</p>
 					<p class="ocp-muted ocp-note-sub">
 						Written into the shared text: keep or leave out the words it names by taking your own
@@ -577,7 +592,7 @@ function NoteView(props: {
 				<div
 					class="ocp-note"
 					data-done={g().done ? '' : undefined}
-					onPointerEnter={() => props.onLight(g().index)}
+					onPointerEnter={() => props.onLight(g().anchor)}
 					onPointerLeave={() => props.onLight(null)}
 				>
 					<Show
@@ -602,7 +617,7 @@ function NoteView(props: {
 								type="checkbox"
 								checked={g().done}
 								onChange={(e) => {
-									props.onTick(g().index, e.currentTarget.checked)
+									props.onTick(g().id, e.currentTarget.checked)
 									setOpen(false)
 								}}
 							/>

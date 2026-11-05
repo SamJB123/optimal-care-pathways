@@ -4,6 +4,7 @@
  * Pure data; `scripts/seed-templates.ts` turns them into SQL.
  */
 
+import type { SectionNote } from '#/content/notes.ts'
 import type { JsonNode } from '#/content/schema.ts'
 import type { Audience, Ownership, TemplateKind } from '#/db/schema.ts'
 
@@ -50,6 +51,8 @@ export interface SectionRow {
 	/** The template's instructions to authors: printed in the template, never in a pathway. */
 	instructions: boolean
 	bodyJson: JsonNode
+	/** The section's notes (decision 177), anchored to blocks of `bodyJson`. */
+	notes: SectionNote[]
 	/** The source PDF pages the section spans, as printed ("13" or "13-14"). */
 	sourcePages: string
 	/** The heading's icon as a served URL, or null. */

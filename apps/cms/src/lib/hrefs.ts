@@ -8,6 +8,21 @@
  */
 
 export const publishedHref = (slug: string): string => `/p/${slug}`
+/** A published section, as the reading page ids it (by its address). */
+export const publishedSectionHref = (slug: string, address: string): string =>
+	`${publishedHref(slug)}#${address}`
+/** The library, or the published pathways of one kind (decision 178). */
+export const libraryHref = (kind?: 'cancer' | 'population'): string =>
+	kind ? `/library?kind=${kind}` : '/library'
+/** A link to another published document from a pathway's reading: it carries the pathway
+ *  along, so the Principles can point back into it (decision 178). */
+export const withReadingPathway = (href: string, pathway: string): string => {
+	if (!href.startsWith('/p/') || href.startsWith(`${publishedHref(pathway)}#`)) return href
+	if (href === publishedHref(pathway)) return href
+	const [path, hash] = href.split('#', 2)
+	const joined = `${path}${path?.includes('?') ? '&' : '?'}from=${encodeURIComponent(pathway)}`
+	return hash !== undefined ? `${joined}#${hash}` : joined
+}
 export const editionHref = (slug: string, versionNo: number): string => `/p/${slug}/v/${versionNo}`
 export const guideHref = (slug: string): string => `/p/${slug}/quick-reference-guide`
 export const pdfHref = (slug: string): string => `/api/v1/documents/${slug}.pdf`

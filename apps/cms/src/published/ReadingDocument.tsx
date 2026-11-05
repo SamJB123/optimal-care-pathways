@@ -19,6 +19,7 @@ import {
 	stepNumberOfAddress,
 	timeframeRows,
 } from '#/content/derived.ts'
+import type { SectionNote } from '#/content/notes.ts'
 import { ReferenceList } from '#/content/references.tsx'
 import { RenderedBody } from '#/content/render.tsx'
 import type { JsonNode } from '#/content/schema.ts'
@@ -35,6 +36,8 @@ export interface ReadingSection {
 	titleCitations: string[]
 	ownership: 'shared' | 'owned'
 	body: JsonNode | null
+	/** A template's notes, printed where they stood (decision 177); none for a pathway. */
+	notes?: readonly SectionNote[]
 }
 
 export interface ReadingModel {
@@ -78,6 +81,9 @@ export function ReadingDocument(props: {
 	draft?: boolean
 	links?: JSX.Element
 	aside?: JSX.Element
+	/** The pathway this reading belongs to (decision 178): the page's own, or the one the
+	 *  reader came from. */
+	pathway?: string | null
 }) {
 	const parentOf = createMemo(
 		() => new Map(props.document.sections.map((s) => [s.address, s.parentAddress])),
@@ -96,6 +102,7 @@ export function ReadingDocument(props: {
 			),
 			map: null,
 			sections: sectionLabels(props.document.sections),
+			pathway: props.pathway ?? null,
 		}),
 	)
 	const spine = createMemo((): DocsNavItem[] => [
@@ -182,7 +189,7 @@ function ReadingSectionView(props: { section: ReadingSection; depth: number }) {
 				</h2>
 			</Show>
 			<Show when={props.section.body}>
-				{(body) => <RenderedBody body={body()} derived={derived()} />}
+				{(body) => <RenderedBody body={body()} derived={derived()} notes={props.section.notes} />}
 			</Show>
 		</section>
 	)

@@ -22,6 +22,7 @@ import { mapTemplate } from './map-to-content.ts'
 import type { ExtractedDocument } from './model.ts'
 
 const targets: HyperlinkTargets = {
+	readingDefault: { slug: 'core-cancer' },
 	principles: {
 		slug: 'principles',
 		sections: [
@@ -235,20 +236,43 @@ describe('rules', () => {
 		)
 		// Words that are only part of a title correct nothing: "care" is in many.
 		expect(left('Step 6: Care (Pathway step) ')).toMatch(/Step 6 of this document/)
-		// The Principles document has no steps.
-		expect(left('Advance care planning (Pathway step 6) ', principlesDoc)).toMatch(/no step 6/)
-		// A kind of pathway, not one; a topic with no page here.
-		expect(left('Population-based OCPs ', principlesDoc)).toMatch(/No rule/)
+		// The Principles document has no steps, and only a decided topic points into the
+		// reader's pathway.
+		expect(left('Prehabilitation (Pathway step 4) ', principlesDoc)).toMatch(/no step 4/)
+		// Words decided for one template kind decide nothing in another.
+		expect(left('Voluntary assisted dying ')).toMatch(/No rule/)
+		// Nothing before the note to carry a link.
+		expect(left('')).toMatch(/Nothing before/)
+	})
+
+	it("resolves decision 178's notes: other OCPs by kind, and the reader's own pathway", () => {
+		const library = (before: string, doc: ShowingDocument) => {
+			const r = resolved(before, doc)
+			return r.target.kind === 'link' ? [r.words, r.target.href] : null
+		}
+		expect(library('Population-based OCPs ', principlesDoc)).toEqual([
+			'Population-based OCPs',
+			'/library?kind=population',
+		])
 		expect(
-			left(
+			library(
 				'Multidisciplinary team membership for individual cancer types <Cancer-specific OCPs> ',
 				principlesDoc,
 			),
-		).toMatch(/No rule/)
-		expect(left('Voluntary assisted dying ')).toMatch(/No rule/)
-		expect(left('Guide to Best Cancer Care for people with [cancer type]')).toMatch(/No rule/)
-		// Nothing before the note to carry a link.
-		expect(left('')).toMatch(/Nothing before/)
+		).toEqual(['Cancer-specific OCPs', '/library?kind=cancer'])
+		expect(
+			library(
+				'Population-based OCP(s) contain multidisciplinary team expertise required when discussing people from priority population groups ',
+				cancer,
+			),
+		).toEqual(['Population-based OCP(s)', '/library?kind=population'])
+		const reading = resolved('Advance care planning (Pathway step 6) ', principlesDoc)
+		expect(reading.rule).toBe('reading')
+		expect(reading.target).toMatchObject({
+			kind: 'pathway',
+			address: '6.8',
+			href: '/p/core-cancer#6.8',
+		})
 	})
 })
 
@@ -438,12 +462,31 @@ describe('the October 2026 templates', () => {
 		mapTemplate({ model: read(template.key), template, orgId: 'test', id, hyperlinks: links }),
 	)
 
-	it('finds every note, text and See also entry alike, and resolves all but the uncertain', () => {
+	it('finds every note, text and See also entry alike, and resolves every one (decision 178)', () => {
 		// Principles, cancer template, population template.
 		expect(mapped.map((m) => m.hyperlinks.length)).toEqual([26, 96, 96])
 		expect(
 			mapped.map((m) => m.hyperlinks.filter((h) => h.resolution.outcome === 'resolved').length),
-		).toEqual([21, 83, 84])
+		).toEqual([26, 96, 96])
+	})
+
+	it("makes each pathway's own consumer guide an address the pathway supplies", () => {
+		const slots = mapped.map((m) =>
+			m.sections.flatMap((s) => {
+				const out: string[] = []
+				const visit = (n: JsonNode) => {
+					if (n.type === 'resource' && n.attrs?.urlSlot === true) out.push(String(n.attrs.title))
+					for (const c of n.content ?? []) visit(c)
+				}
+				visit(s.bodyJson)
+				return out
+			}),
+		)
+		expect(slots).toEqual([
+			[],
+			['Guide to Best Cancer Care for people with [cancer type]'],
+			['Guide to Best Cancer Care for [population group]'],
+		])
 	})
 
 	it('corrects the drafts’ numbering slips to the section the title names, by its key', () => {
@@ -483,8 +526,8 @@ describe('the October 2026 templates', () => {
 		}
 	})
 
-	it('leaves in the text only the notes left as is, and every body stays valid', () => {
-		// The rest of those left are See also entries, whose note the mapper already took out.
+	it('leaves no note in the text, and every body stays valid', () => {
+		// Every note resolves (decision 178), so none is left printed.
 		const printed = mapped.map((m) =>
 			m.sections.reduce((n, s) => {
 				let count = 0
@@ -497,7 +540,7 @@ describe('the October 2026 templates', () => {
 				return n + count
 			}, 0),
 		)
-		expect(printed).toEqual([5, 11, 9])
+		expect(printed).toEqual([0, 0, 0])
 		for (const m of mapped)
 			for (const s of m.sections) expect(() => parseBody(s.bodyJson)).not.toThrow()
 	})

@@ -352,6 +352,7 @@ class Writer {
 					style = { ...style, subScript: true }
 					break
 				case 'link':
+				case 'pathwayLink':
 					href = str(mark.attrs?.href)
 					break
 				case 'placeholder':

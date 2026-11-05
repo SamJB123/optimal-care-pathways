@@ -6,6 +6,7 @@
  * computes them for a page load and the client re-uses them when it renders a body.
  */
 
+import type { SectionNote } from './notes.ts'
 import type { JsonNode } from './schema.ts'
 
 export interface TimeframeRow {
@@ -74,6 +75,9 @@ export interface DerivedView {
 	/** The steps map, when the document's template declares one (decision 72). */
 	map: PathwayMapView | null
 	sections: SectionLabels
+	/** The pathway this reading belongs to, by slug: the page's own, or the pathway the
+	 *  reader came from to a shared document such as the Principles (decision 178). */
+	pathway?: string | null
 }
 
 export const emptyDerived = (): DerivedView => ({
@@ -133,9 +137,11 @@ export function sectionRefText(
 
 /** Open items in a body (decision 24, 74): guidance not ticked done, placeholders left,
  *  and alternatives the template offered that no one has chosen between. */
-export function openItemsIn(body: JsonNode | null): number {
-	if (!body) return 0
-	let count = 0
+export function openItemsIn(body: JsonNode | null, notes?: readonly SectionNote[] | null): number {
+	// The template's notes not yet ticked (decision 177), then what the body itself holds
+	// open.
+	let count = (notes ?? []).filter((n) => !n.inline && !n.done).length
+	if (!body) return count
 	walkNodes(body, (n) => {
 		if (n.type === 'guidance' && n.attrs?.done !== true) count++
 		else if (n.type === 'text' && n.marks?.some((m) => m.type === 'placeholder')) count++
@@ -166,6 +172,8 @@ export interface MapSectionInput {
 	updatedAt: number | null
 	/** The RESOLVED body (a shared section's core body). */
 	body: JsonNode | null
+	/** A section's own notes (decision 177): what it still has to work through. */
+	notes?: readonly SectionNote[] | null
 }
 
 export interface MapTopologyInput {
@@ -234,7 +242,10 @@ export function pathwayMapView(input: {
 			row: placement.row,
 			rowSpan: placement.rowSpan ?? 1,
 			address: root?.address ?? null,
-			openItems: tree.reduce((n, s) => n + (s.ownership === 'owned' ? openItemsIn(s.body) : 0), 0),
+			openItems: tree.reduce(
+				(n, s) => n + (s.ownership === 'owned' ? openItemsIn(s.body, s.notes) : 0),
+				0,
+			),
 			carePoints,
 			updatedAt: tree.reduce<number | null>(
 				(latest, s) =>

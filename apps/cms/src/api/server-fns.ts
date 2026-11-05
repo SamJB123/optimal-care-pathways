@@ -7,6 +7,7 @@
 import { createServerFn } from '@tanstack/solid-start'
 import { eq } from 'drizzle-orm'
 import { z } from 'zod'
+import { parseNotes } from '#/content/notes.ts'
 import { contentNode } from '#/content/schema.ts'
 import { schema } from '#/db/index.ts'
 import { envOf } from '#/server/env.ts'
@@ -30,7 +31,8 @@ export const publishedGuide = createServerFn({ method: 'GET' })
 			.limit(1)
 		return {
 			...guide,
-			sections: guide.sections.map(({ content, ...section }) => ({
+			// The guide prints a pathway's point-of-care lists: never a template's notes.
+			sections: guide.sections.map(({ content, notes: _notes, ...section }) => ({
 				...section,
 				body: contentNode(content),
 			})),
@@ -60,9 +62,11 @@ export const publishedDocumentFull = createServerFn({ method: 'GET' })
 		])
 		return {
 			...full,
-			sections: full.sections.map(({ content, ...section }) => ({
+			// A template's page prints its notes where they stood (decision 177).
+			sections: full.sections.map(({ content, notes, ...section }) => ({
 				...section,
 				body: contentNode(content),
+				notes: parseNotes(notes),
 			})),
 			accent: row[0]?.accent ?? null,
 			editions: versions.versions.filter((v) => v.status !== 'draft'),
