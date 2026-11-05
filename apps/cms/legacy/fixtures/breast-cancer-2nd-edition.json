@@ -34,10 +34,8 @@
 		]
 	},
 	"citations": {
-		"matched": 232,
-		"exceptions": [
-			"Cancer Australia 2015 — \"Cancer Australia 2015\": the list has 2 entries for that author in 2015 (2015a, 2015b) and the text names none of them"
-		],
+		"matched": 234,
+		"exceptions": [],
 		"yearSlips": [
 			"\"NCI 2013\" → National Cancer Institute (NCI) 2015, Surgery to reduce the risk of breast cance"
 		]

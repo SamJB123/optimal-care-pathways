@@ -32,15 +32,14 @@
 		]
 	},
 	"citations": {
-		"matched": 222,
+		"matched": 224,
 		"exceptions": [
 			"2014 — \"British Society of Haematology 2014\": no entry in the printed reference list",
 			"2015 — \"European Society for Medical Oncology 2015\": no entry in the printed reference list",
 			"2016 — \"European Society for Medical Oncology 2016\": no entry in the printed reference list",
 			"2018 — \"European Society for Medical Oncology 2018\": no entry in the printed reference list",
 			"2019 — \"British Society of Haematology 2019\": no entry in the printed reference list",
-			"2019 — \"National Comprehensive Cancer Network 2019\": no entry in the printed reference list",
-			"Cancer Australia 2015 — \"Cancer Australia 2015\": the list has 2 entries for that author in 2015 (2015a, 2015b) and the text names none of them"
+			"2019 — \"National Comprehensive Cancer Network 2019\": no entry in the printed reference list"
 		],
 		"yearSlips": []
 	},

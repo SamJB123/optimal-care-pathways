@@ -529,8 +529,9 @@ interface CitationIndex {
 	/** Keys two or more entries answer (one author and year, no letter printed): never
 	 *  guessed between (V-8). */
 	ambiguous: Map<string, ReferenceEntry[]>
-	/** A citation of an ambiguous key the correction list decides (legacy/citations.ts),
-	 *  by the words the print sets before it; null when none does. */
+	/** A citation of an ambiguous key, or of a year the list letters printed without its
+	 *  letter, the correction list decides (legacy/citations.ts), by the words the print sets
+	 *  before it; null when none does. */
 	decide: (part: string, before: string) => ReferenceEntry | null
 	matched: number
 	unmatched: string[]
@@ -720,6 +721,10 @@ function citeInline(nodes: JsonNode[], index: CitationIndex): JsonNode[] {
 					// An author and year two entries share: the correction list decides it, by
 					// what the sentence is about (V-8), or it stays as printed.
 					if (index.ambiguous.has(k)) return index.decide(p, before)
+					// A year the list letters ("2015a", "2015b") printed without its letter: the
+					// correction list decides it the same way (V-7).
+					const decided = index.decide(p, before)
+					if (decided) return decided
 					// The print's own slip in a year: the list's only entry for that author.
 					const byName = lookupByName(index, k)
 					if (byName) index.byName.push(`"${p}" → ${byName.citation.slice(0, 80)}`)
@@ -783,7 +788,7 @@ function explainMiss(parts: string[], index: CitationIndex): string {
 			)
 			if (sameYear.length > 1 && !/[a-z]$/.test(year))
 				reasons.push(
-					`"${part}": the list has ${sameYear.length} entries for that author in ${year} (${sameYear.map((k) => k.slice(name.length + 1)).join(', ')}) and the text names none of them`,
+					`"${part}": the list has ${sameYear.length} entries for that author in ${year} (${sameYear.map((k) => k.slice(name.length + 1)).join(', ')}), the text names none of them, and no decision names one (legacy/citations.ts)`,
 				)
 			else if (sameName.length > 0) {
 				// The years the list has for that name, once each (an entry has several keys).
