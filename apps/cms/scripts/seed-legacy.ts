@@ -15,7 +15,13 @@
  * migration of it into the current template.
  *
  * Rows are `INSERT OR REPLACE` on deterministic ids, so re-running replaces the same rows —
- * which RESETS the pathway's draft to the import. Run it before authors start, or not at all.
+ * which RESETS the pathway's draft to the import. Run it before authors start, or not at all:
+ * a pathway whose update a team has started in the CMS (decision 192) loses that update.
+ *
+ * A pathway with no update under way is written as its printed record alone, no draft; one
+ * under way in Word (its redraft here) with its draft, its baseline and the edition's
+ * passages as its drafters placed them (U-6, I-2). Every edition's read model goes to the
+ * files bucket, where "Start an update" migrates it from.
  * Column names come from the drizzle schema, never typed by hand here.
  */
 
@@ -43,6 +49,9 @@ import { type LegacyImport, mapLegacy } from '../src/legacy/map-legacy.ts'
 import { seedForm } from '../src/legacy/seed-form.ts'
 import { searchText } from '../src/server/search-index.ts'
 import type { ExtractedDocument } from '../src/template/extract/model.ts'
+import { type Opening, openingOf } from '../src/update/opening.ts'
+import { passagesInDraft } from '../src/update/passages.ts'
+import { SEEDED_RULES } from '../src/update/rules.ts'
 import { deterministicId } from './ids.ts'
 import { legacyPdfKey } from './legacy-files.ts'
 
@@ -175,7 +184,8 @@ async function withHashes(result: LegacyImport): Promise<LegacyImport> {
 const statements: string[] = []
 /** The documents this run writes. */
 const written: string[] = []
-const emit = (result: LegacyImport) => {
+/** The printed edition, its document and its reference list: every pathway's record. */
+const emitPrinted = (result: LegacyImport) => {
 	written.push(result.document.id)
 	statements.push(...insert(schema.legacyDocuments, result.legacyDocument))
 	for (const s of result.legacySections) {
@@ -183,6 +193,30 @@ const emit = (result: LegacyImport) => {
 		statements.push(...insert(schema.legacySections, s))
 	}
 	statements.push(...insert(schema.documents, result.document))
+	for (const r of result.references) statements.push(...insert(schema.references, r))
+}
+/** A pathway with no update under way (decision 192): its printed record and no draft. What
+ *  an earlier seed drafted for it goes. */
+const emitRecord = (result: LegacyImport) => {
+	emitPrinted(result)
+	const doc = q(result.document.id)
+	statements.push(
+		`DELETE FROM migration_passages WHERE document_id = ${doc};`,
+		`DELETE FROM section_origins WHERE section_id IN (SELECT id FROM sections WHERE document_id = ${doc});`,
+		`DELETE FROM section_search WHERE document_id = ${doc};`,
+		`DELETE FROM sections WHERE document_id = ${doc};`,
+		`DELETE FROM versions WHERE document_id = ${doc};`,
+	)
+}
+/** The central migration rules the marked-up editions record (U-4), once: the central team
+ *  keeps them from then on, so a reseed never writes over its changes. */
+for (const rule of SEEDED_RULES)
+	statements.push(
+		`INSERT OR IGNORE INTO migration_rules (id, heading, opens, sentences, why, decided_by, decided_on, recorded_in, created_by) VALUES (${q(rule.id)}, ${q(rule.heading)}, ${q(rule.opens ?? null)}, ${q(rule.sentences ?? null)}, ${q(rule.why)}, ${q(rule.decidedBy)}, ${q(rule.decidedOn ?? null)}, ${q(rule.recordedIn ?? null)}, ${q(ACTOR)});`,
+	)
+/** An update under way: its record, its draft, its baseline and the edition's passages. */
+const emit = (result: LegacyImport, opening: Opening) => {
+	emitPrinted(result)
 	// A re-run must not leave sections of an earlier import behind.
 	statements.push(
 		`DELETE FROM sections WHERE document_id = ${q(result.document.id)} AND id NOT IN (${result.sections.map((s) => q(s.id)).join(', ')});`,
@@ -202,17 +236,23 @@ const emit = (result: LegacyImport) => {
 				`INSERT INTO section_search (section_id, document_id, title, body) VALUES (${q(s.id)}, ${q(result.document.id)}, ${q([s.printedNumber, s.title].filter(Boolean).join(' '))}, ${q(searchText(words).slice(0, 60_000))});`,
 			)
 	}
-	for (const r of result.references) statements.push(...insert(schema.references, r))
-	// The draft alone (decision 166). A version an earlier seed wrote, such as the
-	// published version 1 made from the migration, goes, and its frozen sections with it.
+	// The draft and its baseline (decision 192). A version an earlier seed wrote goes, and its
+	// frozen sections with it.
 	statements.push(
-		`DELETE FROM versions WHERE document_id = ${q(result.document.id)} AND id NOT IN (${result.versions.map((v) => q(v.id ?? '')).join(', ')});`,
+		`DELETE FROM versions WHERE document_id = ${q(result.document.id)} AND id NOT IN (${opening.versions.map((v) => q(v.id ?? '')).join(', ')});`,
 	)
-	for (const v of result.versions) statements.push(...insert(schema.versions, v))
+	for (const v of opening.versions) statements.push(...insert(schema.versions, v))
+	statements.push(
+		`DELETE FROM version_sections WHERE version_id IN (${opening.versions.map((v) => q(v.id ?? '')).join(', ')});`,
+	)
+	for (const s of opening.baseline) statements.push(...insert(schema.versionSections, s))
 	statements.push(
 		`DELETE FROM section_origins WHERE section_id IN (${result.sections.map((s) => q(s.id)).join(', ')});`,
 	)
 	for (const o of result.origins) statements.push(...insert(schema.sectionOrigins, o))
+	// Every passage of the printed edition, in its state (decision 188).
+	statements.push(`DELETE FROM migration_passages WHERE document_id = ${q(result.document.id)};`)
+	for (const p of opening.passages) statements.push(...insert(schema.migrationPassages, p))
 }
 
 const ledgerDir = join(appDir, 'legacy', 'ledgers')
@@ -279,6 +319,36 @@ function storeWordFile(slug: string, path: string): string {
 			'--content-type',
 			'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
 			// The local bucket where the dev server reads it (as scripts/upload-legacy-pdfs.ts).
+			...(database === '--local'
+				? ['--local', '--persist-to', join(appDir, '.wrangler', 'state')]
+				: ['--remote']),
+		],
+		{ cwd: appDir, stdio: ['ignore', 'ignore', 'inherit'] },
+	)
+	return key
+}
+
+/**
+ * The edition as the layout reader read it (its model), put where "Start an update" reads it
+ * (`legacy_documents.model_key`, U-6): the FILES bucket, by its bytes. Never served.
+ */
+function storeModel(slug: string): string {
+	const path = join(appDir, 'legacy', 'extracted', `${slug}.model.json`)
+	const bytes = readFileSync(path)
+	const key = `legacy-model/${slug}/${createHash('sha256').update(bytes).digest('hex').slice(0, 16)}.json`
+	execFileSync(
+		'pnpm',
+		[
+			'exec',
+			'wrangler',
+			'r2',
+			'object',
+			'put',
+			`${FILES_BUCKET}/${key}`,
+			'--file',
+			path,
+			'--content-type',
+			'application/json',
 			...(database === '--local'
 				? ['--local', '--persist-to', join(appDir, '.wrangler', 'state')]
 				: ['--remote']),
@@ -461,18 +531,36 @@ for (const pathway of targets) {
 			`${pathway.pathwaySlug}: its guide drafted from its Word redraft ${JSON.stringify(guide.imported.report)}`,
 		)
 	}
-	const result = await withHashes(drafted)
+	// The edition as the layout reader read it, where "Start an update" reads it (U-6).
+	const modelKey = storeModel(pathway.slug)
+	drafted = { ...drafted, legacyDocument: { ...drafted.legacyDocument, modelKey } }
 	if (reimportFile) {
-		reimport(result, comments)
+		reimport(await withHashes(drafted), comments)
 		continue
 	}
-	emit(result)
-	// The redrafts' comments, as threads (V-6): an earlier import's go first, the document
-	// file's ('docx:') and the guide file's ('docx-guide:').
-	statements.push(
-		`DELETE FROM comments WHERE document_id = ${q(result.document.id)} AND (import_key LIKE 'docx:%' OR import_key LIKE 'docx-guide:%');`,
-	)
-	for (const c of comments) statements.push(...insert(schema.comments, c))
+	// An update under way (its Word draft here) opens with its draft, its baseline and the
+	// edition's passages as its drafters placed them (I-2); any other pathway is its printed
+	// edition, with no draft, until its update starts in the CMS (decision 192).
+	const underWay = path !== null || guidePath !== null
+	const result = underWay
+		? { ...drafted, passages: passagesInDraft(migrated.passages, drafted) }
+		: drafted
+	if (underWay) {
+		const opening = await openingOf({
+			result,
+			coreBodies,
+			actorId: ACTOR,
+			at: seededAt,
+			id: deterministicId,
+		})
+		emit({ ...result, sections: opening.sections }, opening)
+		// The redrafts' comments, as threads (V-6): an earlier import's go first, the document
+		// file's ('docx:') and the guide file's ('docx-guide:').
+		statements.push(
+			`DELETE FROM comments WHERE document_id = ${q(result.document.id)} AND (import_key LIKE 'docx:%' OR import_key LIKE 'docx-guide:%');`,
+		)
+		for (const c of comments) statements.push(...insert(schema.comments, c))
+	} else emitRecord(result)
 	const { ledger } = result
 	const by = (how: string) => ledger.placements.filter((p) => p.how === how).length
 	console.log(

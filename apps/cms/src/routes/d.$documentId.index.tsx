@@ -10,7 +10,7 @@
 
 import { ActivityFeed, Button, EmptyState } from '@aicolab/ui-solid'
 import { createFileRoute, Link, useRouter } from '@tanstack/solid-router'
-import { createMemo, For, Loading, Show, useContext } from 'solid-js'
+import { createMemo, createSignal, For, Loading, Show, useContext } from 'solid-js'
 import { AccentEditor } from '#/components/AccentEditor.tsx'
 import { PathwayMap } from '#/content/blocks.tsx'
 import { RenderedBody } from '#/content/render.tsx'
@@ -19,6 +19,7 @@ import { legacyLink, publishedLink, sectionLink } from '#/lib/links.ts'
 import { printedLine } from '#/lib/printed-edition.ts'
 import { atLeast, type ChangeEntry, DocumentContext, sectionLabel } from '#/lifecycle/workspace.ts'
 import { type ActivityRow, hubSnapshot } from '#/server/documents.ts'
+import { startUpdate } from '#/server/update-fns.ts'
 import { instructionsFor } from '#/server/workspace-fns.ts'
 import './hub.css'
 
@@ -156,8 +157,60 @@ function OverviewPage() {
 	)
 	const linkOf = (e: ChangeEntry) => sectionLink(workspace.documentId, e.part, e.section.address)
 
+	// A pathway with no update under way is its printed edition (decision 192): its lead or
+	// the central team starts the update when its process begins.
+	const notStarted = () =>
+		workspace.document.kind === 'pathway' && workspace.sections().length === 0
+	const mayStart = () => workspace.role === 'owner' || state().central
+	const [starting, setStarting] = createSignal(false)
+	const [startError, setStartError] = createSignal<string | null>(null)
+	const start = async () => {
+		setStarting(true)
+		setStartError(null)
+		try {
+			await startUpdate({ data: { documentId: workspace.documentId } })
+			await router.invalidate()
+			location.reload()
+		} catch (error) {
+			setStartError(error instanceof Error ? error.message : String(error))
+		} finally {
+			setStarting(false)
+		}
+	}
+
 	return (
 		<div class="ocp-overview">
+			<Show when={notStarted()}>
+				<section class="ocp-update-start" aria-labelledby="ocp-update-start-title">
+					<h2 id="ocp-update-start-title">No update under way</h2>
+					<p>
+						This pathway is its printed edition
+						<Show when={state().printed}>
+							{(printed) => (
+								<>
+									{' ('}
+									<Link {...legacyLink(printed().legacySlug)}>{printedLine(printed())}</Link>
+									{')'}
+								</>
+							)}
+						</Show>
+						. Starting its update migrates that edition into the current template: every passage
+						placed, set beside the shared content to place, marked covered by it, or left out under
+						a central rule. The opening is kept as the update’s baseline.
+					</p>
+					<Show
+						when={mayStart()}
+						fallback={
+							<p class="ocp-muted">The pathway’s lead or the central team starts its update.</p>
+						}
+					>
+						<Button variant="solid" disabled={starting()} onClick={() => void start()}>
+							{starting() ? 'Starting…' : 'Start an update'}
+						</Button>
+					</Show>
+					<Show when={startError()}>{(message) => <p class="ocp-error">{message()}</p>}</Show>
+				</section>
+			</Show>
 			<header class="ocp-imprint">
 				<p class="ocp-imprint-kicker">
 					{workspace.document.kind === 'core'
