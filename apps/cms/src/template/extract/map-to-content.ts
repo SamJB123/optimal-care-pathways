@@ -88,6 +88,35 @@ export interface MapInput {
 	 *  one part section at this address, marked for the point of care, with addresses, keys,
 	 *  ids and reference ids of the part's own. */
 	part?: { address: string; title: string; orderIndex: number }
+	/** For a pathway's Word file (a redraft): the template's own model. A paragraph whose
+	 *  words are still the template paragraph's (by Word id) resolves its notes as the
+	 *  template's does; any other paragraph is the drafters' words, kept as they typed them
+	 *  (decision 187): a cross-reference links them rather than printing in their place. */
+	templateModel?: ExtractedDocument
+}
+
+/** Each paragraph's words by Word id, headings included, as Word has them. */
+export function paragraphWords(model: ExtractedDocument): Map<string, string> {
+	const out = new Map<string, string>()
+	const blocks = (list: readonly Block[]) => {
+		for (const b of list) {
+			if (b.kind === 'paragraph') {
+				if (b.paraId) out.set(b.paraId, plainText(b.runs))
+			} else if (b.kind === 'list') for (const item of b.items) blocks(item.blocks)
+			else if (b.kind === 'table')
+				for (const row of b.rows) for (const cell of row.cells) blocks(cell.blocks)
+		}
+	}
+	const sections = (list: readonly Section[]) => {
+		for (const s of list) {
+			if (s.paraId) out.set(s.paraId, plainText(s.heading))
+			blocks(s.blocks)
+			sections(s.children)
+		}
+	}
+	blocks(model.front)
+	sections(model.sections)
+	return out
 }
 
 /** The rows, and what became of each "<hyperlink to be added>" note, in section order. */
@@ -1166,9 +1195,16 @@ const linkUrl = (g: Grammar, run: TextRun): string | null => {
 const HYPERLINK_NOTE = /<\s*(?:hyperlink\b|https?:\/\/)/i
 const isHyperlinkNote = (run: TextRun): boolean => HYPERLINK_NOTE.test(run.text)
 
-/** The address inside a hyperlink note, for an entry whose note is the only place its
- *  address appears (Word set it as plain text, not a link). */
+/** The address inside a hyperlink note: a link Word set inside it ("<hyperlink:" ·
+ *  "www.petermac.org/…" linked · ">"), else one typed as plain text. */
 const urlInNotes = (paragraphs: Paragraph[]): string | null => {
+	let inNote = false
+	for (const r of paragraphs.flatMap((p) => p.runs)) {
+		const open = r.text.search(/<\s*(?:hyperlink\b|https?:\/\/)/i)
+		if (open >= 0) inNote = true
+		if (inNote && r.link && 'url' in r.link) return r.link.url
+		if (inNote && r.text.indexOf('>', Math.max(open, 0)) >= 0) inNote = false
+	}
 	const text = plainText(paragraphs.flatMap((p) => p.runs))
 	const match = text.match(/<\s*(?:hyperlink\b[^>]*?)?(https?:\/\/[^\s>]+)/i)
 	return match?.[1] ?? null
@@ -1324,56 +1360,98 @@ function resourceNode(paragraphs: Paragraph[], g: Grammar): JsonNode {
 		titleEnd++
 	}
 	if (split) titleEnd = split.end
+	// The entry's address is its title's own link, else the address its note names (decision
+	// 187): a link Word set in its words ("… through the website www.myagedcare.gov.au") stays
+	// on those words, and the title is not made a link Word did not make it. An entry left
+	// with no address keeps any note that is not the template's "<hyperlink to be added>"
+	// (which the seed resolves, decision 178): "<hyperlink to resource section>" says nothing
+	// the CMS can act on, and stays as its drafters typed it.
+	const titleUrl =
+		runs
+			.slice(titleStart, titleEnd)
+			.map((r) => linkUrl(g, r))
+			.find((u): u is string => u !== null) ?? null
+	const entryUrl = titleUrl ?? urlInNotes(paragraphs) ?? ''
+	const notes = plainText(paragraphs.flatMap((p) => p.runs)).match(/<\s*hyperlink\b[^>]*>?/gi) ?? []
+	// An address the correction list decides for the entry is its address too (leftovers.ts).
+	const decidedUrl = lead?.paraId !== undefined ? g.leftovers.urls[lead.paraId] : undefined
+	const keepNotes = entryUrl === '' && !decidedUrl && notes.some((n) => !hasHyperlinkNote(n))
+	const noteless = (list: TextRun[]) => (keepNotes ? list : withoutHyperlinkNotes(list))
 	// A row set without bold or link ("Resources for practical and social support") is
 	// titled by its whole line, less any note.
 	if (titleEnd === titleStart) {
 		const plain = withoutHyperlinkNotes(runs).filter((r) => !isToken(r))
 		titleEnd = runs.length
-		const title = plainText(plain).replace(/\s+/g, ' ').trim()
+		const ownTitle = plainText(plain).trim()
+		const title = ownTitle.replace(/\s+/g, ' ')
+		// A note the entry keeps follows its title, as typed.
+		const line = plainText(runs)
+		const at = line.indexOf(ownTitle)
+		const afterTitle = keepNotes && at >= 0 ? line.slice(at + ownTitle.length).trimEnd() : ''
 		const description: JsonNode[] = []
 		for (const p of more) {
-			const content = inlineOf(withoutHyperlinkNotes(p.runs), g, { instructionAsMark: true })
+			const content = inlineOf(noteless(p.runs), g, { instructionAsMark: true })
 			if (content.length > 0)
 				description.push({ type: 'paragraph', attrs: sourceAttr([p.paraId]), content })
 		}
-		const url =
-			paragraphs
-				.flatMap((p) => p.runs)
-				.map((r) => linkUrl(g, r))
-				.find((u): u is string => u !== null) ??
-			urlInNotes(paragraphs) ??
-			''
 		return noteResource(
-			{ type: 'resource', attrs: { title, url }, content: description },
+			{
+				type: 'resource',
+				attrs: { title, url: entryUrl, ...(afterTitle !== '' ? { afterTitle } : {}) },
+				content: description,
+			},
 			paragraphs,
 			g,
 		)
 	}
-	const title = plainText(runs.slice(0, titleEnd)).replace(/\s+/g, ' ').trim()
+	const rawTitle = plainText(runs.slice(0, titleEnd))
+	const title = rawTitle.replace(/\s+/g, ' ').trim()
 	const rest = runs.slice(titleEnd)
-	const description: JsonNode[] = []
-	const tail = inlineOf(withoutHyperlinkNotes(rest), g, { instructionAsMark: true })
-	if (tail.length > 0) description.push({ type: 'paragraph', content: tail })
+	const kept: JsonNode[] = []
+	// What Word set between the title and its words, kept exactly (decision 187): the
+	// punctuation and space its words open with (": ", " – ", " "); where nothing follows in
+	// the title's paragraph, the title's own stop ("Surgery."). The title's own edge spaces,
+	// set in its own runs, are trimmed with it (decision 45, leftovers.ts).
+	const tail = inlineOf(noteless(rest), g, { instructionAsMark: true })
+	const opening = tail.findIndex((n) => n.type !== 'text')
+	const leadingText = (opening < 0 ? tail : tail.slice(0, opening)).map(nodeText).join('')
+	const afterTitle = /^[\s.,;:–—-]*/.exec(leadingText)?.[0] ?? ''
+	const words = withoutLeading(tail, afterTitle.length)
+	if (words.length > 0) kept.push({ type: 'paragraph', content: words })
 	for (const p of more) {
-		const content = inlineOf(withoutHyperlinkNotes(p.runs), g, { instructionAsMark: true })
-		if (content.length > 0)
-			description.push({ type: 'paragraph', attrs: sourceAttr([p.paraId]), content })
+		const content = inlineOf(noteless(p.runs), g, { instructionAsMark: true })
+		if (content.length > 0) kept.push({ type: 'paragraph', attrs: sourceAttr([p.paraId]), content })
 	}
-	// The title's own full stop, which Word set outside the bold run, is not a
-	// description ("Surgery." → description "."); nor does a description open with it.
-	const kept = description.filter((p) => !/^[\s.,;:]*$/.test(nodeText(p)))
-	const opening = kept[0]?.content?.[0]
-	if (opening?.type === 'text' && opening.text)
-		opening.text = opening.text.replace(/^[.,;:]\s*/, '')
-	// The url is the first link anywhere in the entry, else the address its note names.
-	const url =
-		paragraphs
-			.flatMap((p) => p.runs)
-			.map((r) => linkUrl(g, r))
-			.find((u): u is string => u !== null) ??
-		urlInNotes(paragraphs) ??
-		''
-	return noteResource({ type: 'resource', attrs: { title, url }, content: kept }, paragraphs, g)
+	return noteResource(
+		{
+			type: 'resource',
+			attrs: { title, url: entryUrl, ...(afterTitle !== '' ? { afterTitle } : {}) },
+			content: kept,
+		},
+		paragraphs,
+		g,
+	)
+}
+
+/** Inline content less its first `count` characters, which open its text. */
+function withoutLeading(content: JsonNode[], count: number): JsonNode[] {
+	let left = count
+	const out: JsonNode[] = []
+	for (const node of content) {
+		if (left > 0 && node.type === 'text') {
+			const text = node.text ?? ''
+			if (text.length <= left) {
+				left -= text.length
+				continue
+			}
+			out.push({ ...node, text: text.slice(left) })
+			left = 0
+			continue
+		}
+		left = 0
+		out.push(node)
+	}
+	return out
 }
 
 function boxContent(rows: ClassifiedRow[], g: Grammar, kind: string = 'plain'): JsonNode[] {
@@ -2453,6 +2531,10 @@ export function mapTemplate(input: MapInput): MappedTemplate {
 			`${template.key}: a template is read from its Word file; this model was read from a PDF`,
 		)
 	const model = wordRuns(input.model, leftovers)
+	// A pathway's Word file: which of its paragraphs are still the template's words (decision
+	// 187), each compared as Word has it.
+	const templateWords = input.templateModel ? paragraphWords(input.templateModel) : null
+	const ownWords = templateWords ? paragraphWords(input.model) : new Map<string, string>()
 	// Ids are the kind's, not the issue's: the core document and a section that keeps its
 	// address are the same rows from one template issue to the next.
 	const documentId = id('document', `core:${template.kind}`)
@@ -2592,8 +2674,17 @@ export function mapTemplate(input: MapInput): MappedTemplate {
 		}
 		let bodyJson = mapped
 		if (input.hyperlinks) {
-			const resolved = resolveHyperlinks(mapped, showing, input.hyperlinks, (n) =>
-				g.notedResources.has(n),
+			const resolved = resolveHyperlinks(
+				mapped,
+				showing,
+				input.hyperlinks,
+				(n) => g.notedResources.has(n),
+				(n) => {
+					if (!templateWords) return false
+					// A textblock's own Word paragraph: its words the template's, or its drafters'.
+					const paraId = String(n.attrs?.source ?? '').split(' ')[0] ?? ''
+					return paraId === '' || templateWords.get(paraId) !== ownWords.get(paraId)
+				},
 			)
 			bodyJson = resolved.body
 			for (const found of resolved.found)

@@ -7,7 +7,7 @@
  */
 
 import type { SectionNote } from './notes.ts'
-import type { JsonNode } from './schema.ts'
+import { citationAsSet, type JsonNode } from './schema.ts'
 
 export interface TimeframeRow {
 	stepNumber: number | null
@@ -359,7 +359,9 @@ export function citationNumbers(bodies: (JsonNode | null)[]): Record<string, num
 	for (const body of bodies) {
 		if (!body) continue
 		walkNodes(body, (n) => {
-			const id = n.type === 'citation' ? n.attrs?.referenceId : undefined
+			// A citation its drafters typed or lettered prints as they set it, numbered by no one
+			// (decision 187).
+			const id = n.type === 'citation' && !citationAsSet(n.attrs) ? n.attrs?.referenceId : undefined
 			if (typeof id === 'string' && !(id in numbers)) numbers[id] = next++
 		})
 	}

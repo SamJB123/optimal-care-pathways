@@ -6,20 +6,24 @@
  * trip.
  *
  * Each exception names one paragraph or row and one kind of difference exactly: the
- * template, the Word id the difference is reported under, the kind (as export/fidelity.ts
- * reports it), the decision that makes it and why. There are no rules here: `each` only
- * writes out, for every id it lists, an exception for every kind it lists, and an
- * exception that no longer names a difference fails the round trip as stale. An entry
+ * template or pathway, the Word id the difference is reported under, the kind (as
+ * export/fidelity.ts reports it), the decision that makes it and why. There are no rules
+ * here: `each` only writes out, for every id it lists, an exception for every kind it lists,
+ * and an exception that no longer names a difference fails the round trip as stale. An entry
  * rests only on a decision the owner named for the round trip (2026-11-05: 177, 178, 174,
- * 176's leftovers, 50, 63, 58, 59, 47, the contents and apparatus, 45).
+ * 176's leftovers, 50, 63, 58, 59, 47, the contents and apparatus, 45), or for a pathway's
+ * redraft, the correction lists (184) and a pathway publishing its own words (99). Nothing a
+ * pathway's drafters wrote is excused: their words, citations, rows and formatting read back
+ * as they set them (decision 187).
  */
 
 import { LEFTOVERS } from '#/template/extract/leftovers.ts'
 import type { DifferenceKind } from './fidelity.ts'
 
 export interface RoundTripException {
-	/** The template's key (templates.ts). */
-	template: string
+	/** The template's key (templates.ts), or the pathway's slug for a migrated pathway's
+	 *  Word redraft (ingest/redrafts.ts). */
+	document: string
 	/** The id the difference is reported under. */
 	id: string
 	kind: DifferenceKind
@@ -31,7 +35,7 @@ export interface RoundTripException {
 /** An exception for each of `ids` (as the round trip reports them, comma-separated) and
  *  each of `kinds`: every pair names a difference there is. */
 const each = (
-	template: string,
+	document: string,
 	decision: string,
 	why: string,
 	kinds: readonly DifferenceKind[],
@@ -40,7 +44,7 @@ const each = (
 	ids
 		.split(',')
 		.map((id) => id.trim())
-		.flatMap((id) => kinds.map((kind) => ({ template, id, kind, decision, why })))
+		.flatMap((id) => kinds.map((kind) => ({ document, id, kind, decision, why })))
 
 const LINK_NOTE =
 	'A "<hyperlink…>" note resolved (decision 178): its words leave the sentence, and the words it names link where it resolved (a section by a cross-reference that prints its number and title as they stand, 174); a note in an entry’s description is the entry’s address, which its title carries.'
@@ -62,6 +66,14 @@ const EDGE_SPACES =
 	'Spaces typed at the edge of a heading or a title: trimmed, the slip normalised (decision 45) and recorded in the correction list.'
 const CORRECTED_LINK =
 	'A link the correction list corrects (leftovers.ts; decisions 176, 184): an address no reader can open, or one that is dead where the typed address works.'
+const INSTRUCTION =
+	'A template instruction the redraft left in place ("<Optional> Add resources …"): a pathway publishes its own words, its template’s instructions stripped (decisions 29, 99), and the draft exports what it would publish.'
+const GUIDE_SLOT =
+	'The pathway’s own consumer guide (decision 178): its address is the pathway’s to supply, a slot publishing waits for; the note goes, the address it asks for being that slot.'
+const REPLACED_FIGURE =
+	'The figure snipped from the published PDF, replaced by its original (I-3; ingest/corrections.ts `figures`, decision 184): another picture, its own name and size.'
+const HEADING_TAIL =
+	'Body text typed into a heading after a line break, read as the paragraph it is (the correction list’s `headingTails`, decision 184): a paragraph of its own, in the body style.'
 
 export const ROUND_TRIP_EXCEPTIONS: readonly RoundTripException[] = [
 	// cancer-template
@@ -362,6 +374,120 @@ export const ROUND_TRIP_EXCEPTIONS: readonly RoundTripException[] = [
 	// The SharePoint self-link's corrected address is a link to this site, which carries no
 	// underline of its own (its link is in corrections below).
 	...each('principles', '176', LEFTOVER, ['format: underline'], '05C3BB8E'),
+	// The entry's title ends in a space Word set inside its link, trimmed (decision 45); the
+	// space Word set after it stays, outside the link, and is compared against the trimmed one.
+	...each('principles', '45', EDGE_SPACES, ['format: link'], '585A714F'),
+	// With the "<hyperlink:…>" note gone (decision 178), the space between the entry's title
+	// and its words is compared against the bold space Word set after the note.
+	...each('principles', '178', LINK_NOTE, ['format: bold'], '21F22F95'),
+
+	// ---- migrated pathways, from their Word redrafts (ingest/redrafts.ts) ----------------
+	// A paragraph the redraft keeps as the template has it makes the template's own
+	// differences, each excused by the template's exception there (round-trip.node.test.ts):
+	// only what the redraft's own words make is named here.
+
+	// colorectal-cancer (cancer-template)
+	...each(
+		'colorectal-cancer',
+		'contents/apparatus',
+		APPARATUS,
+		['missing'],
+		'7D625FF2, 4207BB21, 3DA2B056, 2553BACC, 1831D8A3, 4B50A55A, 6FE45A1D, 2662045F, 194E717A, 71641B4D, 28784BD7, 2A023C1E, 32C9098A, 657FC746, 720CC7F4, 6F5FE1AF, 4C61F521, 6505C4E2, 295F0066, 3C9F0AEB, 3C72A640, 1560A6AA, 37E69130, 235CB894, 3721CCF3, 26C04F2F, 3AAA8DCC, 3C0EAF24, 1A61BE5D, 32D0B7CC, 0C27E7ED, 71F92844, 7E8AA93E, 288BA922, 10E44FB3, 21D25168, 1C89D248, 6E54E347, 49A013CD, 1D2486CD, 1D542C75, 413A5102, 2CA9D105, 09C473A1, 50948D8D, 6E073E8D, 26F78961, 015E2648, 13EF5C0B, 60AADB33, 15A82AA1, 6F781E47, 6E2E880B, 0A2610C0, 715D47E0, 229B4A12, 45A55615, 72E44868, 3ABAA362, 251ACC22, 1015EC8D, 3420998A, 61AF2570, 173C1F85, 7891DF05, 0F25BB61, 359235C1, 45250BD3, 394367E8, 69F60958, 1ED15B8C, 60B1D6E2, 218D91D1, 4F1FC01D, 1019F36D, 4E9C5CBC, 5F9E84B7, 5F565A50',
+	),
+	...each(
+		'colorectal-cancer',
+		'50',
+		SNAPSHOT,
+		['missing'],
+		'26B63EE2, 776BDA4C, 3320410A, 32C13841, 64EC446E, 283C199B, 773EA229, 004D8EC2, 673951B8, 4A5DB9B2, 64390985, 02841ADA, 1B07E032, 1E775D0A, 6D59475D, 2EA6485B, 6E3BE994, 7E708EF1, 7D4BDC8F, 194250E4, 372EAE10, 5F374415, 17982AF0, 6AD28D2D, 256B33B4, 5C7E8FA5, 4DB3BFE3',
+	),
+	...each(
+		'colorectal-cancer',
+		'50',
+		SNAPSHOT,
+		['extra'],
+		// The derived snapshot the export prints after "Snapshot of optimal timeframes"
+		// (26060DDE): its caption, then its rows, each by its place after that paragraph.
+		[1, ...Array.from({ length: 57 }, (_, k) => k + 6)]
+			.map((n) => `export 26060DDE+${n}`)
+			.join(', '),
+	),
+	...each('colorectal-cancer', '50', SNAPSHOT, ['order'], '77CD0887, 26060DDE'),
+	...each(
+		'colorectal-cancer',
+		'178',
+		LINK_NOTE,
+		['format: character style', 'format: link', 'format: underline', 'text'],
+		'1A3E58D3, 7590EA72, 67C73EEC, 6B14D829, 7DC1104E, 7D78F9AC, 30EA52D6',
+	),
+	...each(
+		'colorectal-cancer',
+		'178',
+		LINK_NOTE,
+		['format: character style', 'format: colour', 'format: link', 'format: underline', 'text'],
+		'58A94A9E, 1F8BF8F7, 76F69341, 6B36B121, 2C363C7F',
+	),
+	...each(
+		'colorectal-cancer',
+		'178',
+		GUIDE_SLOT,
+		['text'],
+		'609D1532, 7A6E080A, 373F683F, 207A9F6C, 5AB4EDE0, 093988DE, 0E2886EF',
+	),
+	...each('colorectal-cancer', '184', REPLACED_FIGURE, ['figure'], '632484B1+1'),
+	...each('colorectal-cancer', '99', INSTRUCTION, ['missing'], '7F19E29D'),
+	// The template's own corrections, in paragraphs the redraft keeps (leftovers.ts): a heading
+	// tail (6A2CFE37), two citations printed side by side (46A68ABD).
+	...each('colorectal-cancer', '184', HEADING_TAIL, ['format: character style'], '6A2CFE37+1'),
+	...each('colorectal-cancer', '45', NO_SEPARATOR, ['text'], '46A68ABD'),
+
+	// older-people-with-cancer (population-template)
+	...each(
+		'older-people-with-cancer',
+		'contents/apparatus',
+		APPARATUS,
+		['missing'],
+		'773D4E0D, 05E83DB1, 3993513E, 63A09C3A, 23963BB5, 557D520A, 43C127D1, 64216320, 6FE4B989, 34AEA0BA, 2A58BF09, 29A59057, 4F9F2BCD, 28603B47, 0ECEEA8A, 33085825, 622A5D21, 0E43A517, 54211E9F, 15A0AD9B, 5030BFBE, 7938AAD8, 0DFF23F9, 1013B28B, 5EB542FB, 6AD771C5, 6634838E, 07A7DB7F, 4D9C42BF, 7EB96848, 29E29CA0, 759F7360, 011A0E22, 5F9CE353, 20C9D11B, 7967B19A, 1A155503, 3F6B1581, 0A24BF4C, 3ECB7A63, 1A3D4DB6, 3CDB0ED7, 3AD53223, 1FF12F00, 02A4D504, 088CAEE8, 181EB375, 6CD74A50, 1A4AC036, 40BC8B18, 1C30E965, 1B767AB8, 2B4EB312, 0538854C, 645E5A39, 12B81D98, 7D527E84, 60CC7F65, 20401FD5, 5711F58F, 67065E37, 7A595A10, 50E12234, 67EA119C, 19B27D05, 6F72D925, 2401405A, 5F0E835A, 4AD1F88C, 7438FF6D, 49AC005E, 6696F515, 484505CA, 1AFBE416, 4C69E154, 14F63C58, 4575B3DE, 4F821274',
+	),
+	...each(
+		'older-people-with-cancer',
+		'178',
+		LINK_NOTE,
+		['format: character style', 'format: link', 'format: underline', 'text'],
+		'3F351423, 017BBC21, 488BA626, 0333BFCA, 65CFF725, 4EF4FD11, 01C52123, 4B701235, 173D320D, 706D254F, 44AE2639, 4F714B6E, 110F8C4B, 3D2F9888, 486016CD, 7BA2A099, 5DA670DB, 0BFB89BC, 6ED96774, 2F2EBFA7, 75C4969B, 50409E44, 7AC532DB, 3BAAC75C, 195AFB7D, 5BD9FCA1, 0858195A, 14CFDF89, 7B4103DE, 046D7D39, 1F94B3B0, 65A0AAD5, 066AD882, 527ABCDE, 75FAB80F, 1B7B6719, 6CD91BDF, 6A22EDE9, 047809E7, 3662AB2F, 1FD24B0F, 5D9DF962, 1DFBDB8E, 620BDA00, 5C569A8C, 452288B1, 0D1F7608, 76DAA32C, 2F481E47, 4BB7A641',
+	),
+	...each(
+		'older-people-with-cancer',
+		'178',
+		LINK_NOTE,
+		['format: character style', 'format: colour', 'format: link', 'format: underline', 'text'],
+		'0EF76476, 1DB22C44, 084CACB6, 2BA9D602, 7B5872B5, 5140F4A6, 3DDEE03B, 7FCDB25A',
+	),
+	...each(
+		'older-people-with-cancer',
+		'178',
+		LINK_NOTE,
+		['format: character style', 'format: colour', 'format: link', 'text'],
+		'53C55B29',
+	),
+	...each(
+		'older-people-with-cancer',
+		'178',
+		GUIDE_SLOT,
+		['text'],
+		'7D038579, 17826057, 11290F67, 37A4C620, 6CF462D7',
+	),
+	...each('older-people-with-cancer', '99', INSTRUCTION, ['missing'], '2914276A, 36EFB7EC'),
+	// The redraft's own corrections (ingest/corrections.ts): the Pharmacogenetics heading's
+	// tail (45A00B2E), a title's edge space (6F065A28).
+	...each(
+		'older-people-with-cancer',
+		'184',
+		HEADING_TAIL,
+		['format: character style', 'format: colour', 'style'],
+		'45A00B2E+1',
+	),
+	...each('older-people-with-cancer', '45', EDGE_SPACES, ['text'], '6F065A28'),
 
 	// The import corrections (leftovers.ts): each correction is a difference on purpose, and
 	// every difference it makes is named by the list itself, never written out again here.

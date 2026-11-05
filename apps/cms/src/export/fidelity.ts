@@ -14,15 +14,18 @@
  * lowered, size, colour, shading, Word's named highlight, character style, link, note
  * marker); the paragraph's style, alignment and shading; the list marker; a row's cells,
  * their spans, header flags and fills, and where a table begins; a figure's name, file and
- * size; a heading's level, number and icon. Footnotes and endnotes are compared by their
- * number. Nothing is tolerated: every difference is reported, and the only thing that
- * excuses one is an explicit exception naming its paragraph, its kind and the decision it
- * rests on (export/round-trip-exceptions.ts).
+ * size; a heading's level, number and icon. Footnotes are compared by their number.
+ * Nothing is tolerated: every difference is reported, and the only thing that excuses one
+ * is an explicit exception naming its paragraph, its kind and the decision it rests on
+ * (export/round-trip-exceptions.ts).
  *
- * Two things are compared by what they mean rather than what they are called, because
- * the names are Word's bookkeeping and the export cannot keep them: an internal link by
- * the paragraph its bookmark is set in (a bookmark's name is a label Word makes up), and a
- * figure's file by its name within the package. Pure over the models.
+ * Three things are compared by what they mean rather than what they are called, because
+ * the names are Word's bookkeeping: an internal link by the paragraph its bookmark is set
+ * in (a bookmark's name is a label Word makes up); a figure's file by its name within the
+ * package; and an endnote by its paragraph's Word id (or, for one the CMS made, its words),
+ * never its number: Word numbers endnotes in the order they are cited, so every citation
+ * pointing at the note it pointed at is the numbering kept, and a citation added or lost is
+ * one difference where it stands, not one at every note after it. Pure over the models.
  */
 
 import type {
@@ -122,13 +125,25 @@ function landings(model: ExtractedDocument): Map<string, string> {
 	return out
 }
 
+/** A picture's bytes as a name: two files of the same bytes are the same picture, whatever
+ *  each package calls it (FNV-1a over the bytes, with their length). */
+export function pictureKey(bytes: Uint8Array): string {
+	let hash = 0x811c9dc5
+	for (const byte of bytes) hash = Math.imul(hash ^ byte, 0x01000193) >>> 0
+	return `${bytes.length}:${hash.toString(16).padStart(8, '0')}`
+}
+
 /** The model's items in reading order. */
-function itemsOf(model: ExtractedDocument): Item[] {
+function itemsOf(model: ExtractedDocument, media?: ReadonlyMap<string, Uint8Array>): Item[] {
 	const items: Item[] = []
 	const push = (item: Omit<Item, 'index'>) => items.push({ ...item, index: items.length })
+	const fileOf = (path: string): string => {
+		const bytes = media?.get(path)
+		return bytes ? `the picture ${pictureKey(bytes)}` : (path.split('/').pop() ?? '')
+	}
 	const figureProps = (f: Figure): Record<string, string> => ({
 		name: f.alt,
-		file: (f.media ?? '').split('/').pop() ?? '',
+		file: fileOf(f.media ?? ''),
 		size: f.bbox ? `${f.bbox[2]}×${f.bbox[3]}pt` : '',
 	})
 	const blocks = (list: Block[], at: { section: string; title: string; path: Segment[] }) => {
@@ -214,7 +229,7 @@ function itemsOf(model: ExtractedDocument): Item[] {
 				sectionTitle: title,
 				path: [],
 				props: {
-					heading: `level ${s.level}${s.number ? `, number ${s.number}` : ''}${s.icon ? `, icon ${s.icon.alt} (${(s.icon.media ?? '').split('/').pop()})` : ''}`,
+					heading: `level ${s.level}${s.number ? `, number ${s.number}` : ''}${s.icon ? `, icon ${s.icon.alt} (${fileOf(s.icon.media ?? '')})` : ''}`,
 				},
 				runs: s.heading,
 			})
@@ -247,6 +262,15 @@ const FORMATS = [
 
 type Signature = Record<(typeof FORMATS)[number], string>
 
+/** An endnote as the comparison names it: by its paragraph's Word id, else (one the CMS
+ *  made, to which Word gave no id) by its words. */
+function noteName(model: ExtractedDocument, number: number): string {
+	const note = model.endnotes.find((e) => e.number === number)
+	if (!note) return `an endnote not found (${number})`
+	const id = note.paraIds?.[0]
+	return id ? `endnote ${id}` : `endnote “${short(plain(note.runs), 60)}”`
+}
+
 function signature(r: TextRun, landing: Map<string, string>, model: ExtractedDocument): Signature {
 	const link = r.link
 	return {
@@ -272,7 +296,7 @@ function signature(r: TextRun, landing: Map<string, string>, model: ExtractedDoc
 			r.footnote !== null
 				? `footnote ${model.footnotes[r.footnote]?.label ?? '?'}`
 				: r.endnote !== null
-					? `endnote ${r.endnote}`
+					? noteName(model, r.endnote)
 					: 'none',
 	}
 }
@@ -353,10 +377,16 @@ const normal = (text: string) => text.replace(/\s+/g, ' ').trim()
 export function compareModels(
 	source: ExtractedDocument,
 	exported: ExtractedDocument,
+	/** Each package's embedded files, by path: a figure is then its picture's bytes, not the
+	 *  name its package gave it (a redraft numbers its media apart from its template). */
+	media?: {
+		source: ReadonlyMap<string, Uint8Array>
+		exported: ReadonlyMap<string, Uint8Array>
+	},
 ): Difference[] {
 	const out: Difference[] = []
-	const itemsA = itemsOf(source)
-	const itemsB = itemsOf(exported)
+	const itemsA = itemsOf(source, media?.source)
+	const itemsB = itemsOf(exported, media?.exported)
 	const ctx = {
 		landA: landings(source),
 		landB: landings(exported),
@@ -549,24 +579,43 @@ export function compareModels(
 			report(s.a, pairOf.get(s.a) ?? null, 'order', `${describe(s.a)} is written elsewhere`)
 	})
 
-	// The notes, by number.
-	const count = Math.max(source.endnotes.length, exported.endnotes.length)
-	for (let n = 0; n < count; n++) {
-		const a = source.endnotes[n]
-		const b = exported.endnotes[n]
-		const id = `endnote ${a?.number ?? b?.number ?? n + 1}`
+	// The endnotes, each by its Word id, else (one the CMS made) by its words: never by its
+	// number, which Word gives in the order the notes are cited. Each citation already names
+	// the note it points to, so a note cited where it stood is numbered as it was, and an added
+	// citation is reported once, where it stands, not again at every note after it.
+	const notesB = [...exported.endnotes]
+	const take = (match: (b: (typeof notesB)[number]) => boolean) => {
+		const at = notesB.findIndex(match)
+		return at < 0 ? undefined : notesB.splice(at, 1)[0]
+	}
+	const notePairs = source.endnotes.map((a) => {
+		const id = a.paraIds?.[0]
+		return { a, b: id ? take((b) => b.paraIds?.[0] === id) : undefined }
+	})
+	for (const pair of notePairs)
+		if (!pair.b && !pair.a.paraIds?.[0]) {
+			const words = normal(plain(pair.a.runs))
+			pair.b = take((b) => !b.paraIds?.[0] && normal(plain(b.runs)) === words)
+		}
+	const noteId = (note: (typeof notesB)[number], model: ExtractedDocument) =>
+		noteName(model, note.number)
+	for (const { a, b } of notePairs) {
+		const id = noteId(a, source)
 		const push = (kind: DifferenceKind, detail: string) =>
 			out.push({ id, kind, detail, section: '(endnotes)' })
-		if (!a || !b)
-			push(
-				'endnote',
-				a ? `${short(plain(a.runs))} → (none)` : `(none) → ${short(plain(b?.runs ?? []))}`,
-			)
+		if (!b) push('endnote', `${short(plain(a.runs))} → (none)`)
 		else
 			compareRuns(a.runs, b.runs, ctx, (kind, detail) =>
 				push(kind === 'text' ? 'endnote' : kind, kind === 'text' ? `text: ${detail}` : detail),
 			)
 	}
+	for (const b of notesB)
+		out.push({
+			id: `export ${noteId(b, exported)}`,
+			kind: 'endnote',
+			detail: `(none) → ${short(plain(b.runs))}`,
+			section: '(endnotes)',
+		})
 	const notes = Math.max(source.footnotes.length, exported.footnotes.length)
 	for (let n = 0; n < notes; n++) {
 		const a = source.footnotes[n]

@@ -60,22 +60,64 @@ export interface Layers {
 	omitted: string[]
 	copies: LayerCopy[]
 	inserts: LayerInsert[]
+	/**
+	 * Where the pathway's Word file lays a core container out in other rows than the
+	 * template's (a box whose instruction row its drafters replaced with five rows of their
+	 * own, a table they added rows to): the container's Word ids (`source`) as that file has
+	 * them, by the container's block id. Provenance, not content (175): the container stays
+	 * core's, its blocks referenced, copied or added one by one, and a reader sees the same
+	 * blocks; the export writes the rows the pathway's file has, each block in its own.
+	 */
+	sources?: Record<string, string>
+	/**
+	 * Core containers the pathway removed, keeping what they held: in each one's place, its
+	 * blocks (laid over as ever). A redraft that deleted a developer box's frame, its pen row
+	 * and instruction, and kept the table it held where the box stood: the table reads where
+	 * the box was, the frame is gone, as its drafters left it.
+	 */
+	unwrapped?: string[]
 }
 
 export const noLayers = (): Layers => ({ omitted: [], copies: [], inserts: [] })
 
 export const hasLayers = (layers: Layers | null | undefined): boolean =>
-	!!layers && layers.omitted.length + layers.copies.length + layers.inserts.length > 0
+	!!layers &&
+	layers.omitted.length +
+		layers.copies.length +
+		layers.inserts.length +
+		Object.keys(layers.sources ?? {}).length +
+		(layers.unwrapped?.length ?? 0) >
+		0
 
 /** Layers as stored (`sections.layers_json`), checked; anything else is none. */
 export function parseLayers(value: unknown): Layers {
 	if (!value || typeof value !== 'object') return noLayers()
 	const v = value as Partial<Layers>
+	const sources =
+		v.sources && typeof v.sources === 'object'
+			? Object.fromEntries(
+					Object.entries(v.sources).filter(
+						(e): e is [string, string] => typeof e[1] === 'string' && e[1] !== '',
+					),
+				)
+			: {}
+	const unwrapped = Array.isArray(v.unwrapped)
+		? v.unwrapped.filter((id) => typeof id === 'string')
+		: []
 	return {
 		omitted: Array.isArray(v.omitted) ? v.omitted.filter((id) => typeof id === 'string') : [],
 		copies: Array.isArray(v.copies) ? v.copies.filter((c) => c && typeof c.of === 'string') : [],
 		inserts: Array.isArray(v.inserts) ? v.inserts.filter((i) => i && Array.isArray(i.nodes)) : [],
+		...(Object.keys(sources).length > 0 ? { sources } : {}),
+		...(unwrapped.length > 0 ? { unwrapped } : {}),
 	}
+}
+
+/** A core node with its source as the pathway's Word file has it, where that differs. */
+function sourced(node: JsonNode, sources: Readonly<Record<string, string>> | undefined): JsonNode {
+	const id = idOf(node)
+	const source = id ? sources?.[id] : undefined
+	return source ? { ...node, attrs: { ...node.attrs, source } } : node
 }
 
 /** A shared section as it reads: core's body with the pathway's layers (as stored) laid
@@ -176,6 +218,7 @@ export interface Overlaid {
  */
 export function overlay(core: JsonNode, layers: Layers, mode: 'read' | 'edit'): Overlaid {
 	const omitted = new Set(layers.omitted)
+	const unwrapped = new Set(layers.unwrapped ?? [])
 	const coreIds = byId(core)
 	const copies = new Map(layers.copies.map((c) => [c.of, c]))
 	const pending = new Map<string, JsonNode[]>()
@@ -240,7 +283,9 @@ export function overlay(core: JsonNode, layers: Layers, mode: 'read' | 'edit'): 
 			return [pathway(copy.node, copy.kind)]
 		}
 		const layer: Layer = id !== null && omitted.has(id) ? 'omitted' : 'core'
-		const marked = id && mode === 'edit' ? withLayer(node, layer) : node
+		// Laid out as the pathway's Word file has it, where that differs (`sources`).
+		const own = sourced(node, layers.sources)
+		const marked = id && mode === 'edit' ? withLayer(own, layer) : own
 		if (!node.content || isTextblock(node)) return [marked]
 		const parent = node.type === 'doc' ? null : id
 		const content: JsonNode[] = [...take(startKey(parent))]
@@ -250,6 +295,8 @@ export function overlay(core: JsonNode, layers: Layers, mode: 'read' | 'edit'): 
 			if (childId) content.push(...take(afterKey(childId)))
 		}
 		content.push(...take(`end:${parent ?? ''}`))
+		// A container the pathway removed, keeping what it held: what it held, in its place.
+		if (id && unwrapped.has(id)) return content
 		if (mode === 'read' && node.type === 'variants' && content.length === 1 && content[0])
 			return content[0].content ?? []
 		return mode === 'read' ? repaired(marked, content) : [{ ...marked, content }]
@@ -331,8 +378,18 @@ export function layersOf(live: JsonNode, core: JsonNode, previous: Layers): Laye
 				})
 				after = id
 			} else if (id && (layer === 'core' || layer === 'omitted')) {
-				// A core block (or an omitted one core has since removed: nothing to record).
+				// A core block (or an omitted one core has since removed: nothing to record), laid
+				// out where the pathway's Word file has it, where that is not core's (`sources`).
 				flush()
+				const source = child.attrs?.source
+				const coreSource = coreById.get(id)?.attrs?.source ?? null
+				if (
+					layer === 'core' &&
+					typeof source === 'string' &&
+					source !== '' &&
+					source !== coreSource
+				)
+					out.sources = { ...out.sources, [id]: source }
 				if (layer === 'core' && child.content && !isTextblock(child)) walk(child, id)
 				after = id
 			} else run.push(unlayered(child))
@@ -346,6 +403,14 @@ export function layersOf(live: JsonNode, core: JsonNode, previous: Layers): Laye
 	const copied = new Set(out.copies.map((c) => c.of))
 	out.copies.push(...unplaced.copies.filter((c) => !copied.has(c.of)))
 	out.inserts.push(...unplaced.inserts)
+	// The containers the pathway removed are not in the edited body (`unwrapped`): kept.
+	const liveIds = new Set<string>()
+	walkNodes(live, (n) => {
+		const id = idOf(n)
+		if (id) liveIds.add(id)
+	})
+	const unwrapped = (previous.unwrapped ?? []).filter((id) => coreById.has(id) && !liveIds.has(id))
+	if (unwrapped.length > 0) out.unwrapped = unwrapped
 	return out
 }
 
@@ -499,6 +564,7 @@ export function layersFromFull(
 		if (id) fullIds.add(id)
 	})
 	const seen = new Set<string>()
+	const unwrapped = new Set<string>()
 	let moved = 0
 	const pathwayOwn = (node: JsonNode): JsonNode => {
 		const id = idOf(node)
@@ -521,13 +587,24 @@ export function layersFromFull(
 				return { ...node, content: (node.content ?? []).map((c) => mark(c, null)) }
 			return pathwayOwn(node)
 		}
-		// A core block stands for core's only in core's place. Found under another container
-		// the body also holds, or a second time, it is the pathway's own there, where the body
-		// has it; never dropped. (A container the body does not hold, as a developer box whose
-		// prompt a redraft deleted, leaves its blocks core's: their place is still core's.)
+		// A core block stands for core's only in core's place. Found under another container,
+		// or a second time, it is the pathway's own there, where the body has it; never
+		// dropped. One exception is still core's place: its container (and any around it) is
+		// gone from the body and the block stands where that container stood, as a developer
+		// box whose frame a redraft deleted, its table kept where the box was. The pathway
+		// removed the container and kept what it held (`unwrapped`): the frame does not return.
 		const home = coreParent.get(id) ?? null
-		if (seen.has(id) || (home !== parent && (home === null || fullIds.has(home))))
-			return pathwayOwn(node)
+		if (seen.has(id)) return pathwayOwn(node)
+		if (home !== parent) {
+			const removed: string[] = []
+			let at = home
+			while (at !== null && at !== parent && !fullIds.has(at)) {
+				removed.push(at)
+				at = coreParent.get(at) ?? null
+			}
+			if (at !== parent) return pathwayOwn(node)
+			for (const container of removed) unwrapped.add(container)
+		}
 		seen.add(id)
 		present.add(id)
 		const holdsAll = () =>
@@ -554,6 +631,7 @@ export function layersFromFull(
 		return withLayer(node, kind)
 	}
 	const layers = layersOf(mark(full, null), core, noLayers())
+	if (unwrapped.size > 0) layers.unwrapped = [...unwrapped]
 	// What core has that the body does not is left out, where core's block would still
 	// stand as core's: not inside a block the pathway copied (its copy holds what it kept),
 	// nor under a block already left out. A container the body kept anything of is not left

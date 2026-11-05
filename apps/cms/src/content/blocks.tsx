@@ -295,6 +295,50 @@ export function ResourceListBlock(props: BlockProps<Record<string, never>>) {
 	)
 }
 
+/** An entry's title: its link, or its words where it has no address yet. */
+function ResourceTitle(props: { attrs: ResourceAttrs }) {
+	return (
+		<Show
+			when={props.attrs.url !== ''}
+			fallback={
+				<span
+					class="ocp-resource-title"
+					data-ocp="resource"
+					data-title={props.attrs.title}
+					data-url=""
+				>
+					{props.attrs.title}
+					{/* An address that is the pathway's to supply (decision 178): a slot
+					    until it is there, and publishing waits for it. */}
+					<Show when={props.attrs.urlSlot}>
+						{' '}
+						<mark
+							data-ocp="placeholder"
+							data-label="its address"
+							data-ui-color-base="warning"
+							title="Add this guide's address: the pathway publishes once it is there."
+						>
+							its address
+						</mark>
+					</Show>
+				</span>
+			}
+		>
+			<a
+				class="ocp-resource-title"
+				data-ocp="resource"
+				data-title={props.attrs.title}
+				data-url={props.attrs.url}
+				href={props.attrs.url}
+				target={props.attrs.url.startsWith('#') ? undefined : '_blank'}
+				rel={props.attrs.url.startsWith('#') ? undefined : 'noreferrer'}
+			>
+				{props.attrs.title}
+			</a>
+		</Show>
+	)
+}
+
 export function ResourceBlock(props: BlockProps<ResourceAttrs>) {
 	// Editing in place: an anchored form (title and link) against the entry's "edit"
 	// button. It is portalled out of the editor's DOM, so ProseMirror never reads its
@@ -346,44 +390,13 @@ export function ResourceBlock(props: BlockProps<ResourceAttrs>) {
 		<RichListItem
 			class="ocp-resource"
 			title={
-				<Show
-					when={props.attrs.url !== ''}
-					fallback={
-						<span
-							class="ocp-resource-title"
-							data-ocp="resource"
-							data-title={props.attrs.title}
-							data-url=""
-						>
-							{props.attrs.title}
-							{/* An address that is the pathway's to supply (decision 178): a slot
-							    until it is there, and publishing waits for it. */}
-							<Show when={props.attrs.urlSlot}>
-								{' '}
-								<mark
-									data-ocp="placeholder"
-									data-label="its address"
-									data-ui-color-base="warning"
-									title="Add this guide's address: the pathway publishes once it is there."
-								>
-									its address
-								</mark>
-							</Show>
-						</span>
-					}
-				>
-					<a
-						class="ocp-resource-title"
-						data-ocp="resource"
-						data-title={props.attrs.title}
-						data-url={props.attrs.url}
-						href={props.attrs.url}
-						target={props.attrs.url.startsWith('#') ? undefined : '_blank'}
-						rel={props.attrs.url.startsWith('#') ? undefined : 'noreferrer'}
-					>
-						{props.attrs.title}
-					</a>
-				</Show>
+				<>
+					<ResourceTitle attrs={props.attrs} />
+					{/* What Word set after the title, as written (decision 187). */}
+					<Show when={props.attrs.afterTitle}>
+						<span class="ocp-resource-after">{props.attrs.afterTitle}</span>
+					</Show>
+				</>
 			}
 			description={<span class="ocp-resource-body">{props.children}</span>}
 			trailing={
@@ -670,10 +683,48 @@ export function PathwayMapBlock() {
  *  read "26,27" (a comma CSS cannot place: its sibling rules skip the text between). Where
  *  the document prints author–date (V-8), its label, the citations of one run in one
  *  parenthesis: "(Hayes et al. 2019a; COSA 2018)" — `closes` false while another follows. */
-export function CitationInline(props: { referenceId: string; joined?: boolean; closes?: boolean }) {
+export function CitationInline(props: {
+	referenceId: string
+	joined?: boolean
+	closes?: boolean
+	/** The words its drafters typed for it, or the letter they raised (decision 187): printed
+	 *  as they set them, their parentheses and commas the text around it. */
+	asSet?: string | null
+	lettered?: boolean
+}) {
 	const derived = useContext(DerivedContext)
 	const number = () => derived().referenceNumbers[props.referenceId]
 	const label = () => authorDateOf(derived(), props.referenceId)
+	return (
+		<Show
+			when={!props.asSet}
+			fallback={
+				props.lettered ? (
+					<sup data-ocp="citation" data-as-set="letter" data-reference-id={props.referenceId}>
+						{props.asSet}
+					</sup>
+				) : (
+					<span data-ocp="citation" data-as-set="typed" data-reference-id={props.referenceId}>
+						{props.asSet}
+					</span>
+				)
+			}
+		>
+			<CitationByStyle {...props} number={number()} label={label()} />
+		</Show>
+	)
+}
+
+/** A citation the document prints in its own style: numbered, or author–date (V-8). */
+function CitationByStyle(props: {
+	referenceId: string
+	joined?: boolean
+	closes?: boolean
+	number: number | undefined
+	label: string | null
+}) {
+	const number = () => props.number
+	const label = () => props.label
 	return (
 		<Show
 			when={label()}

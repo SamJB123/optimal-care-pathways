@@ -54,16 +54,18 @@ import {
 	boxAttrsOf,
 	boxFamily,
 	type ColorFamily,
+	citationAsSet,
 	isColorFamily,
 	type JsonMark,
 	type JsonNode,
 } from '#/content/schema.ts'
 import { imprintDate, numberLabel } from '#/lib/labels.ts'
-import { metafileOf } from '#/template/templates.ts'
+import { inQrgPart, metafileOf } from '#/template/templates.ts'
 import { align } from './align.ts'
 import {
 	listKey,
 	type MarkerKind,
+	partBase,
 	type TemplateBase,
 	type TemplateCell,
 	type TemplateDrawing,
@@ -93,6 +95,12 @@ export interface DocxSection {
 	source?: string | null
 	/** The section's icon (a principle's), as an image `src`. */
 	icon?: string | null
+	/** In a pathway's draft, the blocks the pathway wrote (its own copies and fills of core's
+	 *  blocks, its inserts, by block id; 'all' for a section it owns). Each takes the
+	 *  template's styles only, never its source paragraph's direct formatting (decision 181):
+	 *  those words are not the template's. Its heading carries its source heading's
+	 *  formatting only where its words are that heading's. Absent for a template. */
+	written?: 'all' | ReadonlySet<string>
 }
 
 export interface DraftDocxInput {
@@ -109,8 +117,13 @@ export interface DraftDocxInput {
 	references: ListedReference[]
 	/** An image's bytes by its `src`, or null when they cannot be read. */
 	loadImage(src: string): Promise<Uint8Array | null>
-	/** The template the document is written onto (template-base.ts `openTemplate`). */
+	/** The template the document is written onto (template-base.ts `openTemplate`): for a
+	 *  pathway drafted in Word, its own Word file with the template behind it (`withFallback`). */
 	template: TemplateBase
+	/** The QRG part's own Word file (the guide's), whose paragraphs and rows the part's blocks
+	 *  are written with; null where there is none to read, when the part's blocks take the
+	 *  template's styles only. Never the document's: the guide's Word ids are its own. */
+	guide?: TemplateBase | null
 	/** Where the template's own figures are served from ("/template-figures/<key>/"): an
 	 *  image there is the template's, drawn as the template draws it. */
 	templateFigures: string
@@ -524,6 +537,9 @@ class Writer {
 	private readonly separators = new Set<string>()
 	/** Whether the paragraph being written was read from Word (see `rPr`). */
 	private sourced = false
+	/** The section's blocks the pathway wrote, and whether one is being written. */
+	private written: 'all' | ReadonlySet<string> | null = null
+	private inWritten = false
 	/** The Word paragraph it was read from, whose direct formatting it carries (181). */
 	private source: TemplateParagraph | null = null
 	private readonly bookmarks = new Map<string, string>()
@@ -543,8 +559,13 @@ class Writer {
 		})
 	}
 
+	/** The base the current section's blocks are written with: the QRG part's is the guide's
+	 *  own file (`partBase`), every other section's the document's. */
+	private part: TemplateBase | null = null
+	private qrgBase: TemplateBase | null = null
+
 	private get t(): TemplateBase {
-		return this.input.template
+		return this.part ?? this.input.template
 	}
 
 	private styleId(name: string, type: 'paragraph' | 'character' | 'table' = 'paragraph') {
@@ -569,10 +590,21 @@ class Writer {
 		// The source run's own properties (decision 181), less what the CMS holds: its marks
 		// (bold, italic, underline, strike, raised or lowered) and its links; a slot is the
 		// source's highlight where the words are the source's, the CMS's where they are new.
-		// Words the CMS holds no marks for (`marks` null) keep the source's toggles too.
+		// In a pathway's draft, yellow is the slot (the template's legend), so it is carried only
+		// onto words the CMS still holds as a slot: a slot the pathway filled (the subject, written
+		// in its place, and the spaces Word highlighted beside it) is a slot no more. Any other
+		// highlight is the source's direct formatting, and a template's are carried as Word has
+		// them. Words the CMS holds no marks for (`marks` null) keep the source's toggles too.
 		const parts = ownParts(own?.rPr ?? '')
 		const style = characterStyle ?? ownCharacterStyle(own?.rPr ?? '')
-		const sourceHighlight = own?.aligned ? parts.get('w:highlight') : undefined
+		const aligned = own?.aligned ? parts.get('w:highlight') : undefined
+		const filledSlot =
+			this.written !== null &&
+			aligned !== undefined &&
+			childOf(parseXml(aligned), 'w:highlight')?.attrs['w:val'] === 'yellow' &&
+			marks !== null &&
+			!marks.some((m) => m.type === 'placeholder')
+		const sourceHighlight = filledSlot ? undefined : aligned
 		parts.delete('w:rStyle')
 		parts.delete('w:highlight')
 		if (marks === null) {
@@ -646,9 +678,11 @@ class Writer {
 						? sectionRefText(this.input.derived.sections, sectionRefAttrs(n)).text
 						: n.type === 'mention'
 							? str(n.attrs?.value)
-							: n.type === 'citation' && nodes[i - 1]?.type === 'citation'
-								? ','
-								: '',
+							: n.type === 'citation' && citationAsSet(n.attrs)
+								? (citationAsSet(n.attrs) ?? '')
+								: n.type === 'citation' && nodes[i - 1]?.type === 'citation'
+									? ','
+									: '',
 		)
 		const mine = words.join('')
 		const theirs = source.runs.map((r) => r.text).join('')
@@ -783,6 +817,22 @@ class Writer {
 					break
 				}
 				case 'citation': {
+					// As its drafters typed or lettered it (decision 187): their words or their raised
+					// letter, in the formatting Word had them in, their parentheses and commas the
+					// text around it; no endnote.
+					const asSet = citationAsSet(node.attrs)
+					if (asSet) {
+						for (const piece of words(i, asSet)) {
+							const raised = !!node.attrs?.letter
+							const rPr = piece.own
+								? this.rPr(null, style, null, false, piece.own)
+								: raised
+									? this.noteRPr('', null, true)
+									: this.rPr(null, style, null, false)
+							push(textRun(piece.text, rPr), null)
+						}
+						break
+					}
 					// Author–date (V-8): the reference's label in the text, a run of them in one
 					// parenthesis; the list after the text holds the references (referenceList).
 					const label = authorDateOf(this.input.derived, str(node.attrs?.referenceId))
@@ -879,10 +929,18 @@ class Writer {
 		// (181); any other, the template's first endnote's.
 		const source = this.referenceSource(reference)
 		const note = source ? { pPr: pPrOf(source.pPr), style: source.style } : this.notePPr('endnote')
+		// The reference's words are its own endnote's, whoever wrote the block citing it.
+		const writing = this.inWritten
+		this.inWritten = false
 		const runs = this.referenceRuns(reference, note.style)
+		this.inWritten = writing
 		this.rels = rels
+		// A reference read from Word keeps its endnote's Word id, as a paragraph keeps its own:
+		// the note is the one it was read from, whatever number it now prints.
+		const paraId = reference.source?.split(' ')[0]
+		const ids = paraId ? ` w14:paraId="${paraId}" w14:textId="77777777"` : ''
 		this.endnotes.push(
-			`<w:endnote w:id="${id}"><w:p>${note.pPr}<w:r>${markStyle ? `<w:rPr>${tag('w:rStyle', { 'w:val': markStyle })}</w:rPr>` : ''}<w:endnoteRef/></w:r>${textRun(' ')}${runs}</w:p></w:endnote>`,
+			`<w:endnote w:id="${id}"><w:p${ids}>${note.pPr}<w:r>${markStyle ? `<w:rPr>${tag('w:rStyle', { 'w:val': markStyle })}</w:rPr>` : ''}<w:endnoteRef/></w:r>${textRun(' ')}${runs}</w:p></w:endnote>`,
 		)
 		const rPr = this.markerRPr(own, markStyle)
 		return `<w:r>${rPr ? `<w:rPr>${rPr}</w:rPr>` : ''}<w:endnoteReference w:id="${id}"/></w:r>`
@@ -1108,11 +1166,14 @@ class Writer {
 		return frame.cursor
 	}
 
-	/** Writes a paragraph's words as read from its Word paragraph (or as the CMS's own). */
+	/** Writes a paragraph's words as read from its Word paragraph (or as the CMS's own: in a
+	 *  block the pathway wrote, unless the paragraph is its own Word file's, the one its words
+	 *  were read from). */
 	private within<T>(source: TemplateParagraph | null, write: () => T): T {
 		const was = { sourced: this.sourced, source: this.source }
-		this.sourced = source !== null
-		this.source = source
+		const own = this.inWritten && !(source && this.t.own?.has(source.id)) ? null : source
+		this.sourced = own !== null
+		this.source = own
 		try {
 			return write()
 		} finally {
@@ -1161,7 +1222,9 @@ class Writer {
 			if (readAlign(own ?? this.t.styles.jc(style)) !== stated) changes.jc = stated
 		}
 		const pPr = pPrOf(tp?.pPr ?? '', changes)
-		let body = this.within(tp, () => (typeof content === 'string' ? content : content(style)))
+		let body = this.writing([node], () =>
+			this.within(tp, () => (typeof content === 'string' ? content : content(style))),
+		)
 		// An empty paragraph read from Word was kept for the bookmark it holds (a place a link
 		// lands): it holds one here too.
 		if (body === '' && tp) {
@@ -1189,7 +1252,7 @@ class Writer {
 				const run: JsonNode[] = [node]
 				while (nodes[i + 1]?.type === 'list' && str(nodes[i + 1]?.attrs?.icon))
 					run.push(nodes[++i] as JsonNode)
-				out.push(...this.iconList(run, ctx))
+				out.push(...this.writing(run, () => this.iconList(run, ctx)))
 				continue
 			}
 			out.push(...this.block(node, ctx))
@@ -1210,7 +1273,30 @@ class Writer {
 		return cell !== undefined && cell !== null && ctx.frame.rows.includes(cell.row)
 	}
 
+	/** Whether a block is one the pathway wrote (`DocxSection.written`). */
+	private writtenBlock(node: JsonNode): boolean {
+		const written = this.written
+		if (!written) return false
+		const id = str(node.attrs?.blockId)
+		return written === 'all' || (id !== '' && written.has(id))
+	}
+
+	/** Writes a block, and everything in it, as the pathway's where the pathway wrote it. */
+	private writing<T>(nodes: readonly JsonNode[], write: () => T): T {
+		if (this.inWritten || !nodes.every((n) => this.writtenBlock(n))) return write()
+		this.inWritten = true
+		try {
+			return write()
+		} finally {
+			this.inWritten = false
+		}
+	}
+
 	private block(node: JsonNode, ctx: Ctx): Unit[] {
+		return this.writing([node], () => this.blockOf(node, ctx))
+	}
+
+	private blockOf(node: JsonNode, ctx: Ctx): Unit[] {
 		const children = node.content ?? []
 		switch (node.type) {
 			case 'paragraph':
@@ -1310,6 +1396,27 @@ class Writer {
 		// An icon row (decision 59) is not numbered: its icon is its marker, drawn in the
 		// icon's cell of the row it was read from.
 		const icon = str(node.attrs?.icon)
+		// An item Word numbered as a picture: the mapper opens it with an empty paragraph of no
+		// Word paragraph of its own (the schema's item opens with one), and the picture is the
+		// numbered paragraph, as Word had it.
+		const [next] = rest
+		if (
+			lead &&
+			!lead.attrs?.source &&
+			(lead.content ?? []).length === 0 &&
+			next?.type === 'image' &&
+			!icon
+		)
+			return [
+				this.para(
+					next,
+					ctx,
+					this.roleStyle(ctx),
+					this.figure(next),
+					this.listNumbering(next.attrs?.source, kind, ctx),
+				),
+				...this.blocks(rest.slice(1), inner),
+			]
 		const head = this.para(
 			lead ?? { type: 'paragraph' },
 			ctx,
@@ -1605,8 +1712,16 @@ class Writer {
 	private resource(node: JsonNode, ctx: Ctx): Unit[] {
 		const title = str(node.attrs?.title)
 		const url = node.attrs?.urlSlot === true ? '' : str(node.attrs?.url)
+		// What Word set after the title, as written (decision 187); an entry read before it was
+		// kept, a space before its words.
 		const [first, ...rest] = node.content ?? []
 		const joined = first?.type === 'paragraph' && !first.attrs?.source ? first : null
+		const after =
+			typeof node.attrs?.afterTitle === 'string' && node.attrs.afterTitle !== ''
+				? node.attrs.afterTitle
+				: joined
+					? ' '
+					: ''
 		const lead = this.para(
 			{ type: 'paragraph', attrs: { source: firstId(node.attrs?.source) } },
 			ctx,
@@ -1618,10 +1733,11 @@ class Writer {
 						url
 							? { type: 'text', text: title, marks: [{ type: 'link', attrs: { href: url } }] }
 							: { type: 'text', text: title },
-						...(joined ? [{ type: 'text', text: ' ' } as JsonNode, ...(joined.content ?? [])] : []),
+						...(after ? [{ type: 'text', text: after } as JsonNode] : []),
+						...(joined ? (joined.content ?? []) : []),
 					],
 					style,
-					// Nor does the space the export sets between the title and its words.
+					// Nor do the words Word set after the title.
 					new Set([0, 1]),
 				),
 		)
@@ -1933,6 +2049,11 @@ class Writer {
 	// -- sections --------------------------------------------------------------
 
 	section(section: DocxSection): Unit[] {
+		this.written = section.written ?? null
+		if (section.address && inQrgPart(section.address)) {
+			this.qrgBase ??= partBase(this.input.template, this.input.guide ?? null)
+			this.part = this.qrgBase
+		} else this.part = null
 		const level = Math.min(9, section.level ?? section.depth + 1)
 		const tp = this.templateParagraph(section.source)
 		// A heading Word set in a table's row (a principle's, beside its icon) is written in
@@ -1947,13 +2068,22 @@ class Writer {
 		const bookmark = section.address ? this.bookmarks.get(section.address) : undefined
 		const n = this.nextBookmark++
 		const number = section.printedNumber ? `${numberLabel(section.printedNumber)} ` : ''
-		// A title holds no marks of its own: its formatting is its source run's (decision 181).
-		const words = this.within(tp, () =>
-			this.runs(
-				[{ type: 'text', text: `${number}${section.title}` }, ...cites],
-				style,
-				new Set([0]),
-			),
+		// A title holds no marks of its own: its formatting is its source run's (decision 181):
+		// its heading in the pathway's own Word file, the words it was read from; else, where
+		// its words are the template heading's, that heading's. A pathway's own words set in no
+		// heading of its own file take the style's.
+		const title = `${number}${section.title}`
+		const ownTitle =
+			section.written !== undefined &&
+			tp !== null &&
+			!this.t.own?.has(tp.id) &&
+			title.trim() !==
+				tp.runs
+					.map((r) => r.text)
+					.join('')
+					.trim()
+		const words = this.within(ownTitle ? null : tp, () =>
+			this.runs([{ type: 'text', text: title }, ...cites], style, new Set([0])),
 		)
 		const heading: ParaUnit = {
 			kind: 'p',
@@ -2214,7 +2344,7 @@ export async function draftDocx(input: DraftDocxInput): Promise<Uint8Array<Array
 			: ''
 		xmlPart(
 			part,
-			`${declaration}${rootOf(templateXml, `<${root} xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">`)}${separators}${notes.join('')}</${root}>`,
+			`${declaration}${rootOf(templateXml, `<${root} xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml">`)}${separators}${notes.join('')}</${root}>`,
 		)
 	}
 	xmlPart('word/_rels/footnotes.xml.rels', writer.footnoteRels.xml())

@@ -46,6 +46,7 @@ import {
 	type BannerAttrs,
 	type BoxAttrs,
 	boxAttrsOf,
+	citationAsSet,
 	type GuidanceAttrs,
 	guidanceAttrsOf,
 	type ResourceAttrs,
@@ -241,6 +242,7 @@ export function defineTemplateNodeViews(derived: () => DerivedView, guidance: Gu
 				title: str(a.title),
 				url: str(a.url),
 				urlSlot: a.urlSlot === true,
+				afterTitle: str(a.afterTitle),
 			})),
 			component: provide(viewOf(ResourceBlock)),
 			// The row the component draws is the list item; the node view's own element is
@@ -266,11 +268,21 @@ export function defineTemplateNodeViews(derived: () => DerivedView, guidance: Gu
 			readAttrs: none,
 			component: provide(() => <PathwayMapBlock />),
 		}),
-		defineSolidNodeView<{ referenceId: string }>({
+		defineSolidNodeView<{ referenceId: string; asSet: string | null; lettered: boolean }>({
 			name: 'citation',
 			hasContent: false,
-			readAttrs: asAttrs((a) => ({ referenceId: str(a.referenceId) })),
-			component: provide((props) => <CitationInline referenceId={props.attrs.referenceId} />),
+			readAttrs: asAttrs((a) => ({
+				referenceId: str(a.referenceId),
+				asSet: citationAsSet(a),
+				lettered: !!a.letter,
+			})),
+			component: provide((props) => (
+				<CitationInline
+					referenceId={props.attrs.referenceId}
+					asSet={props.attrs.asSet}
+					lettered={props.attrs.lettered}
+				/>
+			)),
 			as: 'span',
 		}),
 		defineSolidNodeView<{ key: string; address: string; form: 'number' | 'label' }>({

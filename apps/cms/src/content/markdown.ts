@@ -10,7 +10,7 @@
 
 import type { DerivedView } from './derived.ts'
 import { authorDateOf, inlineText, sectionRefAttrs, sectionRefText } from './derived.ts'
-import type { JsonMark, JsonNode } from './schema.ts'
+import { citationAsSet, type JsonMark, type JsonNode } from './schema.ts'
 
 const escapeMd = (text: string): string => text.replace(/([\\`*_[\]<>])/g, '\\$1')
 
@@ -26,6 +26,13 @@ function inline(nodes: JsonNode[], derived: DerivedView): string {
 				break
 			case 'citation': {
 				const id = typeof node.attrs?.referenceId === 'string' ? node.attrs.referenceId : ''
+				// As its drafters typed or lettered it (decision 187), their parentheses and
+				// commas the text around it.
+				const asSet = citationAsSet(node.attrs)
+				if (asSet) {
+					out += node.attrs?.letter ? `<sup>${escapeMd(asSet)}</sup>` : escapeMd(asSet)
+					break
+				}
 				// Author–date (V-8): one parenthesis for a run of citations.
 				const label = authorDateOf(derived, id)
 				if (label) {

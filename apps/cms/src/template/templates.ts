@@ -55,6 +55,15 @@ export const QRG_PART = {
 	title: 'Quick reference guide',
 } as const
 
+/**
+ * Whether a section is the QRG part or in it: read from the guide's own Word file, so its
+ * Word ids (`source`) are that file's. Word's ids are unique within one file only, and the
+ * guides reuse some of their templates' (the cancer guide 63 of the cancer template's): a
+ * lookup by Word id is always within one file, the part's or the rest's.
+ */
+export const inQrgPart = (address: string): boolean =>
+	address === QRG_PART.address || address.startsWith(`${QRG_PART.address}/`)
+
 /** A guide as the extractor and the mapper take it: its own key and file, its kind's revision. */
 export const guideTemplate = (template: TemplateInfo): TemplateInfo | null =>
 	template.guide

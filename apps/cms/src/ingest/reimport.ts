@@ -36,6 +36,12 @@ export interface BlockMove {
 		| 'added'
 		| 'changed'
 		| 'removed'
+		/** A core container the newer draft lays out in other rows (`Layers.sources`). */
+		| 'laid out'
+		/** A core container the newer draft removes, or brings back, keeping what it held
+		 *  (`Layers.unwrapped`). */
+		| 'frame removed'
+		| 'frame restored'
 	blockId: string
 	words: string
 }
@@ -100,6 +106,18 @@ export function layerMoves(before: Layers, after: Layers, subject: string): Bloc
 	}
 	for (const [id, node] of insertedBefore)
 		if (!insertedAfter.has(id)) moves.push({ kind: 'removed', blockId: id, words: wordsOf(node) })
+	for (const id of new Set([
+		...Object.keys(before.sources ?? {}),
+		...Object.keys(after.sources ?? {}),
+	]))
+		if (before.sources?.[id] !== after.sources?.[id])
+			moves.push({ kind: 'laid out', blockId: id, words: after.sources?.[id] ?? '' })
+	const framesBefore = new Set(before.unwrapped ?? [])
+	const framesAfter = new Set(after.unwrapped ?? [])
+	for (const id of framesAfter)
+		if (!framesBefore.has(id)) moves.push({ kind: 'frame removed', blockId: id, words: '' })
+	for (const id of framesBefore)
+		if (!framesAfter.has(id)) moves.push({ kind: 'frame restored', blockId: id, words: '' })
 	return moves
 }
 

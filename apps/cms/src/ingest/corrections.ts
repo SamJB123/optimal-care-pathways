@@ -8,7 +8,7 @@
  * Each entry is both the correction and its record, for the redraft's authors.
  */
 
-import { readOptionsFor } from '#/template/extract/leftovers.ts'
+import { readOptionsFor, type Slip } from '#/template/extract/leftovers.ts'
 
 /**
  * What an uncoloured comment is, where its words are not a published-edition reference's
@@ -48,6 +48,9 @@ export interface RedraftCorrections {
 	 *  served as the pathway's own, with where it was drawn from. The import refuses a picture
 	 *  of the redraft's own this does not name. */
 	figures: Readonly<Record<string, { src: string; alt: string; from: string; why: string }>>
+	/** The redraft's own printed slips the import normalises (decision 45), by paragraph id,
+	 *  as the template's are (leftovers.ts `slips`): spaces typed at the edge of a title. */
+	slips: Readonly<Record<string, Slip>>
 }
 
 export const NO_REDRAFT_CORRECTIONS: RedraftCorrections = {
@@ -57,6 +60,7 @@ export const NO_REDRAFT_CORRECTIONS: RedraftCorrections = {
 	names: {},
 	letteredReferences: {},
 	figures: {},
+	slips: {},
 }
 
 const PHARMACOGENETICS =
@@ -157,6 +161,7 @@ export const REDRAFT_CORRECTIONS: Readonly<Record<string, RedraftCorrections>> =
 				why: 'Comment 105 on the picture: "Snip only from OCP PDF - will need original". The PDF draws the flowchart as vectors, so the original is the drawing itself: rendered from it, it replaces the screenshot.',
 			},
 		},
+		slips: {},
 	},
 	'older-people-with-cancer': {
 		sections: { '45A00B2E': { core: '05FDA88F', why: PHARMACOGENETICS } },
@@ -207,9 +212,12 @@ export const REDRAFT_CORRECTIONS: Readonly<Record<string, RedraftCorrections>> =
 			// Appendix F's geriatric assessment table (Supportive care, under the population
 			// considerations for the principles): 33 lettered references, a–gg.
 			'7C30555F':
-				'Comment 109 (for the digitisation team): "the appendix has a separate ref list for these … I’ve used a, b, c instead of 1,2,3 to avoid confusion with main template references (noting these will change in due course to author and date)". The table’s raised letters cite this list; as the document’s own references they are numbered with the rest, and print author–date when the document does.',
+				'Comment 109 (for the digitisation team): "the appendix has a separate ref list for these … I’ve used a, b, c instead of 1,2,3 to avoid confusion with main template references (noting these will change in due course to author and date)". The table’s raised letters cite this list, each printing its letter as the drafters set it, the list staying where they put it (decision 187).',
 		},
 		figures: {},
+		// "Deprescribing tools " (4.2): a bold resource title alone in its row, a space typed
+		// at its end inside its own run.
+		slips: { '6F065A28': 'edge spaces' },
 	},
 }
 

@@ -430,6 +430,9 @@ export interface TemplateBase {
 	firstListed: Map<string, TemplateParagraph>
 	/** The first cell whose paragraphs are all in a style, by style id. */
 	firstCellInStyle: Map<string, TemplateCell>
+	/** With a template behind it (`withFallback`): the ids of the paragraphs that are the
+	 *  document's own file's, the source of the words a pathway wrote there. */
+	own?: ReadonlySet<string>
 }
 
 /** The key `firstListed` files a listed paragraph under: in a table cell or not, its
@@ -475,6 +478,43 @@ const numPrOf = (pPr: XmlElement | null): { numId: string; ilvl: number } | null
 	const numId = childOf(numPr, 'w:numId')?.attrs['w:val']
 	if (numId === undefined) return null
 	return { numId, ilvl: Number(childOf(numPr, 'w:ilvl')?.attrs['w:val'] ?? 0) }
+}
+
+/**
+ * A document's own Word file as the base, with its template's behind it (I-2, decision 181):
+ * a pathway drafted in Word is its template with the drafters' work in it, keeping the
+ * template's Word ids, so each block it holds is written with its own paragraph's properties,
+ * row and cell, its styles and numbering the file's own. A paragraph or row the file does not
+ * have (one of the template's the drafters had left out, which the pathway has since brought
+ * back) is the template's. Both are one file's lineage: a Word id names one paragraph in both.
+ */
+export function withFallback(own: TemplateBase, template: TemplateBase): TemplateBase {
+	const behind = <K, V>(mine: Map<K, V>, theirs: Map<K, V>) => new Map([...theirs, ...mine])
+	return {
+		...own,
+		own: new Set(own.paragraphs.keys()),
+		paragraphs: behind(own.paragraphs, template.paragraphs),
+		rows: behind(own.rows, template.rows),
+		drawingsByMedia: behind(own.drawingsByMedia, template.drawingsByMedia),
+		drawingsByName: behind(own.drawingsByName, template.drawingsByName),
+	}
+}
+
+/**
+ * A base whose paragraphs and rows are another Word file's (`part`) and whose package (styles,
+ * numbering, theme, notes) is the document's (`base`): what the QRG part is written with. The
+ * part is read from the guide's own file, whose Word ids are that file's (`inQrgPart`): looked
+ * up in the document's file, an id the guide shares with it would name another paragraph.
+ */
+export function partBase(base: TemplateBase, part: TemplateBase | null): TemplateBase {
+	return {
+		...base,
+		paragraphs: part?.paragraphs ?? new Map(),
+		rows: part?.rows ?? new Map(),
+		drawingsByMedia: part?.drawingsByMedia ?? new Map(),
+		drawingsByName: part?.drawingsByName ?? new Map(),
+		front: [],
+	}
 }
 
 /** Opens a template's Word file as the base an export writes onto. */

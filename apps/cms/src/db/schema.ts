@@ -131,6 +131,11 @@ export const documents = sqliteTable(
 		printAccent: text('print_accent'),
 		/** Who has the document open now, as its room last announced it: the atlas's dot. */
 		present: text('present', { mode: 'json' }).$type<{ id: string; name: string }[]>(),
+		/** The Word file a pathway's draft was imported from (a redraft, I-2), by its key in the
+		 *  FILES bucket: the template with its drafters' work in it. The draft's Word export is
+		 *  written onto it, the template behind it, so each block it holds is written as its own
+		 *  paragraph was (decisions 181, 187). Confidential: stored, never served. */
+		wordFile: text('word_file'),
 		createdAt: createdAt(),
 		updatedAt: timestampMs('updated_at'),
 	},

@@ -950,17 +950,30 @@ function place(items: Item[], outline: Outline) {
 /** A table holding headings: rows before the first heading stay a table where they are;
  *  a row with a heading opens the section, its other cells' first figure becoming the
  *  section's icon and their other content its first blocks; the rows after it, up to the
- *  next heading row, stay a table in that section. */
+ *  next heading row, stay a table in that section. A row of one cell keeps what it holds
+ *  before its first heading in that row, as the rows before a heading stay a table: a box
+ *  its drafters wrote text and then subsections into keeps its frame round the text. */
 function unwrap(raw: RawTable, outline: Outline) {
 	let pending: RawRow[] = []
 	const flush = () => {
 		if (pending.length > 0) outline.push(toTable({ ...raw, rows: pending }))
 		pending = []
 	}
-	for (const row of raw.rows) {
-		if (!row.cells.some((c) => hasHeading(c.items))) {
-			pending.push(row)
+	for (const whole of raw.rows) {
+		if (!whole.cells.some((c) => hasHeading(c.items))) {
+			pending.push(whole)
 			continue
+		}
+		let row = whole
+		const [only] = whole.cells
+		if (whole.cells.length === 1 && only) {
+			const first = only.items.findIndex((i) => i.kind === 'heading')
+			if (first > 0) {
+				pending.push({ ...whole, cells: [{ ...only, items: only.items.slice(0, first) }] })
+				// The rest opens its section, out of the row (a section stands in no table).
+				const { paraId: _row, ...rest } = whole
+				row = { ...rest, cells: [{ ...only, items: only.items.slice(first) }] }
+			}
 		}
 		flush()
 		const icon = row.cells

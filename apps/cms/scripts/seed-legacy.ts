@@ -20,27 +20,23 @@
  */
 
 import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { getTableColumns, getTableName } from 'drizzle-orm'
 import { getTableConfig, type SQLiteTable } from 'drizzle-orm/sqlite-core'
-import { withAuthorYears } from '../src/content/author-year.ts'
 import { layeredBody, ownWords } from '../src/content/layers.ts'
 import { publishableHash } from '../src/content/publish.ts'
-import { type JsonNode, normalBody, normalNode, parseBody } from '../src/content/schema.ts'
+import { type JsonNode, normalBody, parseBody } from '../src/content/schema.ts'
 import * as schema from '../src/db/schema.ts'
-import { redraftReadOptions } from '../src/ingest/corrections.ts'
-import { readDocxComments } from '../src/ingest/docx-comments.ts'
-import { type CommentInsert, importDocx } from '../src/ingest/import-docx.ts'
+import type { CommentInsert } from '../src/ingest/import-docx.ts'
+import { draftFromRedraft, redraftPath, seededCores } from '../src/ingest/redrafts.ts'
 import { reimportPlan } from '../src/ingest/reimport.ts'
 import { LEGACY_PATHWAYS, type LegacyFamily, type LegacyPathway } from '../src/legacy/catalogue.ts'
 import { type LegacyImport, mapLegacy } from '../src/legacy/map-legacy.ts'
+import { seedForm } from '../src/legacy/seed-form.ts'
 import { searchText } from '../src/server/search-index.ts'
-import { hyperlinkTargets } from '../src/template/extract/hyperlinks.ts'
-import { mapCoreDocument, mapTemplate } from '../src/template/extract/map-to-content.ts'
 import type { ExtractedDocument } from '../src/template/extract/model.ts'
-import { readDocx } from '../src/template/extract/read-docx.ts'
-import { TEMPLATE_ISSUE, TEMPLATES } from '../src/template/templates.ts'
 import { deterministicId } from './ids.ts'
 
 const args = process.argv.slice(2)
@@ -71,35 +67,8 @@ const ACTOR = 'legacy-import'
 const readModel = (dir: string, key: string): ExtractedDocument =>
 	JSON.parse(readFileSync(join(appDir, dir, `${key}.model.json`), 'utf8'))
 
-// The cores as the template seed writes them, their "<hyperlink to be added>" notes
-// resolved the same way (seed-templates.ts): a pathway's own copy of a template section
-// must not keep a note the template itself has turned into a link.
-const principles = TEMPLATES.find((t) => t.kind === 'principles')
-if (!principles) throw new Error('the Principles template is not catalogued')
-const hyperlinks = hyperlinkTargets(
-	mapTemplate({
-		model: readModel(`template/${TEMPLATE_ISSUE}/extracted`, principles.key),
-		template: principles,
-		orgId: 'central',
-		id: deterministicId,
-	}),
-	LEGACY_PATHWAYS,
-)
-const cores = new Map(
-	TEMPLATES.filter((t) => t.kind !== 'principles').map((t) => [
-		t.kind,
-		// With its quick reference guide as its QRG part (Q-1), which the edition's guide is
-		// placed into (Q-3).
-		mapCoreDocument({
-			model: readModel(`template/${TEMPLATE_ISSUE}/extracted`, t.key),
-			guide: t.guide ? readModel(`template/${TEMPLATE_ISSUE}/extracted`, t.guide.key) : null,
-			template: t,
-			orgId: 'central',
-			id: deterministicId,
-			hyperlinks,
-		}),
-	]),
-)
+// The cores as the template seed writes them, with their QRG parts (ingest/redrafts.ts).
+const { hyperlinks, cores } = seededCores(deterministicId)
 
 // ---- SQL from drizzle rows ------------------------------------------------------------------
 
@@ -173,33 +142,21 @@ const seededAt = new Date()
  *  would publish). */
 async function withHashes(result: LegacyImport): Promise<LegacyImport> {
 	const subject = result.document.subject
-	// Bodies in the schema's normal form (every attribute's default written), as the
-	// editor holds them: a section's first open in its room then changes nothing.
 	const normal = (body: JsonNode | null | undefined) => (body ? normalBody(body) : null)
 	return {
 		...result,
 		sections: await Promise.all(
-			result.sections.map(async (s) => {
-				const bodyJson = normal(s.bodyJson)
-				// A shared section's placed blocks in the same normal form; what it would
-				// publish is core with them laid over it (decision 161).
-				// Each block on its own: an added table row cannot stand in a body.
-				const layers = s.layersJson
-					? {
-							...s.layersJson,
-							copies: s.layersJson.copies.map((c) => ({ ...c, node: normalNode(c.node) })),
-							inserts: s.layersJson.inserts.map((i) => ({ ...i, nodes: i.nodes.map(normalNode) })),
-						}
-					: null
+			result.sections.map(async (section) => {
+				// In the seed's form (legacy/seed-form.ts); what a shared section would publish
+				// is core with its layers laid over it (decision 161).
+				const s = seedForm(section)
 				return {
 					...s,
-					bodyJson,
-					layersJson: layers,
 					updatedAt: seededAt,
 					draftHash: await publishableHash(
 						s.ownership === 'shared' && s.coreSectionId
-							? layeredBody(normal(coreBodies.get(s.coreSectionId)), layers)
-							: bodyJson,
+							? layeredBody(normal(coreBodies.get(s.coreSectionId)), s.layersJson)
+							: (s.bodyJson ?? null),
 						subject,
 					),
 				}
@@ -259,20 +216,6 @@ const verification: Record<string, unknown> = existsSync(verificationPath)
 	? JSON.parse(readFileSync(verificationPath, 'utf8'))
 	: {}
 /**
- * Updates already under way outside the CMS, imported from their Word drafts as their drafts
- * (decision 165, I-2), the printed edition beside them as the record. Confidential: read from
- * background_material, never committed. A pathway whose file is absent keeps its migration
- * from the printed edition as its draft.
- */
-const REDRAFTS: Readonly<Record<string, string>> = {
-	'colorectal-cancer':
-		'background_material/20261105/colorectal_cancer_update/DRAFT Optimal care pathway for people with colorectal cancer v3 201026.docx',
-	'older-people-with-cancer':
-		'background_material/20261105/older_people_update/DRAFT Optimal care pathway for older people with cancer 04 Nov 2026.docx',
-}
-const repoDir = join(appDir, '..', '..')
-
-/**
  * RE-IMPORT (I-1, I-2): `seed-legacy.ts <slug> --reimport <newer.docx> [--remote]`. The
  * newer Word draft is imported as the first was, and compared with the pathway's draft as it
  * stands in the database (local, or the deployed one with --remote): a row nobody has touched
@@ -302,6 +245,40 @@ function queryDb<T>(sql: string): T[] {
 		},
 	)
 	return (JSON.parse(out) as { results: T[] }[])[0]?.results ?? []
+}
+
+/** The FILES bucket (wrangler.jsonc) the worker reads a pathway's own Word file from. */
+const FILES_BUCKET = 'ocp-cms-files'
+
+/**
+ * A pathway's Word redraft put where the draft's export reads it (`documents.word_file`,
+ * decision 187): the FILES bucket, local or the deployed one as the database is. Its key, by
+ * the file's bytes, so a newer draft is stored beside the older, never over it.
+ */
+function storeWordFile(slug: string, path: string): string {
+	const bytes = readFileSync(path)
+	const key = `word/${slug}/${createHash('sha256').update(bytes).digest('hex').slice(0, 16)}.docx`
+	execFileSync(
+		'pnpm',
+		[
+			'exec',
+			'wrangler',
+			'r2',
+			'object',
+			'put',
+			`${FILES_BUCKET}/${key}`,
+			'--file',
+			path,
+			'--content-type',
+			'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+			// The local bucket where the dev server reads it (as scripts/upload-legacy-pdfs.ts).
+			...(database === '--local'
+				? ['--local', '--persist-to', join(appDir, '.wrangler', 'state')]
+				: ['--remote']),
+		],
+		{ cwd: appDir, stdio: ['ignore', 'ignore', 'inherit'] },
+	)
+	return key
 }
 
 /** What a re-import writes over the draft as it stands, and its report. */
@@ -392,6 +369,12 @@ function reimport(result: LegacyImport, comments: CommentInsert[]) {
 	const newRefs = new Set(plan.references.added)
 	for (const r of result.references)
 		if (newRefs.has(r.id)) statements.push(...insert(schema.references, r))
+	// The draft's export is written onto the newer Word file, which the rows it updated were
+	// read from; it keeps the lineage of the older (the template's ids), stored beside it.
+	if (result.document.wordFile)
+		statements.push(
+			`UPDATE documents SET word_file = ${q(result.document.wordFile)} WHERE id = ${q(documentId)};`,
+		)
 	const outDir = join(appDir, '.wrangler', 'seed')
 	mkdirSync(outDir, { recursive: true })
 	const reportPath = join(outDir, `reimport-${result.document.slug}.json`)
@@ -415,49 +398,34 @@ for (const pathway of targets) {
 		orgId: `pending:${pathway.pathwaySlug}`,
 		actorId: ACTOR,
 	})
-	const redraftFile = REDRAFTS[pathway.pathwaySlug]
-	const redraftPath = reimportFile
-		? resolve(reimportFile)
-		: redraftFile
-			? join(repoDir, redraftFile)
-			: null
-	if (reimportFile && !(redraftPath && existsSync(redraftPath)))
+	// Updates already under way outside the CMS are imported from their Word drafts as their
+	// drafts (decision 165, I-2; ingest/redrafts.ts), the printed edition beside them as the
+	// record; a re-import names its newer file.
+	const path = reimportFile ? resolve(reimportFile) : redraftPath(pathway.pathwaySlug)
+	if (reimportFile && !(path && existsSync(path)))
 		throw new Error(`no Word draft at ${reimportFile}`)
 	let comments: CommentInsert[] = []
 	let drafted = migrated
-	if (redraftPath && existsSync(redraftPath)) {
-		const template = TEMPLATES.find((t) => t.kind === pathway.audience)
-		if (!template) throw new Error(`no template for ${pathway.audience}`)
-		const bytes = new Uint8Array(readFileSync(redraftPath))
-		const read = readDocx(bytes, redraftPath, redraftReadOptions(template.key, pathway.pathwaySlug))
-		// The template's own media, which tell its figures carried in the redraft from the
-		// redraft's own (I-3).
-		const templatePath = join(appDir, 'template', TEMPLATE_ISSUE, 'source', template.sourceFile)
-		const templateMedia = readDocx(new Uint8Array(readFileSync(templatePath)), templatePath).media
-		const imported = importDocx({
-			slug: pathway.pathwaySlug,
-			subject: pathway.subject,
-			redraft: read.model,
-			media: read.media,
-			templateMedia,
-			comments: readDocxComments(bytes),
-			template,
+	if (path) {
+		const redraft = draftFromRedraft({
+			pathway,
+			path,
 			core,
-			draft: migrated,
+			migrated,
 			id: deterministicId,
 			hyperlinks,
 		})
+		// The draft's export is written onto the Word file it was drafted in (decision 187).
 		drafted = {
-			...migrated,
-			sections: imported.sections,
-			// The published edition's references and the redraft's own, lettered as one list
-			// (V-8): two of one author and year are told apart across both.
-			references: withAuthorYears([...migrated.references, ...imported.references]),
-			origins: imported.origins,
+			...redraft.drafted,
+			document: {
+				...redraft.drafted.document,
+				wordFile: storeWordFile(pathway.pathwaySlug, path),
+			},
 		}
-		comments = imported.comments
+		comments = redraft.comments
 		console.log(
-			`${pathway.pathwaySlug}: drafted from its Word redraft ${JSON.stringify(imported.report)}`,
+			`${pathway.pathwaySlug}: drafted from its Word redraft ${JSON.stringify(redraft.imported.report)}`,
 		)
 	}
 	const result = await withHashes(drafted)

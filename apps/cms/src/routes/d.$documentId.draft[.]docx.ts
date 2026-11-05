@@ -8,7 +8,10 @@
  * The file is written onto the document's template (decision 173): its template's Word
  * file, or its kind's when the document's template is not one of the current issue's (a
  * pathway migrated from a legacy edition), built into the worker and never served
- * (decision 180, export/template-files.ts). Images are read where the page reads them: an
+ * (decision 180, export/template-files.ts). A pathway drafted in Word is written onto that
+ * Word file (`documents.word_file`, in the FILES bucket), the template behind it: each block
+ * it holds as its own paragraph was (decisions 181, 187). The QRG part is written with its
+ * guide's own Word file. Images are read where the page reads them: an
  * uploaded one (/files/…) from the FILES bucket, the template's own figures from the
  * site's static files (the ASSETS binding).
  */
@@ -16,24 +19,16 @@
 import { createFileRoute } from '@tanstack/solid-router'
 import { desc, eq } from 'drizzle-orm'
 import { referencesFor } from '#/api/published.ts'
-import {
-	citationNumbers,
-	citedBody,
-	type DerivedView,
-	sectionLabels,
-	timeframeRows,
-} from '#/content/derived.ts'
-import { withNotes } from '#/content/notes.ts'
 import { type Db, schema } from '#/db/index.ts'
 import { draftDocx } from '#/export/docx.ts'
-import { openTemplate } from '#/export/template-base.ts'
+import { draftExport } from '#/export/draft-export.ts'
+import { openTemplate, withFallback } from '#/export/template-base.ts'
 import { templateFile } from '#/export/template-files.ts'
 import { citationView } from '#/server/citation-style.ts'
 import {
 	documentOf,
 	foldRoom,
 	LifecycleRefusal,
-	live,
 	resolveSections,
 	roleOn,
 } from '#/server/lifecycle.ts'
@@ -72,34 +67,12 @@ const serve = async ({
 		return plain(403, 'You are not a member of this document.')
 
 	await foldRoom(lc, document.id)
-	const resolved = await resolveSections(lc, document.id)
-	const parentOf = new Map(resolved.map((s) => [s.row.id, s.row.parentId]))
-	const depthOf = (id: string): number => {
-		let depth = 0
-		for (let p = parentOf.get(id); p; p = parentOf.get(p)) depth++
-		return depth
-	}
 	// What publish freezes: the publishable bodies of the live sections, numbered (headings'
-	// own citations first) and snapshotted over those alone.
-	const sections = resolved.filter(live)
-	const cited = sections.map((s) => ({
-		titleCitations: s.row.titleCitations,
-		bodyJson: s.publishable,
-	}))
-	const derived: DerivedView = {
-		referenceNumbers: citationNumbers(cited.map((s) => citedBody(s.titleCitations, s.bodyJson))),
-		timeframes: timeframeRows(
-			sections.map((s) => ({
-				stepNumber: s.row.stepNumber,
-				address: s.row.address,
-				printedNumber: s.row.printedNumber,
-				title: s.row.title,
-				body: s.publishable,
-			})),
-		),
-		map: null,
-		sections: sectionLabels(sections.map((s) => s.row)),
-	}
+	// own citations first) and snapshotted over those alone (export/draft-export.ts).
+	const { sections, derived, cited } = draftExport(
+		await resolveSections(lc, document.id),
+		document.kind,
+	)
 	// The file prints the document's citation style (V-8), as the page and the edition do.
 	Object.assign(
 		derived,
@@ -127,11 +100,19 @@ const serve = async ({
 		return response.ok ? new Uint8Array(await response.arrayBuffer()) : null
 	}
 
-	// The template the file is written onto: the document's, else its kind's.
+	// The template the file is written onto: the document's, else its kind's; for a pathway
+	// drafted in Word, its own Word file with the template behind it (decisions 181, 187).
 	const template =
 		TEMPLATES.find((t) => t.templateId === document.templateId) ??
 		TEMPLATES.find((t) => t.kind === document.audience)
 	if (!template) return plain(500, `No template for a ${document.audience} document.`)
+	const templateBase = await openTemplate(templateFile(template.key))
+	const ownFile = document.wordFile ? await env.FILES.get(document.wordFile) : null
+	if (document.wordFile && !ownFile)
+		return plain(500, `The Word file ${document.title} was drafted in is not in the store.`)
+	const base = ownFile
+		? withFallback(await openTemplate(new Uint8Array(await ownFile.arrayBuffer())), templateBase)
+		: templateBase
 
 	const file = await draftDocx({
 		title: document.title,
@@ -139,26 +120,12 @@ const serve = async ({
 		exportedAt: Date.now(),
 		exportedBy: user?.name || user?.email || 'a member',
 		origin: lc.origin,
-		sections: sections.map((s) => ({
-			depth: depthOf(s.row.id),
-			level: s.row.headingLevel,
-			printedNumber: s.row.printedNumber,
-			title: s.row.title ?? s.row.address,
-			titleCitations: s.row.titleCitations ?? [],
-			// A template exports as Word prints it, its notes where they stood (decision
-			// 177); a pathway's draft carries none.
-			body:
-				document.kind === 'core' && s.publishable && s.notes.length > 0
-					? withNotes(s.publishable, s.notes)
-					: s.publishable,
-			address: s.row.address,
-			source: s.row.source,
-			icon: s.row.icon,
-		})),
+		sections,
 		derived,
 		references,
 		loadImage,
-		template: await openTemplate(templateFile(template.key)),
+		template: base,
+		guide: template.guide ? await openTemplate(templateFile(template.guide.key)) : null,
 		templateFigures: mediaUrl(template.key, ''),
 	})
 	return new Response(file, {

@@ -763,6 +763,36 @@ PDFs. Where a decision below changes an earlier one, the earlier entry says so.
        content this pathway changed (its own copies, additions, blocks left out); ● the
        pathway's own (the template hands it over, or the team added it). ◔ is gone.
      - The publish gate reads every live section of a pathway as it will publish.
+187. WHAT A PATHWAY'S DRAFTERS WROTE IS KEPT AS THEY SET IT (owner, 2026-11-06; amends 181,
+     183, 185, V-4; T-6). Owner: "The CMS has to reflect how people edit"; "the people who
+     updated that document are … medical professionals. You had better not … do anything
+     that adds, removes, shifts, reorders, restyles, appends, hides, or merges anything that
+     they wrote." The pathway round trip (T-6: read the redraft, seed it, export it, read the
+     export) is the test: nothing the drafters wrote may differ.
+     - THEIR CITATIONS. A name they typed for a comment's reference ("(Ball et al. 2022;
+       Mowat et al. 2021)") is a citation of it in place of the name alone, printing the
+       name as typed, their parentheses and "; " their text, numbered by no one; their
+       lettered list (older people's Appendix F, a–gg) stays where they set it, each raised
+       letter a citation printing its letter. Both stay structured references (V-4, V-8);
+       the template's own endnotes stay numbered endnotes.
+     - THEIR WORDS. A cross-reference they typed ("6.9 Advance Care Planning (Pathway
+       step)") keeps their words, linked; only the template's own words print a section as
+       it stands (174). A resource entry keeps what Word set between its title and its words
+       (": ", " – ") and any note it cannot act on ("<hyperlink to resource section>"); its
+       address is its title's own link or its note's, never a link elsewhere in its words.
+     - THEIR STRUCTURE. Layers record a core container the redraft lays out in other rows
+       (`sources`: a box whose instruction row they replaced with five rows of their own)
+       and one whose frame they removed, keeping what it held (`unwrapped`: a developer box
+       whose pen row and frame they deleted). A one-cell row they wrote text and then
+       subsections into keeps its frame round the text.
+     - THEIR FILE. A pathway drafted in Word exports onto that Word file
+       (`documents.word_file`), the template behind it, so each block is written with its
+       own paragraph, row, style and numbering (181); a block a pathway wrote takes no
+       direct formatting from the template's paragraph. Word ids are one file's own: a
+       lookup by Word id is always within the file it names (the QRG part is its guide's).
+     - Found and fixed on the way: 1.1, 2.3 and 3.2 of colorectal hidden as dropped (the
+       QRG part's sections of the same Word ids stood for them); the redraft's own heading
+       words and Word ids not taken; a redraft endnote taken for core's by its words alone.
 - Process (owner, 2026-11-05): Cancer Australia responds to the implementation, not to a
   list of proposals.
 

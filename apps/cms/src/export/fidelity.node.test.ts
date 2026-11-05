@@ -103,7 +103,8 @@ describe('the round trip’s comparison', () => {
 				'456B4882 style',
 				'20C4F990 missing',
 				'6A522390 row',
-				'endnote 1 endnote',
+				// By its Word id, never its number.
+				'endnote 721C8CEA endnote',
 			]),
 		)
 		// Nothing else: the planted differences alone (and the order of nothing changed).

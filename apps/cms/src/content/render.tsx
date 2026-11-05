@@ -37,7 +37,13 @@ import {
 } from './blocks.tsx'
 import { type DerivedView, emptyDerived } from './derived.ts'
 import type { SectionNote } from './notes.ts'
-import { boxAttrsOf, guidanceAttrsOf, type JsonMark, type JsonNode } from './schema.ts'
+import {
+	boxAttrsOf,
+	citationAsSet,
+	guidanceAttrsOf,
+	type JsonMark,
+	type JsonNode,
+} from './schema.ts'
 // The body's own styles travel with the renderer: a page that renders a body (the
 // review page, the hub) gets them without mounting an editor. The list sheet is the
 // one the editor uses (prosekit's, which draws the bullet itself), never the flat-list
@@ -354,6 +360,8 @@ export function Inline(props: { nodes: JsonNode[] }) {
 							referenceId={str(node.attrs?.referenceId)}
 							joined={props.nodes[i() - 1]?.type === 'citation'}
 							closes={props.nodes[i() + 1]?.type !== 'citation'}
+							asSet={citationAsSet(node.attrs)}
+							lettered={!!node.attrs?.letter}
 						/>
 					</Match>
 					<Match when={node.type === 'sectionRef'}>

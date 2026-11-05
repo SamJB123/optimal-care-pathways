@@ -27,4 +27,22 @@ describe('the templates built into the worker', () => {
 			expect((await openTemplate(built)).paragraphs.size, template.key).toBeGreaterThan(500)
 		}
 	})
+
+	it('carries each quick reference guide’s too, which the QRG part is written with', async () => {
+		for (const { guide } of TEMPLATES) {
+			if (!guide) continue
+			const file = join(
+				import.meta.dirname,
+				'..',
+				'..',
+				'template',
+				TEMPLATE_ISSUE,
+				'source',
+				guide.sourceFile,
+			)
+			const built = templateFile(guide.key)
+			expect(Buffer.from(built).equals(readFileSync(file)), guide.key).toBe(true)
+			expect((await openTemplate(built)).paragraphs.size, guide.key).toBeGreaterThan(100)
+		}
+	})
 })

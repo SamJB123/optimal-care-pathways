@@ -333,8 +333,20 @@ export async function referencesFor(
 	const rows = await inGroups(ids, (group) =>
 		d.select().from(schema.references).where(inArray(schema.references.id, group)),
 	)
+	return numberedReferences(numbers, rows)
+}
+
+/** The references `numbers` cites, in the order it numbers them, from their rows. Pure: the
+ *  round trip lists a seed's references as the route lists the database's. */
+export function numberedReferences(
+	numbers: Readonly<Record<string, number>>,
+	rows: readonly Pick<
+		typeof schema.references.$inferSelect,
+		'id' | 'citation' | 'url' | 'citationJson' | 'source' | 'author' | 'year' | 'suffix'
+	>[],
+): NumberedReference[] {
 	const byId = new Map(rows.map((r) => [r.id, r]))
-	return ids
+	return Object.keys(numbers)
 		.map((id) => ({ id, number: numbers[id] ?? 0, row: byId.get(id) }))
 		.sort((a, b) => a.number - b.number)
 		.map(({ id, number, row }) => ({

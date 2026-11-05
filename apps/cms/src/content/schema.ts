@@ -147,6 +147,9 @@ export interface ResourceAttrs {
 	 *  ("Guide to Best Cancer Care for people with [cancer type]"), and publishing waits for
 	 *  it (decision 178). */
 	urlSlot?: boolean
+	/** What Word set between the title and its words (": ", " – ", " "), or after a title
+	 *  alone ("."), exactly as written (decision 187): printed after the title. */
+	afterTitle?: string
 }
 
 export interface PathwayLinkAttrs {
@@ -166,11 +169,24 @@ export interface GuidanceAttrs {
 
 export interface CitationAttrs {
 	referenceId: string
-	/** The words a redraft typed for it, author-date ("Cancer Australia 2020b"), kept as
-	 *  they were (decision 185): what the author-date style prints. Null for one Word
-	 *  numbered itself. */
+	/** The name a redraft's drafters typed for it, author-date ("Cancer Australia 2020b"),
+	 *  kept as they typed it (decision 185): it prints those words, wherever the document is
+	 *  read, in their own parentheses (text around it), and takes no number (decision 187).
+	 *  Null for one Word numbered itself. */
 	authorDate: string | null
+	/** The letter its drafters raised for it, citing a lettered list of their own (V-4:
+	 *  Appendix F's a–gg): it prints that letter and takes no number (decision 187). */
+	letter: string | null
 }
+
+/** A citation its drafters typed or lettered themselves: printed as they set it, numbered by
+ *  no one (decision 187). */
+export const citationAsSet = (attrs: Record<string, unknown> | undefined): string | null =>
+	typeof attrs?.authorDate === 'string' && attrs.authorDate !== ''
+		? attrs.authorDate
+		: typeof attrs?.letter === 'string' && attrs.letter !== ''
+			? attrs.letter
+			: null
 
 export interface PlaceholderAttrs {
 	label: string
@@ -378,6 +394,7 @@ const defineResource = () =>
 			title: { default: '', validate: 'string' },
 			url: { default: '', validate: 'string' },
 			urlSlot: { default: false, validate: 'boolean' },
+			afterTitle: { default: '', validate: 'string' },
 		},
 		parseDOM: [
 			{
@@ -386,12 +403,14 @@ const defineResource = () =>
 					title: attr(element, 'data-title'),
 					url: attr(element, 'data-url'),
 					urlSlot: element.hasAttribute('data-url-slot'),
+					afterTitle: attr(element, 'data-after-title'),
 				}),
 			},
 		],
 		toDOM: (node) => {
 			const title = String(node.attrs.title)
 			const url = String(node.attrs.url)
+			const after = String(node.attrs.afterTitle ?? '')
 			return [
 				'li',
 				{
@@ -399,10 +418,12 @@ const defineResource = () =>
 					'data-title': title,
 					'data-url': url,
 					...(node.attrs.urlSlot === true ? { 'data-url-slot': '' } : {}),
+					...(after ? { 'data-after-title': after } : {}),
 				},
 				url === ''
 					? ['span', { class: 'ocp-resource-title' }, title]
 					: ['a', { class: 'ocp-resource-title', href: url }, title],
+				...(after ? [['span', { class: 'ocp-resource-after' }, after] as const] : []),
 				['div', { class: 'ocp-resource-body' }, 0],
 			]
 		},
@@ -549,6 +570,7 @@ const defineCitation = () =>
 		attrs: {
 			referenceId: { validate: 'string' },
 			authorDate: { default: null, validate: 'string|null' },
+			letter: { default: null, validate: 'string|null' },
 		},
 		parseDOM: [
 			{
@@ -556,6 +578,7 @@ const defineCitation = () =>
 				getAttrs: (element) => ({
 					referenceId: attr(element, 'data-reference-id'),
 					authorDate: element.getAttribute('data-author-date'),
+					letter: element.getAttribute('data-letter'),
 				}),
 			},
 		],
@@ -565,6 +588,7 @@ const defineCitation = () =>
 				'data-ocp': 'citation',
 				'data-reference-id': String(node.attrs.referenceId),
 				...(node.attrs.authorDate ? { 'data-author-date': String(node.attrs.authorDate) } : {}),
+				...(node.attrs.letter ? { 'data-letter': String(node.attrs.letter) } : {}),
 			},
 		],
 	})
@@ -1123,7 +1147,15 @@ function jsonAttr(value: unknown, where: string): JsonAttr {
 }
 
 /** Attributes a node writes only when set. */
-const OMITTED_WHEN_NULL = new Set(['blockId', 'source', 'layer', 'content', 'authorDate', 'by'])
+const OMITTED_WHEN_NULL = new Set([
+	'blockId',
+	'source',
+	'layer',
+	'content',
+	'authorDate',
+	'letter',
+	'by',
+])
 
 function jsonAttrs(
 	attrs: Readonly<Record<string, unknown>>,
@@ -1131,10 +1163,14 @@ function jsonAttrs(
 ): Record<string, JsonAttr> | undefined {
 	// A block without an id, a source or a layer writes none of them, a note without its
 	// Word-set words no `content`, a citation Word numbered itself no `authorDate`, a review
-	// mark whose author is not known no `by`, and an entry whose address is not a slot no
-	// `urlSlot`, so bodies read as they did before.
+	// mark whose author is not known no `by`, an entry whose address is not a slot no
+	// `urlSlot` and one with nothing after its title no `afterTitle`, so bodies read as they
+	// did before.
 	const entries = Object.entries(attrs).filter(
-		([k, v]) => !(OMITTED_WHEN_NULL.has(k) && v === null) && !(k === 'urlSlot' && v !== true),
+		([k, v]) =>
+			!(OMITTED_WHEN_NULL.has(k) && v === null) &&
+			!(k === 'urlSlot' && v !== true) &&
+			!(k === 'afterTitle' && v === ''),
 	)
 	return entries.length === 0
 		? undefined

@@ -37,7 +37,7 @@ import type { HyperlinkTargets } from '#/template/extract/hyperlinks.ts'
 import { type MappedTemplate, mapTemplate } from '#/template/extract/map-to-content.ts'
 import type { Block as ExtractedBlock, ExtractedDocument } from '#/template/extract/model.ts'
 import type { SectionRow as CoreSectionRow } from '#/template/rows.ts'
-import { mediaUrl, QRG_PART, type TemplateInfo } from '#/template/templates.ts'
+import { inQrgPart, mediaUrl, type TemplateInfo } from '#/template/templates.ts'
 import { redraftCorrections } from './corrections.ts'
 import type { DocxComment } from './docx-comments.ts'
 import { type Audience, audiencesOf, LEGENDS, legendComment } from './legends.ts'
@@ -63,6 +63,9 @@ export interface DocxImportInput {
 	draft: LegacyImport
 	id: (kind: string, key: string) => string
 	hyperlinks?: HyperlinkTargets
+	/** The template's own model, as the core was mapped from: which of the redraft's
+	 *  paragraphs are still the template's words, and which its drafters' (decision 187). */
+	templateModel: ExtractedDocument
 }
 
 export interface DocxImportReport {
@@ -317,22 +320,49 @@ export function importDocx(input: DocxImportInput): DocxImport {
 		// Its instructions are the template's, in the template's colour (176 addendum).
 		instruction: core.instruction,
 		...(input.hyperlinks ? { hyperlinks: input.hyperlinks } : {}),
+		// Its drafters' words kept as they typed them (decision 187).
+		templateModel: input.templateModel,
 	})
 
-	// ---- references: core's where the words are core's -------------------------------
-	const coreRefByWords = new Map(core.references.map((r) => [citationKey(r.citation), r.id]))
+	// ---- the template's own file --------------------------------------------------------
+	// The redraft is the template's Word file revised: its Word ids are that file's, so they
+	// are looked up among the core sections read from that file and the references they cite,
+	// never the QRG part's, read from the guide's own file, which reuses some of the same ids
+	// (`inQrgPart`). Keyed across both, the guide's section of a shared id stood for the
+	// template's, and the redraft's own section was hidden as dropped.
+	const fileSections = core.sections.filter((s) => !inQrgPart(s.address))
+	const fileRefs = new Set<string>()
+	for (const s of fileSections) {
+		for (const ref of s.titleCitations) fileRefs.add(ref)
+		walkNodes(s.bodyJson, (n) => {
+			if (n.type === 'citation' && typeof n.attrs?.referenceId === 'string')
+				fileRefs.add(n.attrs.referenceId)
+		})
+	}
+
+	// ---- references: core's by provenance ------------------------------------------------
+	// A redraft endnote is core's reference where its Word paragraph is the template's endnote
+	// (181, 175) and its words are unchanged. Never by its words alone: the template writes an
+	// endnote for every citation, its words repeated (the Principles' Sayani A. twice, Hart NH
+	// five times), and each is a reference of its own, numbered as Word numbers it. An endnote
+	// Word made afresh (a sentence retyped, its citation with it) is the pathway's.
+	const coreRefBySource = new Map(
+		core.references.flatMap((r) =>
+			r.source && fileRefs.has(r.id) ? [[r.source, r] as const] : [],
+		),
+	)
 	const rename = new Map<string, string>()
 	const pathwayRefs: ReferenceInsert[] = []
 	for (const r of mapped.references) {
-		const coreId = coreRefByWords.get(citationKey(r.citation))
-		if (coreId) rename.set(r.id, coreId)
+		const own = r.source ? coreRefBySource.get(r.source) : undefined
+		if (own && citationKey(own.citation) === citationKey(r.citation)) rename.set(r.id, own.id)
 		else pathwayRefs.push({ ...r, documentId: draft.document.id })
 	}
 
 	// ---- identity by provenance ---------------------------------------------------------
 	const coreBySource = new Map<string, CoreBlock>()
 	const coreById = new Map<string, JsonNode>()
-	for (const s of core.sections)
+	for (const s of fileSections)
 		walkNodes(rowSourced(s.bodyJson), (n) => {
 			const source = sourceOf(n)
 			const blockId = idOf(n)
@@ -346,7 +376,7 @@ export function importDocx(input: DocxImportInput): DocxImport {
 		})
 	// ---- sections: the redraft's matched to core's --------------------------------------
 	const coreBySectionSource = new Map(
-		core.sections.flatMap((s) => (s.source ? [[s.source, s] as const] : [])),
+		fileSections.flatMap((s) => (s.source ? [[s.source, s] as const] : [])),
 	)
 	// By the heading's Word id only, or by the redraft's corrections where it replaced the
 	// heading paragraph; never by a name or a number.
@@ -630,15 +660,27 @@ export function importDocx(input: DocxImportInput): DocxImport {
 				: `"${label}" in ${slug} is typed as a citation no comment gives a reference for; decide it in corrections.ts (names)`,
 		)
 	}
+	// Each typed name becomes its citation, in place of its own words only: the parentheses,
+	// the "; " between names and the spaces stay the drafters' text, and the citation prints
+	// the name as typed (decision 187). Nothing they typed is restyled or renumbered.
 	const citationsIn = new Map<string, { from: number; to: number; nodes: JsonNode[] }[]>()
 	for (const m of markers.values()) {
-		const nodes: JsonNode[] = []
 		const refs = new Set<string>()
-		for (const n of m.names)
-			for (const referenceId of refsOfName(n.label, n.comments)) {
-				refs.add(referenceId)
-				nodes.push({ type: 'citation', attrs: { referenceId, authorDate: n.label } })
-			}
+		const places: { from: number; to: number; nodes: JsonNode[] }[] = []
+		for (const n of m.names) {
+			const named = refsOfName(n.label, n.comments)
+			if (named.length !== 1)
+				throw new Error(
+					`"${n.label}" in ${slug} names ${named.length} references; one typed name is one citation: decide it in corrections.ts (names)`,
+				)
+			const [referenceId] = named as [string]
+			refs.add(referenceId)
+			places.push({
+				from: n.from,
+				to: n.to,
+				nodes: [{ type: 'citation', attrs: { referenceId, authorDate: n.label } }],
+			})
+		}
 		// The comments just before it give what it cites, and nothing else.
 		for (const comment of m.before)
 			for (const ref of refsOf.get(comment) ?? [])
@@ -646,12 +688,9 @@ export function importDocx(input: DocxImportInput): DocxImport {
 					throw new Error(
 						`comment ${comment} of ${slug} gives a reference the citation after it does not name`,
 					)
-		commentReferences.cited += nodes.length
-		if (coreIdSet.has(m.blockId)) commentReferences.citedOnCoreText += nodes.length
-		citationsIn.set(m.blockId, [
-			...(citationsIn.get(m.blockId) ?? []),
-			{ from: m.from, to: m.to, nodes },
-		])
+		commentReferences.cited += places.length
+		if (coreIdSet.has(m.blockId)) commentReferences.citedOnCoreText += places.length
+		citationsIn.set(m.blockId, [...(citationsIn.get(m.blockId) ?? []), ...places])
 	}
 	commentReferences.markers = markers.size
 	commentReferences.names = namesResolved
@@ -671,8 +710,8 @@ export function importDocx(input: DocxImportInput): DocxImport {
 	// ---- lettered references (V-4) -------------------------------------------------------
 	// A list the correction list names as a table's own references: Word letters its items
 	// (its numbering's lowerLetter, the item's printed label), the table's raised letters cite
-	// them. Each item becomes a reference of the pathway's, each raised letter in the same
-	// section a citation of it, and the list leaves the text: the References list holds it.
+	// them. Each item becomes a reference of the pathway's and each raised letter in the same
+	// section a citation of it, printing its letter; the list stays where the drafters set it.
 	const lettered = { lists: 0, references: 0, citations: 0, unconverted: [] as string[] }
 	const allBlocks = (blocks: readonly ExtractedBlock[]): ExtractedBlock[] =>
 		blocks.flatMap((b) =>
@@ -727,7 +766,7 @@ export function importDocx(input: DocxImportInput): DocxImport {
 			lettered.references++
 		}
 		lettered.lists++
-		// The section that holds the list: its raised letters cite it, and the list goes.
+		// The section that holds the list: its raised letters cite it.
 		const holder = [...bodies].find(([, body]) => {
 			let found = false
 			walkNodes(body, (n) => {
@@ -737,24 +776,29 @@ export function importDocx(input: DocxImportInput): DocxImport {
 		})
 		if (!holder) throw new Error(`the lettered references at ${firstItem} landed in no section`)
 		const RAISED = /^[a-z]{1,2}(?:,[a-z]{1,2})*$/
+		// The list stays where its drafters set it, lettered as they lettered it; each raised
+		// letter is its citation, printing the letter (decision 187), the commas between letters
+		// the drafters' raised text as typed.
 		const cited = (node: JsonNode): JsonNode[] => {
-			if (node.type === 'list' && itemSources.has(sourceOf(node.content?.[0] ?? node) ?? ''))
-				return []
 			if (!node.content) return [node]
 			const content = node.content.flatMap((child): JsonNode[] => {
 				const raised = child.marks?.some((m) => m.type === 'superscript')
-				const text = child.text?.trim() ?? ''
+				const raw = child.text ?? ''
+				const text = raw.trim()
 				if (child.type !== 'text' || !raised) return cited(child)
 				if (!RAISED.test(text) || !text.split(',').every((l) => byLetter.has(l))) {
 					lettered.unconverted.push(text)
 					return [child]
 				}
-				const letters = text.split(',')
-				lettered.citations += letters.length
-				return letters.map((l) => ({
-					type: 'citation',
-					attrs: { referenceId: byLetter.get(l) ?? '' },
-				}))
+				return raw
+					.split(/([a-z]{1,2})/)
+					.filter((piece) => piece !== '')
+					.map((piece): JsonNode => {
+						const referenceId = byLetter.get(piece)
+						if (!referenceId) return { ...child, text: piece }
+						lettered.citations++
+						return { type: 'citation', attrs: { referenceId, letter: piece } }
+					})
 			})
 			return [{ ...node, content }]
 		}
@@ -818,10 +862,11 @@ export function importDocx(input: DocxImportInput): DocxImport {
 	const sections: SectionInsert[] = []
 	const full = new Map<string, JsonNode>()
 	const movedTo = new Map<string, string>()
+	const redraftById = new Map(mapped.sections.map((s) => [s.id, s]))
 	for (const row of draft.sections) {
 		// The guide is not in the redraft: a pathway's guide is a Word file of its own. Its part
 		// stands as the migration placed the published edition's guide into it (Q-1, Q-3).
-		if (row.address === QRG_PART.address || row.address.startsWith(`${QRG_PART.address}/`)) {
+		if (inQrgPart(row.address)) {
 			sections.push(row)
 			continue
 		}
@@ -842,7 +887,10 @@ export function importDocx(input: DocxImportInput): DocxImport {
 		}
 		// Where the template hands the section to the pathway to write, the redraft's words are
 		// its fills; in shared core content a changed block is its own copy (decision 186).
-		const { layers } = layersFromFull(body, coreRow.bodyJson, subject, {
+		// Against core with its rows' Word ids as the redraft's are read (`rowSourced`): a
+		// container laid out in other rows than core's is recorded (`Layers.sources`), one in
+		// the same rows is not.
+		const { layers } = layersFromFull(body, rowSourced(coreRow.bodyJson), subject, {
 			scaffold: coreRow.pathwayOwnership === 'owned',
 		})
 		full.set(row.id, body)
@@ -868,8 +916,16 @@ export function importDocx(input: DocxImportInput): DocxImport {
 					`${row.address} (${mode}): ${error instanceof Error ? error.message.slice(0, 120) : error}`,
 				)
 			}
+		// The section as the redraft heads it: its heading's Word paragraph (T-10), and its
+		// words, number and level as drafted ("2nd edition", where the printed edition said
+		// "Second edition").
+		const heading = redraftId ? redraftById.get(redraftId) : undefined
 		sections.push({
 			...row,
+			source: heading?.source ?? null,
+			title: heading?.title ?? row.title,
+			printedNumber: heading ? heading.printedNumber : row.printedNumber,
+			headingLevel: heading?.headingLevel ?? row.headingLevel,
 			layersJson: hasLayers(layers) ? layers : null,
 			hidden: false,
 			migrationNote: null,
@@ -877,7 +933,6 @@ export function importDocx(input: DocxImportInput): DocxImport {
 	}
 	// Sections the redraft added: the pathway's own, under the section they sit in.
 	const placed = new Map(sections.map((s) => [s.address, s]))
-	const redraftById = new Map(mapped.sections.map((s) => [s.id, s]))
 	const draftRowOfRedraft = (redraftId: string | null): SectionInsert | undefined => {
 		let at = redraftId ? redraftById.get(redraftId) : undefined
 		while (at) {
@@ -903,7 +958,8 @@ export function importDocx(input: DocxImportInput): DocxImport {
 			address,
 			key: null,
 			canonical: false,
-			printedNumber: null,
+			source: r.source,
+			printedNumber: r.printedNumber,
 			title: r.title,
 			headingLevel: r.headingLevel,
 			orderIndex: r.orderIndex,

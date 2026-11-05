@@ -619,11 +619,14 @@ function sentenceOf(flat: string, start: number, end: number): string {
 	return `${from > 0 ? '…' : ''}${clean(flat.slice(from, to)).trim()}${to < flat.length ? '…' : ''}`
 }
 
-/** Resolve the notes in one textblock's inline content. */
+/** Resolve the notes in one textblock's inline content. `typed`: the words are a pathway's
+ *  drafters' own, kept as they typed them: a cross-reference links them, never printing the
+ *  section as it stands in their place (decision 187). */
 function resolveInline(
 	nodes: JsonNode[],
 	context: Context,
 	found: HyperlinkOccurrence[],
+	typed = false,
 ): JsonNode[] {
 	const items = itemsOf(nodes)
 	const flat = flatOf(items)
@@ -642,9 +645,10 @@ function resolveInline(
 		if (resolution.outcome === 'resolved') {
 			for (const [s, e] of strip ?? []) cut.push({ start: from + s, end: from + e })
 			const wordsEnd = from + end
-			// A cross-reference's number (and title) become the derived atom; any other
-			// target marks the words.
-			if (ref) replaced.push({ start: from + ref.start, end: from + ref.end, atom: ref.atom })
+			// A cross-reference's number (and title) become the derived atom (in the template's
+			// own words); any other target, and any drafter's words, marks the words.
+			if (ref && !typed)
+				replaced.push({ start: from + ref.start, end: from + ref.end, atom: ref.atom })
 			else marked.push({ start: from + start, end: wordsEnd, mark: markOf(resolution.target) })
 			// The note goes with the space before it; so does a "<Link to Principle>" note
 			// between the words and it. Punctuation after the words stays ("Care. <…>").
@@ -677,6 +681,9 @@ export function resolveHyperlinks(
 	doc: ShowingDocument,
 	targets: HyperlinkTargets,
 	noted: (node: JsonNode) => boolean = () => false,
+	/** For a pathway's Word file: whether a textblock's words are its drafters' own (not the
+	 *  template's paragraph as the template has it), kept as typed. */
+	typed: (node: JsonNode) => boolean = () => false,
 ): { body: JsonNode; found: HyperlinkOccurrence[] } {
 	const context: Context = { doc, targets }
 	const found: HyperlinkOccurrence[] = []
@@ -707,7 +714,7 @@ export function resolveHyperlinks(
 		const content = next.content
 		if (!content) return next
 		if (content.some((c) => c.type === 'text'))
-			return { ...next, content: resolveInline(content, context, found) }
+			return { ...next, content: resolveInline(content, context, found, typed(next)) }
 		return { ...next, content: content.map(visit) }
 	}
 	return { body: visit(body), found }

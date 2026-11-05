@@ -1,0 +1,1 @@
+ALTER TABLE `documents` ADD `word_file` text;

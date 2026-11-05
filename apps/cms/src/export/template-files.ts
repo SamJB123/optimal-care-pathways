@@ -11,12 +11,17 @@
 import cancer from '../../template/2026-10/source/cancer-template.docx?url&inline'
 import population from '../../template/2026-10/source/population-template.docx?url&inline'
 import principles from '../../template/2026-10/source/principles.docx?url&inline'
+import cancerGuide from '../../template/2026-10/source/qrg-cancer-template.docx?url&inline'
+import populationGuide from '../../template/2026-10/source/qrg-population-template.docx?url&inline'
 
-/** Each template's Word file as its `data:` URL, by template key (templates.ts). */
+/** Each template's Word file as its `data:` URL, by template key (templates.ts), its quick
+ *  reference guide's too: the QRG part is written with the guide's own paragraphs (Q-1). */
 const FILES: Readonly<Record<string, string>> = {
 	'cancer-template': cancer,
 	'population-template': population,
 	principles,
+	'qrg-cancer-template': cancerGuide,
+	'qrg-population-template': populationGuide,
 }
 
 /** A template's Word file's bytes, by its key. */

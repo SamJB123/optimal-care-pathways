@@ -17,7 +17,7 @@ import { type MappedTemplate, mapCoreDocument } from '../template/extract/map-to
 import type { ExtractedDocument } from '../template/extract/model.ts'
 import { readDocx } from '../template/extract/read-docx.ts'
 import { TEMPLATE_ISSUE, templateByKey } from '../template/templates.ts'
-import { redraftReadOptions } from './corrections.ts'
+import { redraftCorrections, redraftReadOptions } from './corrections.ts'
 import { type DocxComment, readDocxComments } from './docx-comments.ts'
 import { type DocxImport, importDocx } from './import-docx.ts'
 import { audiencesOf, LEGENDS, legendComment } from './legends.ts'
@@ -63,6 +63,7 @@ function importRedraft(r: Redraft): {
 	comments: DocxComment[]
 	imported: DocxImport
 	core: MappedTemplate
+	redraft: ExtractedDocument
 } {
 	const template = templateByKey(r.templateKey)
 	const extracted = (key: string) =>
@@ -99,8 +100,34 @@ function importRedraft(r: Redraft): {
 		core,
 		draft,
 		id: deterministicId,
+		templateModel: extracted(r.templateKey),
 	})
-	return { comments, imported, core }
+	return { comments, imported, core, redraft: redraft.model }
+}
+
+/** The sections hidden as dropped whose heading the redraft still has (by its Word id, or the
+ *  one its corrections retyped): a section of the draft lost whole. Every hidden section's
+ *  words are out of `lostWords`'s sight, so this is what stands for them. */
+function hiddenButDrafted(
+	imported: DocxImport,
+	core: MappedTemplate,
+	redraft: ExtractedDocument,
+	slug: string,
+): string[] {
+	const headings = new Set<string>()
+	const visit = (sections: ExtractedDocument['sections']) => {
+		for (const s of sections) {
+			if (s.paraId) headings.add(redraftCorrections(slug).sections[s.paraId]?.core ?? s.paraId)
+			visit(s.children)
+		}
+	}
+	visit(redraft.sections)
+	return imported.sections
+		.filter((s) => s.hidden)
+		.flatMap((s) => {
+			const source = core.sections.find((c) => c.id === s.coreSectionId)?.source
+			return source && headings.has(source) ? [`${s.address} (${source})`] : []
+		})
 }
 
 /** Every block of Word's text that does not read in the CMS with its words (the subject
@@ -142,12 +169,17 @@ function lostWords(imported: DocxImport, core: MappedTemplate, subject: string):
 describe.skipIf(!present(OLDER_PEOPLE))('the older people redraft, imported from Word', () => {
 	let imported: DocxImport
 	let core: MappedTemplate
+	let redraft: ExtractedDocument
 	beforeAll(() => {
-		;({ imported, core } = importRedraft(OLDER_PEOPLE))
+		;({ imported, core, redraft } = importRedraft(OLDER_PEOPLE))
 	}, 120_000)
 
 	it('opens and reads every section: its layers over core are valid bodies', () => {
 		expect(imported.report.sections.invalid).toEqual([])
+	})
+
+	it('hides only the template sections the redraft does not have', () => {
+		expect(hiddenButDrafted(imported, core, redraft, OLDER_PEOPLE.slug)).toEqual([])
 	})
 
 	it('is lossless: every drafted word of every section reads in the CMS as Word has it', () => {
@@ -169,7 +201,7 @@ describe.skipIf(!present(OLDER_PEOPLE))('the older people redraft, imported from
 		expect(r.names).toEqual({ byComment: 198, bySameName: 10, byCorrection: 3 })
 	})
 
-	it('turns Appendix F’s lettered list into references, and its raised letters into citations (V-4)', () => {
+	it('makes Appendix F’s lettered list references, its raised letters citations, all as the drafters set them (V-4, 187)', () => {
 		// a–gg: 33 references, each cited once by the table's raised letters ("a,b" two at once);
 		// no raised text in the section is left unread.
 		expect(imported.report.lettered).toEqual({
@@ -180,16 +212,19 @@ describe.skipIf(!present(OLDER_PEOPLE))('the older people redraft, imported from
 		})
 		const podsiadlo = imported.references.find((r) => r.citation.startsWith('Podsiadlo D'))
 		expect(podsiadlo?.citation).toContain('The timed ‘Up & Go’')
-		// The list has left the text; the table cites its references.
+		// The list stays where its drafters set it; each raised letter cites its item and prints
+		// the letter, the commas between letters their raised text.
 		let listed = false
-		let cites = 0
+		const letters: string[] = []
 		for (const body of imported.full.values())
 			walkNodes(body, (n) => {
 				if (n.attrs?.source === '7C30555F') listed = true
-				if (n.type === 'citation' && n.attrs?.referenceId === podsiadlo?.id) cites++
+				if (n.type === 'citation' && n.attrs?.referenceId === podsiadlo?.id)
+					letters.push(String(n.attrs?.letter))
 			})
-		expect(listed).toBe(false)
-		expect(cites).toBe(1)
+		expect(listed).toBe(true)
+		expect(letters).toHaveLength(1)
+		expect(letters[0]).toMatch(/^[a-z]{1,2}$/)
 	})
 
 	it('joins the retyped Pharmacogenetics heading to core’s section by its correction', () => {
@@ -203,14 +238,21 @@ describe.skipIf(!present(COLORECTAL))('the colorectal redraft, imported from Wor
 	let comments: DocxComment[]
 	let imported: DocxImport
 	let core: MappedTemplate
+	let redraft: ExtractedDocument
 	beforeAll(() => {
-		;({ comments, imported, core } = importRedraft(COLORECTAL))
+		;({ comments, imported, core, redraft } = importRedraft(COLORECTAL))
 	}, 120_000)
 
 	it('opens and reads every section: its layers over core are valid bodies', () => {
 		expect(imported.report.sections.invalid).toEqual([])
 		expect(imported.report.sections.layered).toBeGreaterThan(0)
 		expect(imported.report.sections.asCore).toBeGreaterThan(0)
+	})
+
+	it('hides only the template sections the redraft does not have', () => {
+		// 1.1, 2.3 and 3.2 were hidden while the QRG part's sections of the same Word ids
+		// stood for them (inQrgPart).
+		expect(hiddenButDrafted(imported, core, redraft, COLORECTAL.slug)).toEqual([])
 	})
 
 	it('gives core’s blocks core’s ids by provenance, so most of the redraft reads as core', () => {
@@ -278,16 +320,19 @@ describe.skipIf(!present(COLORECTAL))('the colorectal redraft, imported from Wor
 		expect(r.cited).toBe(22)
 		// The two names after "distress", whose comments sit on the word before them.
 		expect(r.names).toEqual({ byComment: 20, bySameName: 0, byCorrection: 2 })
-		// "… in 2020 (Cancer Australia 2020b)." reads "… in 2020¹²." and the citation keeps
-		// the drafters' words.
+		// "… in 2020 (Cancer Australia 2020b)." still reads so (decision 187): the name is the
+		// citation, printing the drafters' words; the parentheses round it are their text.
 		let paragraph: JsonNode | undefined
 		for (const body of imported.full.values())
 			walkNodes(body, (n) => {
 				if (n.attrs?.source === '4FB6BC1E') paragraph = n
 			})
-		const words = (paragraph?.content ?? []).map((n) => n.text ?? '').join('')
-		expect(words).toContain('the fourth most commonly diagnosed cancer in 2020.')
-		expect(words).not.toContain('(Cancer Australia 2020b)')
+		const printed = (paragraph?.content ?? [])
+			.map((n) => (n.type === 'citation' ? String(n.attrs?.authorDate) : (n.text ?? '')))
+			.join('')
+		expect(printed).toContain(
+			'the fourth most commonly diagnosed cancer in 2020 (Cancer Australia 2020b).',
+		)
 		expect(paragraph?.content?.find((n) => n.type === 'citation')?.attrs?.authorDate).toBe(
 			'Cancer Australia 2020b',
 		)
