@@ -381,6 +381,32 @@ export const ROUND_TRIP_EXCEPTIONS: readonly RoundTripException[] = [
 	// and its words is compared against the bold space Word set after the note.
 	...each('principles', '178', LINK_NOTE, ['format: bold'], '21F22F95'),
 
+	// ---- the quick reference guides, each its own Word file (Q-1) -------------------------
+	...each(
+		'qrg-cancer-template',
+		'178',
+		LINK_NOTE,
+		['format: character style', 'format: colour', 'format: link', 'text'],
+		'5D75DCBA',
+	),
+	...each('qrg-cancer-template', 'contents/apparatus', APPARATUS, ['missing'], '63E057B1'),
+	...each(
+		'qrg-population-template',
+		'178',
+		LINK_NOTE,
+		['format: character style', 'format: colour', 'format: link', 'text'],
+		'295F54D1',
+	),
+	...each('qrg-population-template', 'contents/apparatus', APPARATUS, ['missing'], '63E057B1'),
+	...each('qrg-population-template', '177', PEN_BOX, ['missing'], '766C1AF1, 766C1AF1+1'),
+	...each(
+		'qrg-population-template',
+		'177',
+		PEN_BOX,
+		['paragraph shading', 'place'],
+		'5927D37C, 67E92638',
+	),
+
 	// ---- migrated pathways, from their Word redrafts (ingest/redrafts.ts) ----------------
 	// A paragraph the redraft keeps as the template has it makes the template's own
 	// differences, each excused by the template's exception there (round-trip.node.test.ts):
@@ -407,8 +433,9 @@ export const ROUND_TRIP_EXCEPTIONS: readonly RoundTripException[] = [
 		SNAPSHOT,
 		['extra'],
 		// The derived snapshot the export prints after "Snapshot of optimal timeframes"
-		// (26060DDE): its caption, then its rows, each by its place after that paragraph.
-		[1, ...Array.from({ length: 57 }, (_, k) => k + 6)]
+		// (26060DDE): its caption, then its rows, each by its place after that paragraph (the
+		// document's own timeframes: its guide's are its guide's file's).
+		[1, ...Array.from({ length: 38 }, (_, k) => k + 6)]
 			.map((n) => `export 26060DDE+${n}`)
 			.join(', '),
 	),

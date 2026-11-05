@@ -41,6 +41,10 @@ export const fidelityHref = (documentId: string): string => `/review/${documentI
 /** The draft as a watermarked PDF, and as a Word file (guidance left out of both). */
 export const draftPdfHref = (documentId: string): string => `/d/${documentId}/draft.pdf`
 export const draftDocxHref = (documentId: string): string => `/d/${documentId}/draft.docx`
+/** Its quick reference guide (the QRG part) as a Word file of its own, as Cancer Australia
+ *  keeps it (Q-1). */
+export const draftGuideDocxHref = (documentId: string): string =>
+	`/d/${documentId}/draft-guide.docx`
 export const editionsHref = (documentId: string): string => `/d/${documentId}/versions`
 /** The document's team: who works on it, and the ways in. */
 export const teamHref = (documentId: string): string => `/d/${documentId}/team`

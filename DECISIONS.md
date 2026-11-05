@@ -790,6 +790,12 @@ PDFs. Where a decision below changes an earlier one, the earlier entry says so.
        own paragraph, row, style and numbering (181); a block a pathway wrote takes no
        direct formatting from the template's paragraph. Word ids are one file's own: a
        lookup by Word id is always within the file it names (the QRG part is its guide's).
+     - TWO FILES, AS CANCER AUSTRALIA KEEPS THEM. The draft exports as the document's file
+       (draft.docx, every section but the QRG part) and its quick reference guide's
+       (draft-guide.docx, the QRG part written onto the guide's own template, its numbering,
+       styles, icons and Word ids its own). Each numbers its own citations and snapshots its
+       own timeframes: written as one file, the document's snapshot had listed the guide's
+       timeframes too. The guides round-trip like the templates.
      - Found and fixed on the way: 1.1, 2.3 and 3.2 of colorectal hidden as dropped (the
        QRG part's sections of the same Word ids stood for them); the redraft's own heading
        words and Word ids not taken; a redraft endnote taken for core's by its words alone.

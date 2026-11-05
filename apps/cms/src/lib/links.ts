@@ -53,6 +53,7 @@ export const referencesLink = (documentId: string) =>
 export {
 	compareHref,
 	draftDocxHref,
+	draftGuideDocxHref,
 	draftPdfHref,
 	editionHref,
 	editionsHref,

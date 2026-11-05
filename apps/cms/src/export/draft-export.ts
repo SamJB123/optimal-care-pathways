@@ -13,10 +13,12 @@ import {
 	type DerivedView,
 	sectionLabels,
 	timeframeRows,
+	walkNodes,
 } from '#/content/derived.ts'
 import type { Layers } from '#/content/layers.ts'
 import { type SectionNote, withNotes } from '#/content/notes.ts'
 import type { JsonNode } from '#/content/schema.ts'
+import { inQrgPart, QRG_PART } from '#/template/templates.ts'
 import type { DocxSection } from './docx.ts'
 
 /** A section as the export reads it: its row, its body as it would publish, its notes. */
@@ -65,13 +67,24 @@ export function writtenBlocks(row: ExportableSection['row']): 'all' | ReadonlySe
 export const exportsSection = (s: ExportableSection): boolean => !s.row.hidden && !s.row.apparatus
 
 /**
- * The export of `sections` (every section of the document, in outline order): the live ones,
- * each at its depth in the whole outline, and the derived views over them. The style of
+ * Which Word file an export writes (Q-1, decision 187): the document's own (every section but
+ * its QRG part), or its quick reference guide (the QRG part, written onto the guide's own
+ * Word file, as Cancer Australia keeps it: a file of its own, its Word ids its own).
+ */
+export type ExportFile = 'document' | 'guide'
+
+/**
+ * The export of `sections` (every section of the document, in outline order): the live ones
+ * of the file it writes, each at its depth in the whole outline, and the derived views over
+ * them (each file numbers its own citations and snapshots its own timeframes; a
+ * cross-reference finds its section in either). The guide's part section is the CMS's own
+ * grouping, not a heading of the guide's: its sections stand at the file's top. The style of
  * citation is the caller's to add (server/citation-style.ts).
  */
 export function draftExport(
 	sections: readonly ExportableSection[],
 	kind: 'core' | 'pathway',
+	file: ExportFile = 'document',
 ): {
 	sections: DocxSection[]
 	derived: DerivedView
@@ -82,9 +95,21 @@ export function draftExport(
 	const depthOf = (id: string): number => {
 		let depth = 0
 		for (let p = parentOf.get(id); p; p = parentOf.get(p)) depth++
-		return depth
+		return file === 'guide' ? Math.max(0, depth - 1) : depth
 	}
-	const live = sections.filter(exportsSection)
+	const everyLive = sections.filter(exportsSection)
+	// The part's own section, a grouping of the CMS's, is written only where it holds words.
+	const holdsWords = (body: JsonNode | null) => {
+		let found = false
+		if (body) walkNodes(body, (n) => (found ||= n.type === 'text' && (n.text ?? '').trim() !== ''))
+		return found
+	}
+	const live = everyLive.filter((s) =>
+		file === 'guide'
+			? inQrgPart(s.row.address) &&
+				(s.row.address !== QRG_PART.address || holdsWords(s.publishable))
+			: !inQrgPart(s.row.address),
+	)
 	const cited = live.map((s) => ({
 		titleCitations: [...(s.row.titleCitations ?? [])],
 		bodyJson: s.publishable,
@@ -101,7 +126,7 @@ export function draftExport(
 			})),
 		),
 		map: null,
-		sections: sectionLabels(live.map((s) => s.row)),
+		sections: sectionLabels(everyLive.map((s) => s.row)),
 	}
 	return {
 		sections: live.map((s) => ({

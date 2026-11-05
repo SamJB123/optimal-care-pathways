@@ -1,6 +1,7 @@
 /**
- * T-6, the round trip of decision 159: for each October template and each migrated pathway
- * with a Word redraft, read its Word file, seed it, export it as the draft route exports it,
+ * T-6, the round trip of decision 159: for each October template, its quick reference guide
+ * (the core document's QRG part, exported as its own Word file) and each migrated pathway
+ * with a Word redraft, read its Word file, seed it, export it as the draft routes export it,
  * read the export, and require the two models to match: words, formatting, styles, lists,
  * tables, boxes, links, notes and figures, block by block by Word's paragraph ids
  * (export/fidelity.ts). Every difference fails, listed by kind and paragraph id, unless an
@@ -16,8 +17,9 @@
 
 import { describe, expect, it } from 'vitest'
 import { redraftPath } from '#/ingest/redrafts.ts'
+import { templateByKey } from '#/template/templates.ts'
 import { type Difference, listing } from './fidelity.ts'
-import { pathwayRoundTrip, roundTrip } from './round-trip.ts'
+import { guideRoundTrip, pathwayRoundTrip, roundTrip } from './round-trip.ts'
 import { ROUND_TRIP_EXCEPTIONS } from './round-trip-exceptions.ts'
 
 const OCTOBER = ['cancer-template', 'population-template', 'principles'] as const
@@ -45,6 +47,17 @@ describe('the round trip: read, seed, export, read', () => {
 			const left = differences.filter((d) => !excepted(key, d))
 			expect(left.length, `${left.length} differences:\n\n${listing(left)}`).toBe(0)
 		}, 120_000)
+
+	for (const key of OCTOBER) {
+		const guide = templateByKey(key).guide
+		if (guide)
+			it(`${guide.key}: its QRG part, exported as its own Word file, reads back as the guide`, async () => {
+				const { differences } = await guideRoundTrip(key)
+				expect(staleOf(guide.key, differences)).toEqual([])
+				const left = differences.filter((d) => !excepted(guide.key, d))
+				expect(left.length, `${left.length} differences:\n\n${listing(left)}`).toBe(0)
+			}, 120_000)
+	}
 
 	for (const { slug, template } of REDRAFTED)
 		it.skipIf(!redraftPath(slug))(

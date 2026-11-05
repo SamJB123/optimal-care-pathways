@@ -15,6 +15,7 @@ import { RenderedBody } from '#/content/render.tsx'
 import { changeSize, imprintDate } from '#/lib/labels.ts'
 import {
 	draftDocxHref,
+	draftGuideDocxHref,
 	draftPdfHref,
 	guideLink,
 	pdfHref,
@@ -25,6 +26,7 @@ import {
 import { bandLabel, type SpineBand, spineOf } from '#/lib/outline.ts'
 import type { GateItem } from '#/server/lifecycle.ts'
 import { publishDocument, publishReadiness } from '#/server/lifecycle-fns.ts'
+import { inQrgPart } from '#/template/templates.ts'
 import { LayerReportList } from './LayerReport.tsx'
 import { type ChangeEntry, DocumentContext, sectionLabel } from './workspace.ts'
 import './proof.css'
@@ -118,6 +120,11 @@ export function ProofSheet(props: { onClose: () => void }) {
 							<Link {...previewLink(workspace.documentId)}>Open the preview</Link>
 							<a href={draftPdfHref(workspace.documentId)}>Download as PDF</a>
 							<a href={draftDocxHref(workspace.documentId)}>Download as Word</a>
+							<Show when={workspace.sections().some((s) => inQrgPart(s.address))}>
+								<a href={draftGuideDocxHref(workspace.documentId)}>
+									Download the quick reference guide as Word
+								</a>
+							</Show>
 						</p>
 
 						<section class="ocp-proof-imprint" aria-labelledby="ocp-proof-imprint">

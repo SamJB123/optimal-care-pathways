@@ -500,23 +500,6 @@ export function withFallback(own: TemplateBase, template: TemplateBase): Templat
 	}
 }
 
-/**
- * A base whose paragraphs and rows are another Word file's (`part`) and whose package (styles,
- * numbering, theme, notes) is the document's (`base`): what the QRG part is written with. The
- * part is read from the guide's own file, whose Word ids are that file's (`inQrgPart`): looked
- * up in the document's file, an id the guide shares with it would name another paragraph.
- */
-export function partBase(base: TemplateBase, part: TemplateBase | null): TemplateBase {
-	return {
-		...base,
-		paragraphs: part?.paragraphs ?? new Map(),
-		rows: part?.rows ?? new Map(),
-		drawingsByMedia: part?.drawingsByMedia ?? new Map(),
-		drawingsByName: part?.drawingsByName ?? new Map(),
-		front: [],
-	}
-}
-
 /** Opens a template's Word file as the base an export writes onto. */
 export async function openTemplate(bytes: Uint8Array): Promise<TemplateBase> {
 	const files = await unzip(bytes)

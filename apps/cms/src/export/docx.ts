@@ -60,12 +60,11 @@ import {
 	type JsonNode,
 } from '#/content/schema.ts'
 import { imprintDate, numberLabel } from '#/lib/labels.ts'
-import { inQrgPart, metafileOf } from '#/template/templates.ts'
+import { metafileOf } from '#/template/templates.ts'
 import { align } from './align.ts'
 import {
 	listKey,
 	type MarkerKind,
-	partBase,
 	type TemplateBase,
 	type TemplateCell,
 	type TemplateDrawing,
@@ -118,12 +117,9 @@ export interface DraftDocxInput {
 	/** An image's bytes by its `src`, or null when they cannot be read. */
 	loadImage(src: string): Promise<Uint8Array | null>
 	/** The template the document is written onto (template-base.ts `openTemplate`): for a
-	 *  pathway drafted in Word, its own Word file with the template behind it (`withFallback`). */
+	 *  pathway drafted in Word, its own Word file with the template behind it (`withFallback`);
+	 *  for its quick reference guide, the guide's own Word file (Q-1). */
 	template: TemplateBase
-	/** The QRG part's own Word file (the guide's), whose paragraphs and rows the part's blocks
-	 *  are written with; null where there is none to read, when the part's blocks take the
-	 *  template's styles only. Never the document's: the guide's Word ids are its own. */
-	guide?: TemplateBase | null
 	/** Where the template's own figures are served from ("/template-figures/<key>/"): an
 	 *  image there is the template's, drawn as the template draws it. */
 	templateFigures: string
@@ -559,13 +555,8 @@ class Writer {
 		})
 	}
 
-	/** The base the current section's blocks are written with: the QRG part's is the guide's
-	 *  own file (`partBase`), every other section's the document's. */
-	private part: TemplateBase | null = null
-	private qrgBase: TemplateBase | null = null
-
 	private get t(): TemplateBase {
-		return this.part ?? this.input.template
+		return this.input.template
 	}
 
 	private styleId(name: string, type: 'paragraph' | 'character' | 'table' = 'paragraph') {
@@ -2050,10 +2041,6 @@ class Writer {
 
 	section(section: DocxSection): Unit[] {
 		this.written = section.written ?? null
-		if (section.address && inQrgPart(section.address)) {
-			this.qrgBase ??= partBase(this.input.template, this.input.guide ?? null)
-			this.part = this.qrgBase
-		} else this.part = null
 		const level = Math.min(9, section.level ?? section.depth + 1)
 		const tp = this.templateParagraph(section.source)
 		// A heading Word set in a table's row (a principle's, beside its icon) is written in

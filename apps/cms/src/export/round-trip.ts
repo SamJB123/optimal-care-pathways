@@ -4,13 +4,16 @@
  * the two models (fidelity.ts).
  *
  *   - A TEMPLATE (`roundTrip`): its Word file seeded as scripts/seed-templates.ts seeds it
- *     (the mapper, every "<hyperlink to be added>" resolved, bodies in the schema's normal
- *     form), exported as its core document, its notes back where they stood (decision 177).
+ *     (the mapper, its guide as its QRG part, every "<hyperlink to be added>" resolved,
+ *     bodies in the schema's normal form), exported as its core document, its notes back
+ *     where they stood (decision 177).
+ *   - A QUICK REFERENCE GUIDE (`guideRoundTrip`): its Word file seeded as the core
+ *     document's QRG part, the part exported as the guide's own Word file (Q-1).
  *   - A MIGRATED PATHWAY with a Word redraft (`pathwayRoundTrip`): its printed edition
  *     migrated and its redraft imported over it as scripts/seed-legacy.ts does
  *     (ingest/redrafts.ts), each section core's body with the pathway's layers over it as the
  *     lifecycle resolves it, published as a pathway publishes (its own words: guidance and
- *     instructions stripped, the subject filled), exported onto its template.
+ *     instructions stripped, the subject filled), exported onto its own Word file.
  *
  * Node only: the files are read from disk. The round trip test runs it for each template and
  * each pathway whose redraft is on this machine (round-trip.node.test.ts).
@@ -30,19 +33,13 @@ import { seedForm } from '#/legacy/seed-form.ts'
 import { outlineOrder } from '#/lib/outline.ts'
 import { hyperlinkTargets } from '#/template/extract/hyperlinks.ts'
 import { readOptionsFor } from '#/template/extract/leftovers.ts'
-import { mapTemplate } from '#/template/extract/map-to-content.ts'
-import type { Block, ExtractedDocument, Section, TextRun } from '#/template/extract/model.ts'
+import { mapCoreDocument, mapTemplate } from '#/template/extract/map-to-content.ts'
+import type { ExtractedDocument } from '#/template/extract/model.ts'
 import { readDocx } from '#/template/extract/read-docx.ts'
-import {
-	mediaUrl,
-	QRG_PART,
-	TEMPLATE_ISSUE,
-	type TemplateInfo,
-	templateByKey,
-} from '#/template/templates.ts'
+import { mediaUrl, TEMPLATE_ISSUE, type TemplateInfo, templateByKey } from '#/template/templates.ts'
 import { deterministicId } from '../../scripts/ids.ts'
 import { draftDocx } from './docx.ts'
-import { draftExport, type ExportableSection } from './draft-export.ts'
+import { draftExport, type ExportableSection, type ExportFile } from './draft-export.ts'
 import { compareModels, type Difference } from './fidelity.ts'
 import { openTemplate, withFallback } from './template-base.ts'
 
@@ -66,57 +63,6 @@ const read = (key: string) => {
 	return { template, bytes, model, media }
 }
 
-/**
- * The export less its QRG part: what of a pathway's draft its Word redraft holds. The part
- * is the document's last (`mapCoreDocument`), headed by the CMS's own heading for it; its
- * words are the core guide's with the published edition's guide placed into it (Q-1, Q-3),
- * which no Word file of the pathway's holds. The endnotes cited only from it go with it.
- */
-function withoutQrgPart(model: ExtractedDocument): ExtractedDocument {
-	const at = model.sections.findIndex(
-		(s) => !s.paraId && s.level === 1 && s.headingText.trim() === QRG_PART.title,
-	)
-	if (at < 0 || model.sections.findLastIndex((s) => s.headingText.trim() === QRG_PART.title) !== at)
-		throw new Error('the export does not hold its QRG part once, under the part’s own heading')
-	const sections = model.sections.slice(0, at)
-	const cited = new Set<number>()
-	const footnotes = new Set<number>()
-	const runs = (list: readonly TextRun[]) => {
-		for (const r of list) {
-			if (r.endnote !== null) cited.add(r.endnote)
-			if (r.footnote !== null) footnotes.add(r.footnote)
-		}
-	}
-	const blocks = (list: readonly Block[]) => {
-		for (const b of list) {
-			if (b.kind === 'paragraph') runs(b.runs)
-			else if (b.kind === 'list') for (const item of b.items) blocks(item.blocks)
-			else if (b.kind === 'table')
-				for (const row of b.rows) for (const cell of row.cells) blocks(cell.blocks)
-		}
-	}
-	const visit = (list: readonly Section[]) => {
-		for (const s of list) {
-			runs(s.heading)
-			blocks(s.blocks)
-			visit(s.children)
-		}
-	}
-	blocks(model.front)
-	visit(sections)
-	// Footnotes are numbered by their place: what is left cites the first ones, the part the
-	// rest.
-	const kept = footnotes.size
-	if ([...footnotes].some((n) => n >= kept))
-		throw new Error('the footnotes the export cites before its QRG part are not its first')
-	return {
-		...model,
-		sections,
-		endnotes: model.endnotes.filter((e) => cited.has(e.number)),
-		footnotes: model.footnotes.slice(0, kept),
-	}
-}
-
 /** A picture's bytes where the route reads them: the site's own static files (the ASSETS
  *  binding serves public/). */
 const loadImage = async (src: string): Promise<Uint8Array | null> => {
@@ -132,21 +78,27 @@ const loadImage = async (src: string): Promise<Uint8Array | null> => {
 const templateBytes = (sourceFile: string) =>
 	new Uint8Array(readFileSync(join(sourceDir, sourceFile)))
 
-/** The export, as the draft route writes it, of a document's sections onto its template
- *  (for a pathway drafted in Word, onto its own Word file, the template behind it). */
+/** The export, as the draft routes write it (server/draft-docx.ts), of one of a document's
+ *  files: the document onto its template (for a pathway drafted in Word, onto its own Word
+ *  file, the template behind it), or its guide onto the guide's own Word file. */
 async function exported(input: {
 	title: string
 	kind: 'core' | 'pathway'
 	sections: readonly ExportableSection[]
 	references: Parameters<typeof numberedReferences>[1]
 	template: TemplateInfo
+	file: ExportFile
 	/** The pathway's own Word file, where it was drafted in Word. */
 	own?: Uint8Array
 }): Promise<Uint8Array> {
-	const { sections, derived } = draftExport(input.sections, input.kind)
+	const { sections, derived } = draftExport(input.sections, input.kind, input.file)
 	// The templates' citation style as seeded: numbered (the column's default).
 	derived.citationStyle = 'numbered'
-	const template = await openTemplate(templateBytes(input.template.sourceFile))
+	const guide = input.file === 'guide' ? input.template.guide : undefined
+	if (input.file === 'guide' && !guide) throw new Error(`${input.template.key} has no guide`)
+	const template = await openTemplate(
+		templateBytes(guide ? guide.sourceFile : input.template.sourceFile),
+	)
 	return draftDocx({
 		title: input.title,
 		editionNo: 1,
@@ -158,10 +110,7 @@ async function exported(input: {
 		references: numberedReferences(derived.referenceNumbers, input.references),
 		loadImage,
 		template: input.own ? withFallback(await openTemplate(input.own), template) : template,
-		guide: input.template.guide
-			? await openTemplate(templateBytes(input.template.guide.sourceFile))
-			: null,
-		templateFigures: mediaUrl(input.template.key, ''),
+		templateFigures: mediaUrl(guide ? guide.key : input.template.key, ''),
 	})
 }
 
@@ -188,27 +137,50 @@ const asRow = (r: {
 	suffix: r.suffix ?? null,
 })
 
-/** A template's round trip, by its key. */
-export async function roundTrip(key: string): Promise<RoundTrip> {
+/** A core document as the template seed seeds it (seed-templates.ts): its template's Word
+ *  file mapped, its quick reference guide's as its QRG part (Q-1), every "<hyperlink to be
+ *  added>" resolved. */
+function seededCore(key: string) {
 	const principles = read('principles')
 	const hyperlinks = hyperlinkTargets(
 		mapTemplate({ model: principles.model, template: principles.template, orgId: 'core', id }),
 		LEGACY_PATHWAYS,
 	)
 	const { template, model, media } = key === 'principles' ? principles : read(key)
-	const mapped = mapTemplate({ model, template, orgId: 'core', id, hyperlinks })
+	const guide = template.guide
+		? readDocx(
+				templateBytes(template.guide.sourceFile),
+				template.guide.sourceFile,
+				readOptionsFor(template.guide.key),
+			)
+		: null
+	const mapped = mapCoreDocument({
+		model,
+		guide: guide?.model ?? null,
+		template,
+		orgId: 'core',
+		id,
+		hyperlinks,
+	})
 	// A template publishes as written (publishBody's 'template'): its body in normal form.
 	const sections = outlineOrder(mapped.sections).map((s) => ({
 		row: s,
 		publishable: normalBody(s.bodyJson),
 		notes: s.notes,
 	}))
+	return { template, model, media, guide, mapped, sections }
+}
+
+/** A template's round trip, by its key: its Word file against the core document's export. */
+export async function roundTrip(key: string): Promise<RoundTrip> {
+	const { template, model, media, mapped, sections } = seededCore(key)
 	const file = await exported({
 		title: mapped.document.title,
 		kind: 'core',
 		sections,
 		references: mapped.references.map(asRow),
 		template,
+		file: 'document',
 	})
 	const back = readDocx(file, `${key}.export.docx`, readOptionsFor(key))
 	return {
@@ -216,6 +188,35 @@ export async function roundTrip(key: string): Promise<RoundTrip> {
 		exported: back.model,
 		file,
 		differences: compareModels(model, back.model, { source: media, exported: back.media }),
+	}
+}
+
+/** A quick reference guide's round trip, by its template's key: the guide's Word file against
+ *  the export of the core document's QRG part, written as the guide's own file (Q-1). */
+export async function guideRoundTrip(key: string): Promise<RoundTrip> {
+	const { template, guide, mapped, sections } = seededCore(key)
+	if (!template.guide || !guide) throw new Error(`${key} has no quick reference guide`)
+	const file = await exported({
+		title: mapped.document.title,
+		kind: 'core',
+		sections,
+		references: mapped.references.map(asRow),
+		template,
+		file: 'guide',
+	})
+	const back = readDocx(
+		file,
+		`${template.guide.key}.export.docx`,
+		readOptionsFor(template.guide.key),
+	)
+	return {
+		source: guide.model,
+		exported: back.model,
+		file,
+		differences: compareModels(guide.model, back.model, {
+			source: guide.media,
+			exported: back.media,
+		}),
 	}
 }
 
@@ -298,6 +299,7 @@ export async function pathwayRoundTrip(pathwaySlug: string): Promise<RoundTrip |
 		// Core's references and the pathway's: a core block cites core's.
 		references: [...core.references, ...drafted.references].map(asRow),
 		template,
+		file: 'document',
 		own: new Uint8Array(readFileSync(path)),
 	})
 	const back = readDocx(
@@ -305,11 +307,10 @@ export async function pathwayRoundTrip(pathwaySlug: string): Promise<RoundTrip |
 		`${pathwaySlug}.export.docx`,
 		redraftReadOptions(template.key, pathwaySlug),
 	)
-	const exportedModel = withoutQrgPart(back.model)
 	return {
 		source: model,
-		exported: exportedModel,
+		exported: back.model,
 		file,
-		differences: compareModels(model, exportedModel, { source: media, exported: back.media }),
+		differences: compareModels(model, back.model, { source: media, exported: back.media }),
 	}
 }

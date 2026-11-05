@@ -424,4 +424,13 @@ export const LEFTOVERS: Readonly<Record<string, Leftovers>> = {
 		},
 		slips: edgeSpaces(['585A714F', '006204B6', '02E6DC4B', '19B9693A']),
 	},
+	// The quick reference guides (Q-1): spaces typed at the end of a heading.
+	'qrg-cancer-template': {
+		...NO_LEFTOVERS,
+		slips: edgeSpaces(['4EB68F1F', '1F67F557', '606C4A8F', '49955FC6', '1511F0FE']),
+	},
+	'qrg-population-template': {
+		...NO_LEFTOVERS,
+		slips: edgeSpaces(['25999960', '2F1CD193', '51DBFBE0', '3BE0EB82', '317DBA43', '568E224B']),
+	},
 }

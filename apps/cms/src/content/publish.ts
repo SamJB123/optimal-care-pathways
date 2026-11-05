@@ -162,9 +162,16 @@ export const subjectFiller =
 		if (label !== null && (isSubjectPlaceholder(label) || isSubjectPlaceholder(node.text ?? ''))) {
 			const marks = node.marks?.filter((m) => m.type !== 'placeholder') ?? []
 			const { marks: _dropped, ...rest } = node
-			// The subject in place of the bracketed form, the stop after it kept.
+			// The subject in place of the bracketed form, the stop after it kept. A piece of the
+			// placeholder with no words of its own (its brackets, set apart in Word's look: "[" ·
+			// "cancer type" · "]") goes with the fill, a stop it carries kept.
 			const written = node.text ?? ''
-			const text = SUBJECT_WHOLE.test(written.trim()) ? written.replace(SUBJECT, subject) : subject
+			const text = SUBJECT_WHOLE.test(written.trim())
+				? written.replace(SUBJECT, subject)
+				: /\p{L}/u.test(written)
+					? subject
+					: written.replace(/[[\]<>]/g, '')
+			if (text === '') return []
 			return [marks.length > 0 ? { ...rest, text, marks } : { ...rest, text }]
 		}
 		return [node]

@@ -381,6 +381,18 @@ function normalisePlaceholders(runs: TextRun[]): SlotRun[] {
 		if (before && after && before.background !== null && before.background === after.background)
 			r.background = before.background
 	}
+	// A bracket joins its token as a piece of its own, in the look Word set it in: the brackets
+	// of an italic slot ("[" · "cancer type" italic · "]") are not italic.
+	const opening = new Map<number, SlotRun>()
+	const closing = new Map<number, SlotRun>()
+	const bracket = (slot: TextRun, look: TextRun, text: string): SlotRun => ({
+		...slot,
+		text,
+		bold: look.bold,
+		italic: look.italic,
+		underline: look.underline,
+		subscript: look.subscript,
+	})
 	let i = 0
 	while (i < out.length) {
 		const first = out[i]
@@ -402,15 +414,17 @@ function normalisePlaceholders(runs: TextRun[]): SlotRun[] {
 		if (last) {
 			for (const [open, close] of BRACKET_PAIRS) {
 				const closes = last.text.trimEnd().endsWith(close) || after?.text.startsWith(close) === true
+				let opens = first.text.startsWith(open)
 				if (
 					before &&
 					before.background === null &&
 					before.text.endsWith(open) &&
-					!first.text.startsWith(open) &&
+					!opens &&
 					closes
 				) {
 					before.text = before.text.slice(0, -1)
-					first.text = `${open}${first.text}`
+					opening.set(i, bracket(first, before, open))
+					opens = true
 				}
 				// The closing bracket joins only where nothing stands between: after a note
 				// marker it stays where Word set it ("…(ECOG) scale³¹]").
@@ -420,22 +434,28 @@ function normalisePlaceholders(runs: TextRun[]): SlotRun[] {
 					after.background === null &&
 					after.text.startsWith(close) &&
 					!last.text.trimEnd().endsWith(close) &&
-					first.text.startsWith(open)
+					opens
 				) {
 					after.text = after.text.slice(1)
-					last.text = `${last.text.trimEnd()}${close}`
+					last.text = last.text.trimEnd()
+					closing.set(end, bracket(last, after, close))
 				}
 			}
 		}
 		i = end + 1
 	}
+	const bracketed: SlotRun[] = out.flatMap((r, j) => [
+		...(opening.has(j) ? [opening.get(j) as SlotRun] : []),
+		r,
+		...(closing.has(j) ? [closing.get(j) as SlotRun] : []),
+	])
 	// One token: highlighted runs the drawing split (at a line break, at a glyph run
 	// boundary) are the same placeholder, its label the whole token's text. Where the runs
 	// differ in look (an underline on part of it: "liquid biopsy / circulating tumour DNA
 	// (ctDNA)" underlined, its full stop not) each keeps its own, as Word set it; the
-	// subject's placeholder ("[cancer type]") stays one run, as it is filled whole.
+	// subject's placeholder ("[cancer type]") keeps its words one run, as it is filled whole.
 	const merged: SlotRun[] = []
-	for (const r of out) {
+	for (const r of bracketed) {
 		if (r.text === '' && r.footnote === null && r.endnote === null) continue
 		const last = merged.at(-1)
 		if (last && r.background !== null && samePlaceholder(last, r)) {
@@ -448,11 +468,20 @@ function normalisePlaceholders(runs: TextRun[]): SlotRun[] {
 			}
 		} else merged.push({ ...r })
 	}
-	// A subject placeholder set in two looks is still filled whole: one run.
+	// A subject placeholder's words set in two looks are still filled whole: one run. Its
+	// brackets, pieces of their own, go with the fill (publish.ts `subjectFiller`).
+	const words = (text: string) => /\p{L}/u.test(text)
 	const pieces: SlotRun[] = []
 	for (const r of merged) {
 		const last = pieces.at(-1)
-		if (last && r.token && last.token === r.token && isSubjectPlaceholder(r.token.text)) {
+		if (
+			last &&
+			r.token &&
+			last.token === r.token &&
+			isSubjectPlaceholder(r.token.text) &&
+			words(last.text) &&
+			words(r.text)
+		) {
 			last.text += r.text
 			continue
 		}
