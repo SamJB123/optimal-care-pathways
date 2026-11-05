@@ -1,7 +1,8 @@
 /**
  * `jsonOf` writes a node as ProseMirror's own `toJSON` does, key for key and in the same
- * order, so a body's stored JSON and its hash do not move. (Every seeded body is checked
- * the same way through the yjs round trip, yjs.node.test.ts.)
+ * order, so a body's stored JSON and its hash do not move; the one difference is a null
+ * block id, which it leaves out (F-1). (Every seeded body is checked the same way through
+ * the yjs round trip, yjs.node.test.ts.)
  */
 
 import { describe, expect, it } from 'vitest'
@@ -49,8 +50,34 @@ const body: JsonNode = {
 describe('jsonOf', () => {
 	it('writes what ProseMirror writes, key for key, a list-valued attribute included', () => {
 		const node = parseBody(body)
-		const theirs: unknown = node.toJSON()
-		expect(JSON.stringify(jsonOf(node))).toBe(JSON.stringify(theirs))
+		// ProseMirror writes every attribute; a block id still null is the one left out (and
+		// with it an attrs object it was alone in).
+		const withoutNullIds = (json: Record<string, unknown>): Record<string, unknown> => {
+			const out: Record<string, unknown> = {}
+			for (const [k, v] of Object.entries(json)) {
+				if (k === 'attrs' && v && typeof v === 'object') {
+					const attrs = Object.fromEntries(
+						Object.entries(v).filter(([a, x]) => !(a === 'blockId' && x === null)),
+					)
+					if (Object.keys(attrs).length > 0) out.attrs = attrs
+				} else if (k === 'content' && Array.isArray(v)) out.content = v.map(withoutNullIds)
+				else out[k] = v
+			}
+			return out
+		}
+		const theirs = JSON.stringify(withoutNullIds(node.toJSON()))
+		expect(JSON.stringify(jsonOf(node))).toBe(theirs)
 		expect(JSON.stringify(jsonOf(node))).toContain('"colwidth":[120]')
+	})
+
+	it('writes a block id that is set, and refuses one that is not a block id (F-1)', () => {
+		const withId = parseBody({
+			type: 'doc',
+			content: [{ type: 'paragraph', attrs: { blockId: 'blk_0A1B2C3D' } }],
+		})
+		expect(jsonOf(withId).content?.[0]?.attrs?.blockId).toBe('blk_0A1B2C3D')
+		expect(() =>
+			parseBody({ type: 'doc', content: [{ type: 'paragraph', attrs: { blockId: 'not an id' } }] }),
+		).toThrow(/not a block id/)
 	})
 })

@@ -180,7 +180,7 @@ describe('DocumentRoom (workerd, real DO over D1)', () => {
 			await instance.ready
 			expect((await instance.listDocs()).map((row) => row.id)).toContain(OWNED_ID)
 			const folded = await instance.foldSection(OWNED_ID)
-			expect(folded).toEqual(parseBody(body).toJSON())
+			expect(folded).toEqual(jsonOf(parseBody(body)))
 		})
 	})
 
@@ -271,11 +271,11 @@ describe('DocumentRoom (workerd, real DO over D1)', () => {
 		await runInDurableObject(room(), async (instance: DocumentRoom) => {
 			await instance.ready
 			// The fold finds the row newer than anything this room wrote: it yields.
-			const normalised = parseBody(reseeded).toJSON()
+			const normalised = jsonOf(parseBody(reseeded))
 			const folded = await instance.foldSection(OWNED_ID)
 			expect(folded).toEqual(normalised)
 			const storedNow = await storedBody(OWNED_ID)
-			expect(storedNow && parseBody(storedNow).toJSON()).toEqual(normalised)
+			expect(storedNow && jsonOf(parseBody(storedNow))).toEqual(normalised)
 			// A fresh open reads the reseeded body, not the edit the room used to hold.
 			const facet = await instance
 				.createCapability(`member@${ORG}`)
@@ -287,7 +287,7 @@ describe('DocumentRoom (workerd, real DO over D1)', () => {
 			expect(live).toContain('Reseeded by the test')
 			expect(live).not.toContain('Appended by the test')
 			const storedAfter = await storedBody(OWNED_ID)
-			expect(storedAfter && parseBody(storedAfter).toJSON()).toEqual(normalised)
+			expect(storedAfter && jsonOf(parseBody(storedAfter))).toEqual(normalised)
 			subscription[Symbol.dispose]()
 			facet[Symbol.dispose]()
 		})
@@ -319,7 +319,7 @@ describe('DocumentRoom (workerd, real DO over D1)', () => {
 			expect(live).not.toContain('Reseeded by the test')
 			// The row was the truth; the open wrote nothing over it.
 			const stored = await storedBody(OWNED_ID)
-			expect(stored && parseBody(stored).toJSON()).toEqual(parseBody(reseeded).toJSON())
+			expect(stored && jsonOf(parseBody(stored))).toEqual(jsonOf(parseBody(reseeded)))
 			subscription[Symbol.dispose]()
 			facet[Symbol.dispose]()
 		})

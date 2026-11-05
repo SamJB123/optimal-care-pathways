@@ -37,7 +37,7 @@ import {
 	publishableHash,
 	publishBody,
 } from '#/content/publish.ts'
-import type { JsonNode } from '#/content/schema.ts'
+import { type JsonNode, withoutBlockIds } from '#/content/schema.ts'
 import type { Db } from '#/db/index.ts'
 import { inGroups, schema } from '#/db/index.ts'
 import type { ReviewChange } from '#/db/schema.ts'
@@ -285,8 +285,9 @@ export async function resolveSections(
 
 export const live = (s: ResolvedSection): boolean => !s.row.hidden && !s.row.apparatus
 
+/** The same content: block ids are identity, not content (F-1). */
 const sameBody = (a: JsonNode | null, b: JsonNode | null): boolean =>
-	JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
+	JSON.stringify(a ? withoutBlockIds(a) : null) === JSON.stringify(b ? withoutBlockIds(b) : null)
 
 /** The live sections whose resolved body differs from the published version's. */
 export async function changedSections(

@@ -11,7 +11,7 @@ import { mapTemplate } from '#/template/extract/map-to-content.ts'
 import type { ExtractedDocument } from '#/template/extract/model.ts'
 import { TEMPLATE_ISSUE, TEMPLATES } from '#/template/templates.ts'
 import { deterministicId } from '../../scripts/ids.ts'
-import { type JsonNode, parseBody } from './schema.ts'
+import { type JsonNode, normalBody } from './schema.ts'
 import { bodyFromRoot, hydrateRoot, replaceRoot } from './yjs.ts'
 
 const readModel = (key: string): ExtractedDocument =>
@@ -142,7 +142,32 @@ describe('yjs round trip', () => {
 				},
 			],
 		}
-		expect(roundTrip(body)).toEqual(parseBody(body).toJSON())
+		expect(roundTrip(body)).toEqual(normalBody(body))
+	})
+
+	it('keeps block ids through the room, so a block is the same block after a reload (F-1)', () => {
+		const body: JsonNode = {
+			type: 'doc',
+			content: [
+				{
+					type: 'box',
+					attrs: { kind: 'developer', icon: 'pen', blockId: 'blk_b1A2B3C4D' },
+					content: [
+						{
+							type: 'paragraph',
+							attrs: { blockId: 'blk_1A2B3C4D' },
+							content: [{ type: 'text', text: 'Risk factors for [cancer type] include:' }],
+						},
+					],
+				},
+				{ type: 'paragraph', content: [{ type: 'text', text: 'No id yet' }] },
+			],
+		}
+		const back = roundTrip(body)
+		expect(back.content?.[0]?.attrs?.blockId).toBe('blk_b1A2B3C4D')
+		expect(back.content?.[0]?.content?.[0]?.attrs?.blockId).toBe('blk_1A2B3C4D')
+		// No id is written where there is none.
+		expect(back.content?.[1]?.attrs).not.toHaveProperty('blockId')
 	})
 
 	it('replaces a live root with a resting body, leaving nothing of the old one', () => {
@@ -166,7 +191,7 @@ describe('yjs round trip', () => {
 			],
 		}
 		replaceRoot(root, next)
-		expect(bodyFromRoot(root)).toEqual(parseBody(next).toJSON())
+		expect(bodyFromRoot(root)).toEqual(normalBody(next))
 	})
 
 	describe.each(TEMPLATES.map((t) => t.key))('%s', (key) => {
@@ -181,7 +206,7 @@ describe('yjs round trip', () => {
 			})
 			const mismatches: string[] = []
 			for (const section of sections) {
-				const expected = parseBody(section.bodyJson).toJSON()
+				const expected = normalBody(section.bodyJson)
 				const actual = roundTrip(section.bodyJson)
 				if (JSON.stringify(actual) !== JSON.stringify(expected)) mismatches.push(section.address)
 			}

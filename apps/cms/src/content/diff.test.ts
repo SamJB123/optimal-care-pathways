@@ -70,4 +70,17 @@ describe('bodyHash', () => {
 			await bodyHash({ type: 'doc', content: [{ type: 'paragraph' }] }),
 		)
 	})
+
+	it('reads block ids as identity, never content: the same hash, no change (F-1)', async () => {
+		const withId = (id: string): JsonNode => ({
+			type: 'doc',
+			content: [
+				{ type: 'paragraph', attrs: { blockId: id }, content: [{ type: 'text', text: 'Same' }] },
+			],
+		})
+		expect(await bodyHash(withId('blk_one'))).toBe(await bodyHash(withId('blk_two')))
+		expect(await bodyHash(withId('blk_one'))).toBe(await bodyHash(para('Same')))
+		expect(annotateChanges(withId('blk_one'), withId('blk_two')).changed).toBe(false)
+		expect(annotateChanges(para('Same'), withId('blk_two')).changed).toBe(false)
+	})
 })

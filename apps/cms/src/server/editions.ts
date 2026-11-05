@@ -21,7 +21,7 @@
 
 import { and, desc, eq } from 'drizzle-orm'
 import { type AnnotatedBody, annotateChanges } from '#/content/diff.ts'
-import type { JsonNode } from '#/content/schema.ts'
+import { type JsonNode, withoutBlockIds } from '#/content/schema.ts'
 import { schema } from '#/db/index.ts'
 import { bandLabel, outlineOrder, SPINE_BANDS, type SpineBand, spineOf } from '#/lib/outline.ts'
 import {
@@ -260,8 +260,9 @@ async function sideOf(
 	}
 }
 
+/** The same content: block ids are identity, not content (F-1). */
 const sameBody = (a: JsonNode | null, b: JsonNode | null): boolean =>
-	JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
+	JSON.stringify(a ? withoutBlockIds(a) : null) === JSON.stringify(b ? withoutBlockIds(b) : null)
 
 /** How a section differs from `before` to `after`, or null when it reads the same. */
 function kindOf(

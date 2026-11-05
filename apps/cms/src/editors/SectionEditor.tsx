@@ -230,7 +230,15 @@ export default function SectionEditor(props: {
 			'H',
 			'A heading inside the section',
 			() => editor.commands.toggleHeading({ level: 3 }),
-			() => editor.nodes.heading.isActive({ level: 3, textAlign: null }),
+			// The selection's heading is level 3, whatever its alignment or block id.
+			() => {
+				const { $from } = editor.state.selection
+				for (let depth = $from.depth; depth >= 0; depth--) {
+					const node = $from.node(depth)
+					if (node.type.name === 'heading') return node.attrs.level === 3
+				}
+				return false
+			},
 		),
 		mark(
 			'bullet-list',

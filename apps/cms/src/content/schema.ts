@@ -728,6 +728,55 @@ function definePageBreak() {
 	})
 }
 
+/** The block nodes that carry a durable identity (F-1). */
+const IDENTIFIED_BLOCKS = [
+	'paragraph',
+	'heading',
+	'blockquote',
+	'horizontalRule',
+	'image',
+	'table',
+	'list',
+	'box',
+	'columns',
+	'figureRow',
+	'variants',
+	'banner',
+	'timeframe',
+	'timeframeSnapshot',
+	'pathwayMap',
+	'resourceList',
+	'resource',
+	'guidance',
+	'pageBreak',
+] as const
+
+/** What a block id looks like: the editor's (`blk_` and a UUID's hex) or the seed's (`blk_`
+ *  and the Word paragraph id it was read from, with a letter for the block's kind). */
+export const BLOCK_ID = /^blk_[A-Za-z0-9_-]+$/
+
+/**
+ * A block's durable identity (F-1): `blockId`, kept at rest so it outlives the live
+ * session, the room, publishing and a reseed of the same issue. The seed mints it from
+ * the Word paragraph a block was read from, so it also outlives Cancer Australia's own
+ * edits; the editor (ui-solid's block identity) mints the rest and keeps every id
+ * through splits, moves and joins. Comparisons of content ignore it (`withoutBlockIds`).
+ * Never written when null, so a body without ids reads as it always has.
+ */
+const defineBlockIdAttr = (type: (typeof IDENTIFIED_BLOCKS)[number]) =>
+	defineNodeAttr<typeof type, 'blockId', string | null>({
+		type,
+		attr: 'blockId',
+		default: null,
+		splittable: false,
+		validate: (value) => {
+			if (value !== null && (typeof value !== 'string' || !BLOCK_ID.test(value)))
+				throw new RangeError(`[content] not a block id: ${String(value)}`)
+		},
+		toDOM: (value) => (typeof value === 'string' ? ['data-block-id', value] : null),
+		parseDOM: (element) => element.getAttribute('data-block-id'),
+	})
+
 /**
  * Spec-only. The editor adds behaviour; the server adds nothing.
  *
@@ -793,6 +842,7 @@ export function defineContentSchema() {
 		defineTextAlignAttr('paragraph'),
 		defineTextAlignAttr('heading'),
 		defineTextAlignAttr('carePoint'),
+		union(IDENTIFIED_BLOCKS.map(defineBlockIdAttr)),
 	)
 }
 
@@ -801,27 +851,20 @@ export type NodeName = keyof ExtractNodes<ContentExtension> & string
 export type MarkName = keyof ExtractMarks<ContentExtension> & string
 
 /** The block node names that carry durable identity in the editor. */
-export const BLOCK_NODE_NAMES = [
-	'paragraph',
-	'heading',
-	'blockquote',
-	'horizontalRule',
-	'image',
-	'table',
-	'list',
-	'box',
-	'columns',
-	'figureRow',
-	'variants',
-	'banner',
-	'timeframe',
-	'timeframeSnapshot',
-	'pathwayMap',
-	'resourceList',
-	'resource',
-	'guidance',
-	'pageBreak',
-] as const satisfies readonly NodeName[]
+export const BLOCK_NODE_NAMES = IDENTIFIED_BLOCKS satisfies readonly NodeName[]
+
+/** A body with its block ids removed: for comparing and hashing CONTENT, which a block's
+ *  identity is not part of (an id minted by the editor changes nothing a reader sees). */
+export function withoutBlockIds(body: JsonNode): JsonNode {
+	const { attrs, content, ...rest } = body
+	const out: JsonNode = { ...rest }
+	if (attrs) {
+		const { blockId: _id, ...kept } = attrs
+		if (Object.keys(kept).length > 0) out.attrs = kept
+	}
+	if (content) out.content = content.map(withoutBlockIds)
+	return out
+}
 
 function buildSchema(): Schema {
 	const schema = defineContentSchema().schema
@@ -877,7 +920,8 @@ function jsonAttrs(
 	attrs: Readonly<Record<string, unknown>>,
 	where: string,
 ): Record<string, JsonAttr> | undefined {
-	const entries = Object.entries(attrs)
+	// A block without an id writes none, so bodies read and hash as they did before ids.
+	const entries = Object.entries(attrs).filter(([k, v]) => !(k === 'blockId' && v === null))
 	return entries.length === 0
 		? undefined
 		: Object.fromEntries(entries.map(([k, v]) => [k, jsonAttr(v, where)]))

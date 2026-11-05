@@ -9,7 +9,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { type JsonNode, parseBody } from '#/content/schema.ts'
+import { BLOCK_ID, BLOCK_NODE_NAMES, type JsonNode, parseBody } from '#/content/schema.ts'
 import { TEMPLATE_ISSUE, templateByKey } from '../templates.ts'
 import { type MappedTemplate, mapTemplate } from './map-to-content.ts'
 import { readDocx } from './read-docx.ts'
@@ -186,7 +186,13 @@ describe('the grammar of the October cancer template', () => {
 	it('reads a pen box as a developer box, its prompt as guidance, its key table kept', () => {
 		const epidemiology = body('about-this-cancer/epidemiology-and-burden-of-disease')
 		const [box] = find(epidemiology, 'box')
-		expect(box?.attrs).toEqual({ kind: 'developer', icon: 'pen', family: '', variant: 'soft' })
+		expect(box?.attrs).toMatchObject({
+			kind: 'developer',
+			icon: 'pen',
+			family: '',
+			variant: 'soft',
+		})
+		expect(box?.attrs?.blockId).toMatch(/^blk_b[0-9A-F]{8}$/)
 		expect(textOf(find(box ? [box] : [], 'guidance').slice(0, 1))).toMatch(/^Complete the boxes/)
 		const [table] = find(epidemiology, 'table')
 		expect(table?.content?.length).toBe(6)
@@ -339,6 +345,33 @@ describe('the grammar of the October cancer template', () => {
 		expect(find(protocols ?? [], 'resource').map((n) => n.attrs?.title)).toEqual([
 			'eviQ: Cancer treatments online',
 		])
+	})
+
+	it('gives every block an id, unique in its body, the same on every reseed (F-1)', () => {
+		const identified = new Set<string>(BLOCK_NODE_NAMES)
+		const idsOf = (node: JsonNode): string[] => [
+			...(identified.has(node.type) ? [String(node.attrs?.blockId)] : []),
+			...(node.content ?? []).flatMap(idsOf),
+		]
+		for (const m of [cancer, population, principles])
+			for (const s of m.sections) {
+				const ids = idsOf(s.bodyJson)
+				expect(
+					ids.every((id) => BLOCK_ID.test(id)),
+					s.address,
+				).toBe(true)
+				expect(new Set(ids).size, s.address).toBe(ids.length)
+			}
+		// Deterministic: a second mapping of the same file mints the same ids.
+		const again = map('cancer-template')
+		expect(again.sections.map((s) => idsOf(s.bodyJson))).toEqual(
+			cancer.sections.map((s) => idsOf(s.bodyJson)),
+		)
+		// A paragraph read from Word is its paragraph id; a box takes its first paragraph's.
+		const [box] = find(body('1.1.1'), 'box')
+		const paragraphs = find(box ? [box] : [], 'paragraph')
+		expect(paragraphs[0]?.attrs?.blockId).toMatch(/^blk_[0-9A-F]{8}$/)
+		expect(box?.attrs?.blockId).toMatch(/^blk_b[0-9A-F]{8}$/)
 	})
 
 	it('emits a valid, non-empty body for every section of every template', () => {

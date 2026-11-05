@@ -603,9 +603,82 @@ const paragraphNode = (
 		instructionAsMark: options.markInstruction || !isInstructionParagraph(p, g),
 	})
 	if (content.length === 0) return null
-	return p.align === 'left'
-		? { type: 'paragraph', content }
-		: { type: 'paragraph', attrs: { textAlign: p.align }, content }
+	// A paragraph read from Word is the block Word knows by its paragraph id (F-1): the id
+	// Cancer Australia's own edits keep, so the block keeps its identity across issues.
+	const attrs = {
+		...(p.align === 'left' ? {} : { textAlign: p.align }),
+		...(p.paraId ? { blockId: `blk_${p.paraId}` } : {}),
+	}
+	return Object.keys(attrs).length > 0
+		? { type: 'paragraph', attrs, content }
+		: { type: 'paragraph', content }
+}
+
+/** The letter a block's kind adds to the id of the paragraph it opens with, so a box, the
+ *  guidance in it and its first paragraph are three blocks with three ids. */
+const BLOCK_KIND_LETTER: Record<string, string> = {
+	heading: 'h',
+	blockquote: 'q',
+	table: 't',
+	list: 'l',
+	box: 'b',
+	columns: 'c',
+	figureRow: 'f',
+	variants: 'v',
+	banner: 'n',
+	timeframe: 'm',
+	resourceList: 'r',
+	resource: 'e',
+	guidance: 'g',
+	paragraph: 'p',
+	image: 'i',
+	horizontalRule: 'x',
+	timeframeSnapshot: 's',
+	pathwayMap: 'a',
+	pageBreak: 'k',
+}
+
+/**
+ * Every block of a seeded body gets a deterministic id (F-1), so the core blocks a pathway
+ * will reference have the same ids on every reseed of the same issue. A paragraph read
+ * from Word already carries `blk_<paraId>`; any other block takes the id of the first
+ * paragraph inside it with its kind's letter (`blk_b<paraId>` for a box); a block with no
+ * such paragraph (a figure, a derived view, an empty cell's paragraph) takes the section's
+ * key, its kind's letter and its place. Ids are unique within the body.
+ */
+export function mintBlockIds(body: JsonNode, sectionKey: string): JsonNode {
+	const used = new Set<string>()
+	let ordinal = 0
+	const unique = (id: string) => {
+		let candidate = id
+		for (let n = 2; used.has(candidate); n++) candidate = `${id}_${n}`
+		used.add(candidate)
+		return candidate
+	}
+	const firstParagraphId = (node: JsonNode): string | null => {
+		for (const child of node.content ?? []) {
+			const id = child.type === 'paragraph' ? child.attrs?.blockId : firstParagraphId(child)
+			if (typeof id === 'string') return id
+		}
+		return null
+	}
+	const visit = (node: JsonNode): JsonNode => {
+		const content = node.content?.map(visit)
+		const letter = BLOCK_KIND_LETTER[node.type]
+		if (letter === undefined) return content ? { ...node, content } : node
+		const own = node.attrs?.blockId
+		let id: string
+		if (typeof own === 'string') id = unique(own)
+		else {
+			const inner = firstParagraphId(node)
+			const base = inner ? `blk_${letter}${inner.slice('blk_'.length)}` : null
+			id = unique(base ?? `blk_${sectionKey}_${letter}${++ordinal}`)
+		}
+		const out: JsonNode = { ...node, attrs: { ...node.attrs, blockId: id } }
+		if (content) out.content = content
+		return out
+	}
+	return visit(body)
 }
 
 function listNode(list: List, g: Grammar): JsonNode[] {
@@ -2077,6 +2150,8 @@ export function mapTemplate(input: MapInput): MappedTemplate {
 					title: titleOf(p.section.headingText, number),
 				})
 		}
+		// Every block its id (F-1), keyed by the section's own where no paragraph gives one.
+		bodyJson = mintBlockIds(bodyJson, p.section.paraId ?? p.address.replace(/[^A-Za-z0-9]+/g, '-'))
 		return {
 			id: sectionId(p),
 			documentId,
