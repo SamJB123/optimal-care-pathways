@@ -30,7 +30,13 @@ import { publishableHash } from '../src/content/publish.ts'
 import { type JsonNode, normalBody, parseBody } from '../src/content/schema.ts'
 import * as schema from '../src/db/schema.ts'
 import type { CommentInsert } from '../src/ingest/import-docx.ts'
-import { draftFromRedraft, redraftPath, seededCores } from '../src/ingest/redrafts.ts'
+import {
+	draftFromGuide,
+	draftFromRedraft,
+	guideRedraftPath,
+	redraftPath,
+	seededCores,
+} from '../src/ingest/redrafts.ts'
 import { reimportPlan } from '../src/ingest/reimport.ts'
 import { LEGACY_PATHWAYS, type LegacyFamily, type LegacyPathway } from '../src/legacy/catalogue.ts'
 import { type LegacyImport, mapLegacy } from '../src/legacy/map-legacy.ts'
@@ -431,15 +437,40 @@ for (const pathway of targets) {
 			`${pathway.pathwaySlug}: drafted from its Word redraft ${JSON.stringify(redraft.imported.report)}`,
 		)
 	}
+	// A quick reference guide redrafted in Word, its own file (Q-3, decision 187): imported into
+	// the QRG part over the draft as it stands, its export written onto that file.
+	const guidePath = reimportFile ? null : guideRedraftPath(pathway.pathwaySlug)
+	if (guidePath) {
+		const guide = draftFromGuide({
+			pathway,
+			path: guidePath,
+			core,
+			drafted,
+			id: deterministicId,
+			hyperlinks,
+		})
+		drafted = {
+			...guide.drafted,
+			document: {
+				...guide.drafted.document,
+				guideWordFile: storeWordFile(pathway.pathwaySlug, guidePath),
+			},
+		}
+		comments = [...comments, ...guide.comments]
+		console.log(
+			`${pathway.pathwaySlug}: its guide drafted from its Word redraft ${JSON.stringify(guide.imported.report)}`,
+		)
+	}
 	const result = await withHashes(drafted)
 	if (reimportFile) {
 		reimport(result, comments)
 		continue
 	}
 	emit(result)
-	// The redraft's comments, as threads (V-6): an earlier import's go first.
+	// The redrafts' comments, as threads (V-6): an earlier import's go first, the document
+	// file's ('docx:') and the guide file's ('docx-guide:').
 	statements.push(
-		`DELETE FROM comments WHERE document_id = ${q(result.document.id)} AND import_key LIKE 'docx:%';`,
+		`DELETE FROM comments WHERE document_id = ${q(result.document.id)} AND (import_key LIKE 'docx:%' OR import_key LIKE 'docx-guide:%');`,
 	)
 	for (const c of comments) statements.push(...insert(schema.comments, c))
 	const { ledger } = result

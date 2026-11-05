@@ -109,13 +109,17 @@ export async function serveDraftDocx(
 	}
 
 	// The document onto its template; a pathway drafted in Word onto that Word file, the
-	// template behind it (decisions 181, 187). The guide onto the guide's own Word file.
+	// template behind it (decisions 181, 187). The guide onto the guide's own Word file, and a
+	// guide redrafted in Word onto that file, the guide template behind it (Q-3).
 	const key = file === 'guide' && template.guide ? template.guide.key : template.key
 	const templateBase = await openTemplate(templateFile(key))
-	const ownFile =
-		file === 'document' && document.wordFile ? await env.FILES.get(document.wordFile) : null
-	if (file === 'document' && document.wordFile && !ownFile)
-		return plain(500, `The Word file ${document.title} was drafted in is not in the store.`)
+	const ownKey = file === 'guide' ? document.guideWordFile : document.wordFile
+	const ownFile = ownKey ? await env.FILES.get(ownKey) : null
+	if (ownKey && !ownFile)
+		return plain(
+			500,
+			`The Word file ${document.title}${file === 'guide' ? '’s guide' : ''} was drafted in is not in the store.`,
+		)
 	const base = ownFile
 		? withFallback(await openTemplate(new Uint8Array(await ownFile.arrayBuffer())), templateBase)
 		: templateBase

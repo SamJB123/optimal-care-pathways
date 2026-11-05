@@ -34,10 +34,20 @@ import { contentSchema, type JsonNode, parseBody } from '#/content/schema.ts'
 import type * as schema from '#/db/schema.ts'
 import type { LegacyImport, SectionInsert } from '#/legacy/map-legacy.ts'
 import type { HyperlinkTargets } from '#/template/extract/hyperlinks.ts'
-import { type MappedTemplate, mapTemplate } from '#/template/extract/map-to-content.ts'
+import {
+	instructionColours,
+	type MappedTemplate,
+	mapTemplate,
+} from '#/template/extract/map-to-content.ts'
 import type { Block as ExtractedBlock, ExtractedDocument } from '#/template/extract/model.ts'
 import type { SectionRow as CoreSectionRow } from '#/template/rows.ts'
-import { inQrgPart, mediaUrl, type TemplateInfo } from '#/template/templates.ts'
+import {
+	guideTemplate,
+	inQrgPart,
+	mediaUrl,
+	QRG_PART,
+	type TemplateInfo,
+} from '#/template/templates.ts'
 import { redraftCorrections } from './corrections.ts'
 import type { DocxComment } from './docx-comments.ts'
 import { type Audience, audiencesOf, LEGENDS, legendComment } from './legends.ts'
@@ -64,8 +74,14 @@ export interface DocxImportInput {
 	id: (kind: string, key: string) => string
 	hyperlinks?: HyperlinkTargets
 	/** The template's own model, as the core was mapped from: which of the redraft's
-	 *  paragraphs are still the template's words, and which its drafters' (decision 187). */
+	 *  paragraphs are still the template's words, and which its drafters' (decision 187). For
+	 *  the guide's file, the guide template's. */
 	templateModel: ExtractedDocument
+	/** Which of the pathway's two Word files this is (decision 187, Q-3): the document's, or
+	 *  its quick reference guide's, written on the guide template and imported into the QRG
+	 *  part as the document's file is into the rest. The other file's sections stand as the
+	 *  draft has them. */
+	file?: 'document' | 'guide'
 }
 
 export interface DocxImportReport {
@@ -257,9 +273,14 @@ function reidentified(
 ): JsonNode {
 	const source = sourceOf(node)
 	const key = leadKey(node)
-	const core =
-		(source ? coreBySource.get(source) : undefined) ?? (key ? coreBySource.get(key) : undefined)
-	const take = core && core.type === node.type && !used.has(core.id)
+	// The core block of its own kind, by its Word id or the Word id it begins with: a one-row
+	// table and its row share their Word id (a table's provenance is its rows'), so the id
+	// alone can name the table when the row is looked for.
+	const core = [
+		source ? coreBySource.get(source) : undefined,
+		key ? coreBySource.get(key) : undefined,
+	].find((c) => c?.type === node.type)
+	const take = core && !used.has(core.id)
 	if (take) used.add(core.id)
 	const out = take ? { ...node, attrs: { ...node.attrs, blockId: core.id } } : node
 	if (!node.content) return out
@@ -305,32 +326,50 @@ const slugify = (text: string): string =>
 
 export function importDocx(input: DocxImportInput): DocxImport {
 	const { slug, subject, draft, core, id } = input
+	const file = input.file ?? 'document'
+	// A guide's file is written on the guide template and read as the QRG part (Q-1, Q-3).
+	const guide = file === 'guide' ? guideTemplate(input.template) : null
+	if (file === 'guide' && !guide)
+		throw new Error(`${input.template.key} issues no quick reference guide to import into (Q-1)`)
+	const fileTemplate = guide ?? input.template
+	const partRoot = core.sections.find((s) => s.address === QRG_PART.address)
+	if (guide && !partRoot) throw new Error(`${input.template.key}'s core holds no QRG part (Q-1)`)
+	// A file's comments are read by its own legend (182); a file with none needs none.
 	const legend = LEGENDS[slug]
-	if (!legend) throw new Error(`no legend recorded for ${slug} (decision 182)`)
-	const legendId = legendComment(input.comments, legend).id
+	if (!legend && input.comments.length > 0)
+		throw new Error(`no legend recorded for ${slug} (decision 182)`)
+	const legendId =
+		legend && input.comments.length > 0 ? legendComment(input.comments, legend).id : null
+	// Each file's own: its Word ids, comment ids and corrections are that file's.
+	const scope = file === 'guide' ? `${slug}:guide` : slug
 
 	// ---- the redraft, mapped as a template is, in a namespace of its own ------------------
 	const importId = (kind: string, key: string) =>
 		kind === 'key' ? id(kind, key) : id(kind, `import:${slug}:${key}`)
 	const mapped = mapTemplate({
 		model: input.redraft,
-		template: input.template,
+		template: fileTemplate,
 		orgId: draft.document.orgId,
 		id: importId,
-		// Its instructions are the template's, in the template's colour (176 addendum).
-		instruction: core.instruction,
+		// Its instructions are its template's, in its template's colour (176 addendum): the
+		// guide's are the guide template's.
+		instruction: guide ? [...instructionColours(input.templateModel)] : core.instruction,
 		...(input.hyperlinks ? { hyperlinks: input.hyperlinks } : {}),
 		// Its drafters' words kept as they typed them (decision 187).
 		templateModel: input.templateModel,
+		// A guide's sections stand under the QRG part, as the core's do (mapCoreDocument).
+		...(guide && partRoot ? { part: { ...QRG_PART, orderIndex: partRoot.orderIndex } } : {}),
 	})
 
 	// ---- the template's own file --------------------------------------------------------
-	// The redraft is the template's Word file revised: its Word ids are that file's, so they
-	// are looked up among the core sections read from that file and the references they cite,
-	// never the QRG part's, read from the guide's own file, which reuses some of the same ids
-	// (`inQrgPart`). Keyed across both, the guide's section of a shared id stood for the
-	// template's, and the redraft's own section was hidden as dropped.
-	const fileSections = core.sections.filter((s) => !inQrgPart(s.address))
+	// The redraft is its template's Word file revised: its Word ids are that file's, so they
+	// are looked up among the core sections read from that file and the references they cite.
+	// The document's file is never looked up in the QRG part, read from the guide's own file,
+	// which reuses some of the same ids (`inQrgPart`), nor the guide's file outside it. Keyed
+	// across both, the guide's section of a shared id stood for the template's, and the
+	// redraft's own section was hidden as dropped.
+	const inFile = (address: string) => (file === 'guide') === inQrgPart(address)
+	const fileSections = core.sections.filter((s) => inFile(s.address))
 	const fileRefs = new Set<string>()
 	for (const s of fileSections) {
 		for (const ref of s.titleCitations) fileRefs.add(ref)
@@ -380,11 +419,18 @@ export function importDocx(input: DocxImportInput): DocxImport {
 	)
 	// By the heading's Word id only, or by the redraft's corrections where it replaced the
 	// heading paragraph; never by a name or a number.
-	const corrections = redraftCorrections(slug)
+	const corrections = redraftCorrections(scope)
 	const matchOf = new Map<string, CoreSectionRow>()
 	for (const r of mapped.sections) {
 		const heading = r.source ? (corrections.sections[r.source]?.core ?? r.source) : null
-		const m = heading ? coreBySectionSource.get(heading) : undefined
+		// The QRG part's own section has no Word heading: the CMS makes it, the same in the
+		// core and in a guide's file (mapTemplate's `part`), to hold the guide's sections.
+		const m =
+			guide && partRoot && r.address === QRG_PART.address && !r.source
+				? partRoot
+				: heading
+					? coreBySectionSource.get(heading)
+					: undefined
 		if (m && ![...matchOf.values()].includes(m)) matchOf.set(r.id, m)
 	}
 	for (const [redraftHeading, { core: coreHeading }] of Object.entries(corrections.sections))
@@ -402,8 +448,16 @@ export function importDocx(input: DocxImportInput): DocxImport {
 	let coreIds = 0
 	let pathwayOwn = 0
 	const coreIdSet = new Set(coreById.keys())
+	// A section with nothing in it holds the CMS's empty paragraph, made from nothing (175): no
+	// Word paragraph to know it by, and the same on both sides. It is core's.
+	const empty = (b: JsonNode | null | undefined): boolean => {
+		const only = b?.content?.length === 1 ? b.content[0] : undefined
+		return only?.type === 'paragraph' && !only.content?.length && !sourceOf(only)
+	}
 	for (const s of mapped.sections) {
-		const body = reidentified(rowSourced(renamedCitations(s.bodyJson, rename)), coreBySource, used)
+		const matched = matchOf.get(s.id)
+		const own = reidentified(rowSourced(renamedCitations(s.bodyJson, rename)), coreBySource, used)
+		const body = matched && empty(own) && empty(matched.bodyJson) ? matched.bodyJson : own
 		walkNodes(body, (n) => {
 			const blockId = idOf(n)
 			if (!blockId) return
@@ -510,6 +564,7 @@ export function importDocx(input: DocxImportInput): DocxImport {
 		{ comment: string; refs: string[]; before: string | null; quote: string }[]
 	>()
 	for (const c of input.comments) {
+		if (!legend || !legendId) break
 		if (c.id === legendId || audiencesOf(c, legend, legendId).length > 0) continue
 		if (c.highlights.length > 0 || c.colours.length > 0) continue
 		const listed = c.parent ? undefined : corrections.comments[c.id]
@@ -815,11 +870,11 @@ export function importDocx(input: DocxImportInput): DocxImport {
 	const figures = { core: 0, template: 0, replaced: 0 }
 	const decidedFigure = (src: string) =>
 		Object.entries(corrections.figures).find(
-			([media]) => mediaUrl(input.template.key, media) === src,
+			([media]) => mediaUrl(fileTemplate.key, media) === src,
 		)?.[1]
 	/** The redraft's media file a picture's src was made from. */
 	const mediaOf = (src: string): string | undefined =>
-		[...input.media.keys()].find((m) => mediaUrl(input.template.key, m) === src)
+		[...input.media.keys()].find((m) => mediaUrl(fileTemplate.key, m) === src)
 	const sameBytes = (a: Uint8Array | undefined, b: Uint8Array | undefined): boolean =>
 		!!a && !!b && a.length === b.length && a.every((byte, i) => byte === b[i])
 	const pictured = (node: JsonNode): JsonNode => {
@@ -864,9 +919,11 @@ export function importDocx(input: DocxImportInput): DocxImport {
 	const movedTo = new Map<string, string>()
 	const redraftById = new Map(mapped.sections.map((s) => [s.id, s]))
 	for (const row of draft.sections) {
-		// The guide is not in the redraft: a pathway's guide is a Word file of its own. Its part
-		// stands as the migration placed the published edition's guide into it (Q-1, Q-3).
-		if (inQrgPart(row.address)) {
+		// A pathway's guide is a Word file of its own (187), and its document another: the
+		// sections of the file not being imported stand as the draft has them (the QRG part as
+		// the migration placed the published edition's guide into it, Q-1, Q-3; or the
+		// document as its own import left it).
+		if (!inFile(row.address)) {
 			sections.push(row)
 			continue
 		}
@@ -967,7 +1024,8 @@ export function importDocx(input: DocxImportInput): DocxImport {
 			ownership: 'owned',
 			coreSectionId: null,
 			added: true,
-			pointOfCare: false,
+			// A section the guide's drafters added is the guide's: the point-of-care view (152).
+			pointOfCare: file === 'guide',
 			bodyJson: bodies.get(r.id) ?? null,
 			migrationNote: 'added in the Word draft',
 		}
@@ -986,7 +1044,8 @@ export function importDocx(input: DocxImportInput): DocxImport {
 	}
 	let anchoredToBlock = 0
 	let anchoredToSection = 0
-	const commentId = (wordId: string) => id('comment', `import:${slug}:${wordId}`)
+	// A Word comment's id is its file's own: the guide's are kept apart from the document's.
+	const commentId = (wordId: string) => id('comment', `import:${scope}:${wordId}`)
 	const sectionRowOfRedraft = (redraftId: string | undefined): SectionInsert | undefined => {
 		if (!redraftId) return undefined
 		const m = matchOf.get(redraftId)
@@ -999,7 +1058,7 @@ export function importDocx(input: DocxImportInput): DocxImport {
 	}
 	const fallback = sections.find((s) => !s.hidden) ?? sections[0]
 	const comments: CommentInsert[] = input.comments.map((c) => {
-		const audiences = audiencesOf(c, legend, legendId)
+		const audiences = legend && legendId ? audiencesOf(c, legend, legendId) : []
 		if (audiences.length === 0) byAudience.none++
 		for (const a of audiences) byAudience[a]++
 		const at = c.anchor ? landing.get(c.anchor) : undefined
@@ -1024,7 +1083,9 @@ export function importDocx(input: DocxImportInput): DocxImport {
 			anchor: at ? (movedTo.get(at.blockId) ?? at.blockId) : null,
 			quote: c.quote || null,
 			audiences: audiences.length > 0 ? audiences : null,
-			importKey: `docx:${slug}:${c.id}`,
+			// The document's comments are `docx:`, the guide's `docx-guide:`: a re-import of
+			// either file replaces its own threads only.
+			importKey: `${file === 'guide' ? 'docx-guide' : 'docx'}:${slug}:${c.id}`,
 		}
 	})
 

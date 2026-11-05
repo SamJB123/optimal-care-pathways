@@ -589,10 +589,11 @@ class Writer {
 		const parts = ownParts(own?.rPr ?? '')
 		const style = characterStyle ?? ownCharacterStyle(own?.rPr ?? '')
 		const aligned = own?.aligned ? parts.get('w:highlight') : undefined
+		// (`aligned` is the highlight element itself: parseXml returns its root.)
 		const filledSlot =
 			this.written !== null &&
 			aligned !== undefined &&
-			childOf(parseXml(aligned), 'w:highlight')?.attrs['w:val'] === 'yellow' &&
+			parseXml(aligned).attrs['w:val'] === 'yellow' &&
 			marks !== null &&
 			!marks.some((m) => m.type === 'placeholder')
 		const sourceHighlight = filledSlot ? undefined : aligned

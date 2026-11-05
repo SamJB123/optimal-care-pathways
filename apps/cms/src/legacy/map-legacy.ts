@@ -1359,6 +1359,9 @@ export function mapLegacy(input: LegacyImportInput): LegacyImport {
 					: null,
 				address: s.address,
 				key: s.key,
+				// Core's section, so its heading's provenance is core's (175): the export writes
+				// it as that Word paragraph, and a Word file of the pathway's joins it by it.
+				source: s.source,
 				canonical: s.canonical,
 				printedNumber: s.printedNumber,
 				title: titleFor(s),

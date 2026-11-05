@@ -337,9 +337,10 @@ const HEADER_STYLE = 'Table col head'
  * STYLED text in. That is its styles' own green in the cancer template; the population
  * template overrides it with purple on every run. Its legend names the colour ("Instructions
  * are provided in green text"). Weighed by characters, black aside. None where no paragraph
- * uses an instruction style (the Principles).
+ * uses an instruction style (the Principles). A redraft is read in its template's (176
+ * addendum): a guide's file in the guide template's.
  */
-function instructionColours(model: ExtractedDocument): Set<string> {
+export function instructionColours(model: ExtractedDocument): Set<string> {
 	const weight = new Map<string, number>()
 	for (const p of allParagraphs([...model.front, ...allBlocks(model.sections)])) {
 		if (!p.style || !INSTRUCTION_STYLES.has(p.style)) continue

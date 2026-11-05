@@ -24,19 +24,31 @@ import { join } from 'node:path'
 import { numberedReferences } from '#/api/published.ts'
 import { layeredBody } from '#/content/layers.ts'
 import { publishBody } from '#/content/publish.ts'
-import { normalBody } from '#/content/schema.ts'
+import { type JsonNode, normalBody } from '#/content/schema.ts'
 import { redraftReadOptions } from '#/ingest/corrections.ts'
-import { draftFromRedraft, redraftPath, seededCores } from '#/ingest/redrafts.ts'
+import type { DocxImport } from '#/ingest/import-docx.ts'
+import { draftFromGuide, draftFromRedraft, redraftPath, seededCores } from '#/ingest/redrafts.ts'
 import { LEGACY_PATHWAYS } from '#/legacy/catalogue.ts'
-import { mapLegacy } from '#/legacy/map-legacy.ts'
+import { type LegacyImport, mapLegacy } from '#/legacy/map-legacy.ts'
 import { seedForm } from '#/legacy/seed-form.ts'
 import { outlineOrder } from '#/lib/outline.ts'
 import { hyperlinkTargets } from '#/template/extract/hyperlinks.ts'
 import { readOptionsFor } from '#/template/extract/leftovers.ts'
-import { mapCoreDocument, mapTemplate } from '#/template/extract/map-to-content.ts'
+import {
+	type MappedTemplate,
+	mapCoreDocument,
+	mapTemplate,
+} from '#/template/extract/map-to-content.ts'
 import type { ExtractedDocument } from '#/template/extract/model.ts'
 import { readDocx } from '#/template/extract/read-docx.ts'
-import { mediaUrl, TEMPLATE_ISSUE, type TemplateInfo, templateByKey } from '#/template/templates.ts'
+import {
+	inQrgPart,
+	mediaUrl,
+	TEMPLATE_ISSUE,
+	TEMPLATES,
+	type TemplateInfo,
+	templateByKey,
+} from '#/template/templates.ts'
 import { deterministicId } from '../../scripts/ids.ts'
 import { draftDocx } from './docx.ts'
 import { draftExport, type ExportableSection, type ExportFile } from './draft-export.ts'
@@ -248,11 +260,36 @@ export async function pathwayRoundTrip(pathwaySlug: string): Promise<RoundTrip |
 		id: deterministicId,
 		hyperlinks,
 	})
-	// As the lifecycle resolves it while the core has never published: a shared section is
-	// core's draft body (as the template seed wrote it) with the pathway's layers over it.
+	const file = await exported({
+		title: drafted.document.title,
+		kind: 'pathway',
+		sections: exportable(drafted, core),
+		// Core's references and the pathway's: a core block cites core's.
+		references: [...core.references, ...drafted.references].map(asRow),
+		template,
+		file: 'document',
+		own: new Uint8Array(readFileSync(path)),
+	})
+	const back = readDocx(
+		file,
+		`${pathwaySlug}.export.docx`,
+		redraftReadOptions(template.key, pathwaySlug),
+	)
+	return {
+		source: model,
+		exported: back.model,
+		file,
+		differences: compareModels(model, back.model, { source: media, exported: back.media }),
+	}
+}
+
+/** A pathway's draft as the draft routes export it: each section as the lifecycle resolves it
+ *  while the core has never published (a shared section is core's draft body, as the template
+ *  seed wrote it, with the pathway's layers over it), published as a pathway publishes. */
+function exportable(drafted: LegacyImport, core: MappedTemplate): ExportableSection[] {
 	const coreBodies = new Map(core.sections.map((s) => [s.id, normalBody(s.bodyJson)]))
 	const subject = drafted.document.subject
-	const sections = outlineOrder(
+	return outlineOrder(
 		drafted.sections.map((s) => {
 			const row = seedForm(s)
 			return {
@@ -292,25 +329,103 @@ export async function pathwayRoundTrip(pathwaySlug: string): Promise<RoundTrip |
 			notes: [],
 		}),
 	)
+}
+
+/** A section of a draft as a reader reads it: its title and its words. */
+export interface SectionReading {
+	title: string | null
+	words: string
+}
+
+/** A body's words as a reader reads them: a block's text runs on, whatever marks split it;
+ *  blocks are apart. */
+const wordsOf = (body: JsonNode | null): string => {
+	const read = (n: JsonNode): string =>
+		n.type === 'text'
+			? (n.text ?? '')
+			: n.type === 'citation'
+				? '[citation]'
+				: ` ${(n.content ?? []).map(read).join('')} `
+	return body ? read(body).replace(/\s+/g, ' ').trim() : ''
+}
+
+/** The QRG part of a draft as a reader reads it, section by section in outline order. */
+const guideReading = (drafted: LegacyImport, core: MappedTemplate): SectionReading[] =>
+	exportable(drafted, core)
+		.filter((s) => inQrgPart(s.row.address) && !s.row.hidden)
+		.map((s) => ({ title: s.row.title, words: wordsOf(s.publishable) }))
+
+/**
+ * A guide drafted in Word imports like a full pathway (Q-3, I-1): a pathway's draft, its QRG
+ * part exported as the guide's own Word file (as draft-guide.docx is), read back and imported
+ * over the same draft. The guide reads as it did, section by section and word for word, and
+ * the document's sections are untouched.
+ */
+export async function guideImportRoundTrip(pathwaySlug: string): Promise<{
+	/** The guide's Word file as the export wrote it. */
+	file: Uint8Array
+	/** The QRG part's sections as they publish, before and after. */
+	beforeBodies: (JsonNode | null)[]
+	afterBodies: (JsonNode | null)[]
+	before: SectionReading[]
+	after: SectionReading[]
+	/** The document's sections, before and after: the guide's import never touches them. */
+	documentBefore: string
+	documentAfter: string
+	report: DocxImport['report']
+}> {
+	const pathway = LEGACY_PATHWAYS.find((p) => p.pathwaySlug === pathwaySlug)
+	if (!pathway) throw new Error(`${pathwaySlug} is not catalogued`)
+	const { hyperlinks, cores } = seededCores(deterministicId)
+	const core = cores.get(pathway.audience)
+	if (!core) throw new Error(`no core for ${pathway.audience}`)
+	const template = TEMPLATES.find((t) => t.kind === pathway.audience)
+	if (!template) throw new Error(`no template for ${pathway.audience}`)
+	const migrated = mapLegacy({
+		model: JSON.parse(
+			readFileSync(join(appDir, 'legacy', 'extracted', `${pathway.slug}.model.json`), 'utf8'),
+		),
+		pathway,
+		core,
+		id: deterministicId,
+		orgId: `pending:${pathwaySlug}`,
+		actorId: 'the round trip',
+	})
+	const path = redraftPath(pathwaySlug)
+	const drafted = path
+		? draftFromRedraft({ pathway, path, core, migrated, id: deterministicId, hyperlinks }).drafted
+		: migrated
 	const file = await exported({
 		title: drafted.document.title,
 		kind: 'pathway',
-		sections,
-		// Core's references and the pathway's: a core block cites core's.
+		sections: exportable(drafted, core),
 		references: [...core.references, ...drafted.references].map(asRow),
 		template,
-		file: 'document',
-		own: new Uint8Array(readFileSync(path)),
+		file: 'guide',
 	})
-	const back = readDocx(
-		file,
-		`${pathwaySlug}.export.docx`,
-		redraftReadOptions(template.key, pathwaySlug),
-	)
+	const reimported = draftFromGuide({
+		pathway,
+		path: `${pathwaySlug}.guide.export.docx`,
+		bytes: file,
+		core,
+		drafted,
+		id: deterministicId,
+		hyperlinks,
+	})
+	const documentOf = (d: LegacyImport) =>
+		JSON.stringify(d.sections.filter((s) => !inQrgPart(s.address)))
+	const bodiesOf = (d: LegacyImport) =>
+		exportable(d, core)
+			.filter((s) => inQrgPart(s.row.address) && !s.row.hidden)
+			.map((s) => s.publishable)
 	return {
-		source: model,
-		exported: back.model,
 		file,
-		differences: compareModels(model, back.model, { source: media, exported: back.media }),
+		beforeBodies: bodiesOf(drafted),
+		afterBodies: bodiesOf(reimported.drafted),
+		before: guideReading(drafted, core),
+		after: guideReading(reimported.drafted, core),
+		documentBefore: documentOf(drafted),
+		documentAfter: documentOf(reimported.drafted),
+		report: reimported.imported.report,
 	}
 }

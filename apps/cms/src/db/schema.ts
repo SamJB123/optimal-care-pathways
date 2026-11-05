@@ -136,6 +136,11 @@ export const documents = sqliteTable(
 		 *  written onto it, the template behind it, so each block it holds is written as its own
 		 *  paragraph was (decisions 181, 187). Confidential: stored, never served. */
 		wordFile: text('word_file'),
+		/** The Word file its quick reference guide was redrafted in (Q-3), by its key in the
+		 *  FILES bucket: the guide template with its drafters' work in it, which the guide's
+		 *  export (draft-guide.docx) is written onto, as the document's is onto `word_file`.
+		 *  Confidential: stored, never served. */
+		guideWordFile: text('guide_word_file'),
 		createdAt: createdAt(),
 		updatedAt: timestampMs('updated_at'),
 	},

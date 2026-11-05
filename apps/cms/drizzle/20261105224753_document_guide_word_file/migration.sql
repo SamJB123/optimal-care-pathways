@@ -1,0 +1,1 @@
+ALTER TABLE `documents` ADD `guide_word_file` text;
