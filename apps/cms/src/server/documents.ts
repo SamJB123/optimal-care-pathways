@@ -18,6 +18,7 @@ import {
 	sectionLabels,
 	timeframeRows,
 } from '#/content/derived.ts'
+import { layeredBody } from '#/content/layers.ts'
 import { parseNotes, type SectionNote } from '#/content/notes.ts'
 import { publishableHash } from '#/content/publish.ts'
 import type { JsonNode } from '#/content/schema.ts'
@@ -231,6 +232,12 @@ async function derivedFor(
 		)
 		for (const c of cores) coreBodies.set(c.id, c.bodyJson ?? null)
 	}
+	// A shared section reads as core's body with the pathway's layers over it (161): its own
+	// citations, fills and timeframes count, as the page shows them.
+	const resolvedBody = (r: SectionRow) =>
+		r.ownership === 'shared' && r.coreSectionId
+			? layeredBody(coreBodies.get(r.coreSectionId) ?? null, r.layersJson)
+			: (r.bodyJson ?? null)
 	const ordered = outlineOrder(rows)
 		.filter((r) => !r.hidden && !r.apparatus)
 		.map((r) => ({
@@ -239,17 +246,10 @@ async function derivedFor(
 			printedNumber: r.printedNumber,
 			title: r.title,
 			titleCitations: r.titleCitations ?? [],
-			body:
-				r.ownership === 'shared' && r.coreSectionId
-					? (coreBodies.get(r.coreSectionId) ?? null)
-					: (r.bodyJson ?? null),
+			body: resolvedBody(r),
 		}))
 	const cited = ordered.map((s) => citedBody(s.titleCitations, s.body))
 	const topology = TEMPLATES.find((t) => t.templateId === document.templateId)?.map ?? null
-	const resolvedBody = (r: SectionRow) =>
-		r.ownership === 'shared' && r.coreSectionId
-			? (coreBodies.get(r.coreSectionId) ?? null)
-			: (r.bodyJson ?? null)
 	const map = topology
 		? pathwayMapView({
 				documentId: document.id,
