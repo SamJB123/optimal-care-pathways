@@ -19,7 +19,7 @@ import {
 	type JsonNode,
 	jsonOf,
 	parseBody,
-	withoutBlockIds,
+	withoutIdentity,
 } from './schema.ts'
 
 export interface AnnotatedBody {
@@ -33,9 +33,9 @@ export interface AnnotatedBody {
 /** The draft body with its changes against `published` marked. A body never published
  *  is wholly an insertion. */
 export function annotateChanges(published: JsonNode | null, draft: JsonNode | null): AnnotatedBody {
-	// Compared as content: block ids are identity, never a change (F-1).
-	const oldDoc = parseBody(withoutBlockIds(published ?? emptyBody()))
-	const newDoc = parseBody(withoutBlockIds(draft ?? emptyBody()))
+	// Compared as content: a block's identity and provenance are never a change (F-1).
+	const oldDoc = parseBody(withoutIdentity(published ?? emptyBody()))
+	const newDoc = parseBody(withoutIdentity(draft ?? emptyBody()))
 	if (oldDoc.eq(newDoc)) return { body: jsonOf(newDoc), inserted: 0, deleted: 0, changed: false }
 
 	const step = new ReplaceStep(0, oldDoc.content.size, new Slice(newDoc.content, 0, 0))
@@ -70,8 +70,8 @@ export function annotateChanges(published: JsonNode | null, draft: JsonNode | nu
 
 /** A stable hash of a body's JSON, for pinning what a review saw (decision 119). */
 export async function bodyHash(body: JsonNode | null): Promise<string> {
-	// Content only: a block's id is its identity, not something a reader sees (F-1).
-	const bytes = new TextEncoder().encode(JSON.stringify(withoutBlockIds(body ?? emptyBody())))
+	// Content only: a block's identity and provenance are nothing a reader sees (F-1).
+	const bytes = new TextEncoder().encode(JSON.stringify(withoutIdentity(body ?? emptyBody())))
 	const digest = await crypto.subtle.digest('SHA-256', bytes)
 	return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('')
 }

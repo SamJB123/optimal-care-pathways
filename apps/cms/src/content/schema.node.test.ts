@@ -50,14 +50,16 @@ const body: JsonNode = {
 describe('jsonOf', () => {
 	it('writes what ProseMirror writes, key for key, a list-valued attribute included', () => {
 		const node = parseBody(body)
-		// ProseMirror writes every attribute; a block id still null is the one left out (and
-		// with it an attrs object it was alone in).
+		// ProseMirror writes every attribute; a block's id and source still null are the ones
+		// left out (and with them an attrs object they were alone in).
 		const withoutNullIds = (json: Record<string, unknown>): Record<string, unknown> => {
 			const out: Record<string, unknown> = {}
 			for (const [k, v] of Object.entries(json)) {
 				if (k === 'attrs' && v && typeof v === 'object') {
 					const attrs = Object.fromEntries(
-						Object.entries(v).filter(([a, x]) => !(a === 'blockId' && x === null)),
+						Object.entries(v).filter(
+							([a, x]) => !((a === 'blockId' || a === 'source') && x === null),
+						),
 					)
 					if (Object.keys(attrs).length > 0) out.attrs = attrs
 				} else if (k === 'content' && Array.isArray(v)) out.content = v.map(withoutNullIds)

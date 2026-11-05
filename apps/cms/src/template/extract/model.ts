@@ -85,6 +85,8 @@ export interface TableCell {
 
 export interface TableRow {
 	cells: TableCell[]
+	/** Word's id for the row (`w14:paraId`), from a Word source. */
+	paraId?: string
 }
 
 export interface Table {

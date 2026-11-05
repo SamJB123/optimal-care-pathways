@@ -134,11 +134,13 @@ describe('stage two from Word: the October drafts mapped to the content schema',
 		})
 	})
 
-	it('keys every section by its heading’s Word paragraph id, once per template', () => {
+	it('keys every section once per template, and records its heading’s Word id as its source', () => {
 		for (const m of [cancer, population, principles]) {
 			const keys = m.sections.map((s) => s.key)
-			expect(keys.every((k) => typeof k === 'string' && /^[0-9A-F]{8}$/.test(k))).toBe(true)
+			expect(keys.every((k) => typeof k === 'string' && k.length > 0)).toBe(true)
 			expect(new Set(keys).size).toBe(keys.length)
+			// Provenance, kept apart from the key: where each section came from in Word.
+			expect(m.sections.every((s) => /^[0-9A-F]{8}$/.test(s.source ?? ''))).toBe(true)
 		}
 	})
 
@@ -192,7 +194,7 @@ describe('the grammar of the October cancer template', () => {
 			family: '',
 			variant: 'soft',
 		})
-		expect(box?.attrs?.blockId).toMatch(/^blk_b[0-9A-F]{8}$/)
+		expect(box?.attrs?.blockId).toMatch(BLOCK_ID)
 		expect(textOf(find(box ? [box] : [], 'guidance').slice(0, 1))).toMatch(/^Complete the boxes/)
 		const [table] = find(epidemiology, 'table')
 		expect(table?.content?.length).toBe(6)
@@ -367,11 +369,34 @@ describe('the grammar of the October cancer template', () => {
 		expect(again.sections.map((s) => idsOf(s.bodyJson))).toEqual(
 			cancer.sections.map((s) => idsOf(s.bodyJson)),
 		)
-		// A paragraph read from Word is its paragraph id; a box takes its first paragraph's.
+		// Provenance is kept apart from identity: a paragraph's source is its Word paragraph,
+		// a box's the Word rows of its table, a banner's the paragraph it was read from; no id
+		// carries any of them.
 		const [box] = find(body('1.1.1'), 'box')
-		const paragraphs = find(box ? [box] : [], 'paragraph')
-		expect(paragraphs[0]?.attrs?.blockId).toMatch(/^blk_[0-9A-F]{8}$/)
-		expect(box?.attrs?.blockId).toMatch(/^blk_b[0-9A-F]{8}$/)
+		const [paragraph] = find(box ? [box] : [], 'paragraph')
+		expect(paragraph?.attrs?.source).toMatch(/^[0-9A-F]{8}$/)
+		expect(box?.attrs?.source).toMatch(/^[0-9A-F]{8}(?: [0-9A-F]{8})+$/)
+		const [banner] = find(body('find-out-more/step-4-treatment/clinical-trials'), 'banner')
+		expect(banner?.attrs?.source).toMatch(/^[0-9A-F]{8}$/)
+		for (const node of [box, paragraph, banner])
+			expect(String(node?.attrs?.blockId)).not.toContain(String(node?.attrs?.source).slice(0, 8))
+		// Every block a Word paragraph or row was read into says so. Only the groupings the
+		// CMS makes (guidance, alternatives, entry lists, lists), a callout made from one
+		// table cell (Word names the row, not the cell) and what it makes from nothing (a
+		// figure, a derived view) have none.
+		const unsourced = new Map<string, number>()
+		const walk = (n: JsonNode) => {
+			const kind = n.type === 'box' ? `box:${String(n.attrs?.kind)}` : n.type
+			if (identified.has(n.type) && !n.attrs?.source)
+				unsourced.set(kind, (unsourced.get(kind) ?? 0) + 1)
+			for (const c of n.content ?? []) walk(c)
+		}
+		for (const s of cancer.sections) walk(s.bodyJson)
+		expect([...unsourced.keys()].sort()).toEqual(
+			expect.arrayContaining(['guidance', 'list', 'resourceList', 'variants']),
+		)
+		for (const kind of ['banner', 'resource', 'table', 'box:developer', 'box:resources'])
+			expect(unsourced.get(kind) ?? 0, kind).toBe(0)
 	})
 
 	it('emits a valid, non-empty body for every section of every template', () => {

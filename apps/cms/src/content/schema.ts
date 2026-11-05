@@ -751,17 +751,20 @@ const IDENTIFIED_BLOCKS = [
 	'pageBreak',
 ] as const
 
-/** What a block id looks like: the editor's (`blk_` and a UUID's hex) or the seed's (`blk_`
- *  and the Word paragraph id it was read from, with a letter for the block's kind). */
+/** What a block id looks like: `blk_` and an opaque string. It means nothing; nothing
+ *  reads anything from it. */
 export const BLOCK_ID = /^blk_[A-Za-z0-9_-]+$/
 
+/** Word's own ids (`w14:paraId`) for the paragraphs and table rows a block was read from,
+ *  space-separated. */
+export const WORD_SOURCE = /^[0-9A-F]{8}(?: [0-9A-F]{8})*$/
+
 /**
- * A block's durable identity (F-1): `blockId`, kept at rest so it outlives the live
- * session, the room, publishing and a reseed of the same issue. The seed mints it from
- * the Word paragraph a block was read from, so it also outlives Cancer Australia's own
- * edits; the editor (ui-solid's block identity) mints the rest and keeps every id
- * through splits, moves and joins. Comparisons of content ignore it (`withoutBlockIds`).
- * Never written when null, so a body without ids reads as it always has.
+ * A block's identity (F-1, decision 175): `blockId`, opaque, unique in its document and
+ * unchanged while the block lives. Kept at rest, so it outlives the live session, the
+ * room and publishing. The editor (ui-solid's block identity) mints ids for new blocks and
+ * keeps every id through splits, moves and joins; the seed mints them repeatably. Never
+ * written when null, so a body without ids reads as it always has.
  */
 const defineBlockIdAttr = (type: (typeof IDENTIFIED_BLOCKS)[number]) =>
 	defineNodeAttr<typeof type, 'blockId', string | null>({
@@ -775,6 +778,24 @@ const defineBlockIdAttr = (type: (typeof IDENTIFIED_BLOCKS)[number]) =>
 		},
 		toDOM: (value) => (typeof value === 'string' ? ['data-block-id', value] : null),
 		parseDOM: (element) => element.getAttribute('data-block-id'),
+	})
+
+/**
+ * Where a block came from (decision 175): the Word paragraphs and rows it was read from,
+ * by Word's own ids. Provenance, not identity: a block keeps its id when its text changes,
+ * and a new template issue is matched to the blocks already here by these ids (T-3), so a
+ * matched block keeps its id. A block written in the CMS has none.
+ */
+const defineSourceAttr = (type: (typeof IDENTIFIED_BLOCKS)[number]) =>
+	defineNodeAttr<typeof type, 'source', string | null>({
+		type,
+		attr: 'source',
+		default: null,
+		splittable: false,
+		validate: (value) => {
+			if (value !== null && (typeof value !== 'string' || !WORD_SOURCE.test(value)))
+				throw new RangeError(`[content] not a list of Word ids: ${String(value)}`)
+		},
 	})
 
 /**
@@ -843,6 +864,7 @@ export function defineContentSchema() {
 		defineTextAlignAttr('heading'),
 		defineTextAlignAttr('carePoint'),
 		union(IDENTIFIED_BLOCKS.map(defineBlockIdAttr)),
+		union(IDENTIFIED_BLOCKS.map(defineSourceAttr)),
 	)
 }
 
@@ -853,16 +875,16 @@ export type MarkName = keyof ExtractMarks<ContentExtension> & string
 /** The block node names that carry durable identity in the editor. */
 export const BLOCK_NODE_NAMES = IDENTIFIED_BLOCKS satisfies readonly NodeName[]
 
-/** A body with its block ids removed: for comparing and hashing CONTENT, which a block's
- *  identity is not part of (an id minted by the editor changes nothing a reader sees). */
-export function withoutBlockIds(body: JsonNode): JsonNode {
+/** A body without its blocks' identity and provenance: for comparing and hashing CONTENT,
+ *  which neither is part of (an id the editor mints changes nothing a reader sees). */
+export function withoutIdentity(body: JsonNode): JsonNode {
 	const { attrs, content, ...rest } = body
 	const out: JsonNode = { ...rest }
 	if (attrs) {
-		const { blockId: _id, ...kept } = attrs
+		const { blockId: _id, source: _source, ...kept } = attrs
 		if (Object.keys(kept).length > 0) out.attrs = kept
 	}
-	if (content) out.content = content.map(withoutBlockIds)
+	if (content) out.content = content.map(withoutIdentity)
 	return out
 }
 
@@ -920,8 +942,10 @@ function jsonAttrs(
 	attrs: Readonly<Record<string, unknown>>,
 	where: string,
 ): Record<string, JsonAttr> | undefined {
-	// A block without an id writes none, so bodies read and hash as they did before ids.
-	const entries = Object.entries(attrs).filter(([k, v]) => !(k === 'blockId' && v === null))
+	// A block without an id or a source writes neither, so bodies read as they did before.
+	const entries = Object.entries(attrs).filter(
+		([k, v]) => !((k === 'blockId' || k === 'source') && v === null),
+	)
 	return entries.length === 0
 		? undefined
 		: Object.fromEntries(entries.map(([k, v]) => [k, jsonAttr(v, where)]))

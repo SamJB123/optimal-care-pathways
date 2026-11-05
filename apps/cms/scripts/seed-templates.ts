@@ -103,6 +103,7 @@ const emit = async (seeded: SeedResult) => {
 				parent_id: s.parentId,
 				address: s.address,
 				key: s.key,
+				source: s.source,
 				canonical: s.canonical,
 				printed_number: s.printedNumber,
 				title: s.title,

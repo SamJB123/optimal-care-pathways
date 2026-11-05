@@ -141,11 +141,15 @@ export const sections = sqliteTable(
 		parentId: text('parent_id'),
 		/** THE CANONICAL ADDRESS within the document (see the file comment). */
 		address: text('address').notNull(),
-		/** The section's stable key, which outlives its number and title (decision 174):
-		 *  the template heading's Word paragraph id, carried by the core section and by
-		 *  every pathway's section seeded from it. Cross-references (`sectionRef`) find
-		 *  their section by it. Null on a section a pathway adds. */
+		/** The section's stable key, which outlives its number and title (decisions 174,
+		 *  175): opaque, made once when the section is first seeded and kept from issue to
+		 *  issue, carried by the core section and every pathway section seeded from it.
+		 *  Cross-references (`sectionRef`) find their section by it. Null on a section a
+		 *  pathway adds. */
 		key: text('key'),
+		/** Where the section came from: its heading's Word paragraph id. Provenance, not
+		 *  identity: a later template issue's sections are matched to these by it (T-3). */
+		source: text('source'),
 		/** True where the address is the template's printed number, and therefore
 		 *  immutable: cannot be renamed or reordered, only hidden. */
 		canonical: bool('canonical').notNull().default(false),

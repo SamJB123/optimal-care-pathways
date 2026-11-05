@@ -512,10 +512,11 @@ PDFs. Where a decision below changes an earlier one, the earlier entry says so.
      so that "if the numbering shifts again … everywhere automatically gets that
      numbering"). A cross-reference to a step or numbered section is a `sectionRef` atom
      that prints its target's number and title as they stand, as a citation prints its
-     number. It finds the target by the section's stable KEY: the template heading's Word
-     paragraph id, which Cancer Australia's own edits keep (the colorectal redraft kept
-     1,944 of October's ids, ~650 on changed text). The key is carried by the core section,
-     every pathway's section seeded from it, and each published version (F-2, first half).
+     number. It finds the target by the section's stable KEY: opaque, made once when the
+     section is first seeded and kept from issue to issue (175). The key is carried by the
+     core section, every pathway's section seeded from it, and each published version
+     (F-2, first half). (First written as the heading's Word paragraph id; amended by 175:
+     that id is the section's provenance, `sections.source`, not its key.)
      Where a draft's printed number names a different section than its printed title, and the title
      is word for word the title of exactly one section of that kind, the title wins and
      the resolution list records the correction; October's two slips ("6.9 Advance Care
@@ -523,14 +524,30 @@ PDFs. Where a decision below changes an earlier one, the earlier entry says so.
      End-of-life care" → Step 7) are corrected this way. Anything less certain stays as
      printed. An author's Link tool inserts the same atom when nothing is selected. The
      linked words an author selects stay their own words.
-175. EVERY BLOCK HAS A DURABLE ID (F-1, the foundation of 161). `blockId` is part of the
-     content schema, so it survives the room, the database, publishing and a reseed;
-     the editor's block identity keeps it through splits, moves and joins and mints
-     ids for new blocks. The seed mints ids deterministically from Word: a paragraph is
-     `blk_<its paragraph id>`, any other block takes its first paragraph's id with a
-     letter for its kind (`blk_b…` a box), and a block with no paragraph takes the
-     section's key. Content comparisons (hashes, diffs, "changed since") ignore ids, so
-     identity never reads as an edit.
+175. IDENTITY AND PROVENANCE ARE KEPT APART (F-1, the foundation of 161; owner's five whys,
+     2026-11-05). Why ids at all: a pathway's relationship to a piece of core text (use
+     it, omit it, insert after it, its own copy of it) must stay correct while either side
+     changes, in the CMS and across Cancer Australia's Word issues; position cannot carry
+     that, and text cannot (the text is what changes). So:
+     - IDENTITY: `blockId` on every block, and `key` on every section, is opaque, unique
+       in its document and unchanged while the block lives. It means nothing and nothing
+       reads anything from it. The editor mints ids for new blocks and keeps them through
+       splits, moves and joins; the seed mints them repeatably from stable inputs only (a
+       block: its section's key and its place; a section: the template kind and its
+       first address), so the core seed and the legacy seed agree.
+     - PROVENANCE: `source` on a block, and `sections.source`, names the Word paragraphs
+       and table rows it was read from, by Word's own ids (Word identifies paragraphs and
+       table rows, nothing else). The CMS's own groupings (guidance, alternatives, lists,
+       entry lists, a callout made from one cell) and what it makes from nothing have none.
+     - A new template issue is matched to the blocks and sections already here by
+       provenance (T-3): a matched block keeps its id, so after the first seed an id never
+       changes. Once pathways reference a core document's blocks, it is never reseeded;
+       changes arrive through the revision migration.
+     - Content comparisons (hashes, diffs, "changed since") ignore both, so identity and
+       provenance never read as an edit.
+     (Superseded the first cut, which made the id the Word id with a letter for the
+     block's kind: it lost banners' and entries' Word ids, needed collision suffixes, and
+     ids that encode kind or origin mislead when either changes.)
 - Process (owner, 2026-11-05): Cancer Australia responds to the implementation, not to a
   list of proposals.
 

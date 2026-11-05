@@ -463,13 +463,13 @@ describe('the October 2026 templates', () => {
 			['3.5 → 6.8', '4.4.4 → 6.8', '6.4.2 → 6.8'],
 			['3.5 → 6.8', '4.4.4 → 6.8', '6.4.2 → 6.8', '6.8 → 7'],
 		])
-		// Each points at its section by the heading's Word paragraph id.
+		// Each points at its section by the section's key.
 		for (const [m, address] of [
 			[mapped[1], '6.8'],
 			[mapped[2], '7'],
 		] as const) {
 			const key = m?.sections.find((s) => s.address === address)?.key
-			expect(key).toMatch(/^[0-9A-F]{8}$/)
+			expect(key).toEqual(expect.any(String))
 			const refs = (m?.sections ?? []).flatMap((s) => {
 				const out: JsonNode[] = []
 				const visit = (n: JsonNode) => {

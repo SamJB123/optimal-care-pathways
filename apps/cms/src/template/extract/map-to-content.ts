@@ -23,7 +23,12 @@
  * step number for a step, a slug path under the parent otherwise.
  */
 
-import type { ColorFamily, JsonMark, JsonNode } from '#/content/schema.ts'
+import {
+	BLOCK_NODE_NAMES,
+	type ColorFamily,
+	type JsonMark,
+	type JsonNode,
+} from '#/content/schema.ts'
 import type { Ownership } from '#/db/schema.ts'
 import { addressSegment } from '../../lib/outline.ts'
 import type { DocumentRow, ReferenceRow, SectionRow, SeedResult, TemplateRow } from '../rows.ts'
@@ -54,7 +59,10 @@ export interface MapInput {
 	/** The central organisation that owns core content. */
 	orgId: string
 	/** Deterministic id for a (kind, key) pair. */
-	id: (kind: 'template' | 'document' | 'section' | 'reference', key: string) => string
+	id: (
+		kind: 'template' | 'document' | 'section' | 'reference' | 'key' | 'block',
+		key: string,
+	) => string
 	/** Where the authors' "<hyperlink to be added>" notes point (hyperlinks.ts). Without
 	 *  it the notes stay as printed. */
 	hyperlinks?: HyperlinkTargets
@@ -603,78 +611,37 @@ const paragraphNode = (
 		instructionAsMark: options.markInstruction || !isInstructionParagraph(p, g),
 	})
 	if (content.length === 0) return null
-	// A paragraph read from Word is the block Word knows by its paragraph id (F-1): the id
-	// Cancer Australia's own edits keep, so the block keeps its identity across issues.
 	const attrs = {
 		...(p.align === 'left' ? {} : { textAlign: p.align }),
-		...(p.paraId ? { blockId: `blk_${p.paraId}` } : {}),
+		...sourceAttr([p.paraId]),
 	}
 	return Object.keys(attrs).length > 0
 		? { type: 'paragraph', attrs, content }
 		: { type: 'paragraph', content }
 }
 
-/** The letter a block's kind adds to the id of the paragraph it opens with, so a box, the
- *  guidance in it and its first paragraph are three blocks with three ids. */
-const BLOCK_KIND_LETTER: Record<string, string> = {
-	heading: 'h',
-	blockquote: 'q',
-	table: 't',
-	list: 'l',
-	box: 'b',
-	columns: 'c',
-	figureRow: 'f',
-	variants: 'v',
-	banner: 'n',
-	timeframe: 'm',
-	resourceList: 'r',
-	resource: 'e',
-	guidance: 'g',
-	paragraph: 'p',
-	image: 'i',
-	horizontalRule: 'x',
-	timeframeSnapshot: 's',
-	pathwayMap: 'a',
-	pageBreak: 'k',
+/** A block's provenance (decision 175): `{ source }` naming the Word paragraphs and rows it
+ *  was read from by Word's own ids, or nothing where Word gave none (a PDF source). */
+function sourceAttr(ids: readonly (string | undefined)[]): { source?: string } {
+	const known = [...new Set(ids.filter((id): id is string => typeof id === 'string'))]
+	return known.length > 0 ? { source: known.join(' ') } : {}
 }
 
+const IDENTIFIED = new Set<string>(BLOCK_NODE_NAMES)
+
 /**
- * Every block of a seeded body gets a deterministic id (F-1), so the core blocks a pathway
- * will reference have the same ids on every reseed of the same issue. A paragraph read
- * from Word already carries `blk_<paraId>`; any other block takes the id of the first
- * paragraph inside it with its kind's letter (`blk_b<paraId>` for a box); a block with no
- * such paragraph (a figure, a derived view, an empty cell's paragraph) takes the section's
- * key, its kind's letter and its place. Ids are unique within the body.
+ * Every block of a seeded body its identity (F-1, decision 175): an opaque id, the same on
+ * every run over the same file because it is made from stable inputs only, the section's
+ * key and the block's place in the section. It means nothing and nothing reads anything
+ * from it. Where a block came from is its `source`, kept apart; a later template issue is
+ * matched to these blocks by that (T-3), so a matched block keeps its id.
  */
-export function mintBlockIds(body: JsonNode, sectionKey: string): JsonNode {
-	const used = new Set<string>()
-	let ordinal = 0
-	const unique = (id: string) => {
-		let candidate = id
-		for (let n = 2; used.has(candidate); n++) candidate = `${id}_${n}`
-		used.add(candidate)
-		return candidate
-	}
-	const firstParagraphId = (node: JsonNode): string | null => {
-		for (const child of node.content ?? []) {
-			const id = child.type === 'paragraph' ? child.attrs?.blockId : firstParagraphId(child)
-			if (typeof id === 'string') return id
-		}
-		return null
-	}
+export function mintBlockIds(body: JsonNode, mint: (place: number) => string): JsonNode {
+	let place = 0
 	const visit = (node: JsonNode): JsonNode => {
+		const own = IDENTIFIED.has(node.type) ? mint(++place) : null
 		const content = node.content?.map(visit)
-		const letter = BLOCK_KIND_LETTER[node.type]
-		if (letter === undefined) return content ? { ...node, content } : node
-		const own = node.attrs?.blockId
-		let id: string
-		if (typeof own === 'string') id = unique(own)
-		else {
-			const inner = firstParagraphId(node)
-			const base = inner ? `blk_${letter}${inner.slice('blk_'.length)}` : null
-			id = unique(base ?? `blk_${sectionKey}_${letter}${++ordinal}`)
-		}
-		const out: JsonNode = { ...node, attrs: { ...node.attrs, blockId: id } }
+		const out: JsonNode = own ? { ...node, attrs: { ...node.attrs, blockId: own } } : { ...node }
 		if (content) out.content = content
 		return out
 	}
@@ -922,22 +889,29 @@ function classifyRow(
 	return { row, kind: 'content', icon, cells }
 }
 
-const bannerNode = (cell: TableCell, g: Grammar): JsonNode => ({
-	type: 'banner',
-	content: inlineOf(
-		allParagraphs(cell.blocks).flatMap((p) => p.runs),
-		g,
-		{ instructionAsMark: false },
-	),
-})
+const bannerNode = (cell: TableCell, g: Grammar): JsonNode => {
+	const paragraphs = allParagraphs(cell.blocks)
+	const source = sourceAttr(paragraphs.map((p) => p.paraId))
+	return {
+		type: 'banner',
+		...(source.source ? { attrs: source } : {}),
+		content: inlineOf(
+			paragraphs.flatMap((p) => p.runs),
+			g,
+			{ instructionAsMark: false },
+		),
+	}
+}
 
 /** A real table: rows of several columns; shaded or TH label cells are header cells. */
 /** `cells` picks the cells a row contributes: a box's column rows leave the band icons
  *  out (`r.cells`), a real table keeps every cell and its figures (`r.row.cells`). */
 function tableNode(rows: ClassifiedRow[], g: Grammar, mode: 'box' | 'real' = 'box'): JsonNode {
 	g.stats.tables++
+	const source = sourceAttr(rows.map((r) => r.row.paraId))
 	return {
 		type: 'table',
+		...(source.source ? { attrs: source } : {}),
 		content: rows.map((r) => ({
 			type: 'tableRow',
 			content: (mode === 'real' ? r.row.cells : r.cells).map((cell) => {
@@ -1079,6 +1053,8 @@ const isBareTitleRow = (blocks: Block[]): boolean => {
 /** An entry left without an address whose note was "<hyperlink to be added>" is
  *  remembered: the seed's resolver gives it the address its title names (hyperlinks.ts). */
 function noteResource(node: JsonNode, paragraphs: Paragraph[], g: Grammar): JsonNode {
+	// The entry's provenance, set on the node itself: the resolver knows it by identity.
+	node.attrs = { ...node.attrs, ...sourceAttr(paragraphs.map((p) => p.paraId)) }
 	if (node.attrs?.url === '' && hasHyperlinkNote(plainText(paragraphs.flatMap((p) => p.runs))))
 		g.notedResources.add(node)
 	return node
@@ -1115,7 +1091,8 @@ function resourceNode(paragraphs: Paragraph[], g: Grammar): JsonNode {
 		const description: JsonNode[] = []
 		for (const p of more) {
 			const content = inlineOf(withoutHyperlinkNotes(p.runs), g, { instructionAsMark: true })
-			if (content.length > 0) description.push({ type: 'paragraph', content })
+			if (content.length > 0)
+				description.push({ type: 'paragraph', attrs: sourceAttr([p.paraId]), content })
 		}
 		const url =
 			paragraphs
@@ -1137,7 +1114,8 @@ function resourceNode(paragraphs: Paragraph[], g: Grammar): JsonNode {
 	if (tail.length > 0) description.push({ type: 'paragraph', content: tail })
 	for (const p of more) {
 		const content = inlineOf(withoutHyperlinkNotes(p.runs), g, { instructionAsMark: true })
-		if (content.length > 0) description.push({ type: 'paragraph', content })
+		if (content.length > 0)
+			description.push({ type: 'paragraph', attrs: sourceAttr([p.paraId]), content })
 	}
 	// The title's own full stop, which Word set outside the bold run, is not a
 	// description ("Surgery." → description "."); nor does a description open with it.
@@ -1192,7 +1170,8 @@ function boxContent(rows: ClassifiedRow[], g: Grammar, kind: string = 'plain'): 
 		}
 		if (isGroupHeader(r, rows)) {
 			flushEntry()
-			out.push({ ...bannerNode(cell, g), attrs: { tone: 'sub' } })
+			const banner = bannerNode(cell, g)
+			out.push({ ...banner, attrs: { ...banner.attrs, tone: 'sub' } })
 			continue
 		}
 		// The box's heading row ("Find out more" beside its icon) is a title, not an entry.
@@ -1278,7 +1257,12 @@ function timeframeNodes(rows: ClassifiedRow[], g: Grammar): JsonNode[] {
 	// Each stopwatch row: a care point (the bold lead paragraph) and its statement(s);
 	// "Or" rows between statements make alternatives of one care point.
 	const out: JsonNode[] = []
-	let current: { carePoint: JsonNode[]; alternatives: JsonNode[][] } | null = null
+	let current: {
+		carePoint: JsonNode[]
+		alternatives: JsonNode[][]
+		/** The Word rows the care point was read from. */
+		rows: (string | undefined)[]
+	} | null = null
 	const flush = () => {
 		if (!current) return
 		g.stats.timeframes++
@@ -1297,8 +1281,10 @@ function timeframeNodes(rows: ClassifiedRow[], g: Grammar): JsonNode[] {
 				? { type: 'carePoint', content: current.carePoint }
 				: { type: 'carePoint' }
 		const empty: JsonNode[] = [{ type: 'paragraph' }]
+		const source = sourceAttr(current.rows)
 		out.push({
 			type: 'timeframe',
+			...(source.source ? { attrs: source } : {}),
 			content: [carePoint, ...(statements.length > 0 ? statements : empty)],
 		})
 		current = null
@@ -1306,6 +1292,7 @@ function timeframeNodes(rows: ClassifiedRow[], g: Grammar): JsonNode[] {
 	for (const r of rows) {
 		if (r.kind === 'or') {
 			current?.alternatives.push([])
+			current?.rows.push(r.row.paraId)
 			continue
 		}
 		const cell = r.cells[0]
@@ -1326,6 +1313,7 @@ function timeframeNodes(rows: ClassifiedRow[], g: Grammar): JsonNode[] {
 				current = {
 					carePoint: inlineOf(lead.runs, g, { instructionAsMark: true }),
 					alternatives: [[]],
+					rows: [r.row.paraId],
 				}
 				const rest = blockNodes(
 					cell.blocks.filter((b) => b !== lead && !(b.kind === 'figure' && isIcon(b))),
@@ -1335,7 +1323,8 @@ function timeframeNodes(rows: ClassifiedRow[], g: Grammar): JsonNode[] {
 				continue
 			}
 		}
-		if (!current) current = { carePoint: [], alternatives: [[]] }
+		if (!current) current = { carePoint: [], alternatives: [[]], rows: [] }
+		current.rows.push(r.row.paraId)
 		current.alternatives.at(-1)?.push(
 			...blockNodes(
 				cell.blocks.filter((b) => !(b.kind === 'figure' && isIcon(b))),
@@ -1437,7 +1426,12 @@ function boxSegmentNodes(rows: ClassifiedRow[], g: Grammar): JsonNode[] {
 			return [
 				{
 					type: 'box',
-					attrs: { kind: 'developer', icon: 'pen', family: '' },
+					attrs: {
+						kind: 'developer',
+						icon: 'pen',
+						family: '',
+						...sourceAttr(rows.map((r) => r.row.paraId)),
+					},
 					content: [...guidance, ...timeframes],
 				},
 			]
@@ -1542,10 +1536,13 @@ function boxNodes(rows: ClassifiedRow[], icons: (typeof ICONS)[number][], g: Gra
 	return [
 		{
 			type: 'box',
-			attrs:
-				kind === 'callout'
+			attrs: {
+				...(kind === 'callout'
 					? calloutAttrs(family, shadedCell)
-					: { kind, icon, family, variant: 'soft' },
+					: { kind, icon, family, variant: 'soft' }),
+				// The Word rows the box was read from: a box is a Word table, which has no id.
+				...sourceAttr(rows.map((r) => r.row.paraId)),
+			},
 			content,
 		},
 	]
@@ -1774,6 +1771,7 @@ function tileColumns(rows: TableRow[], g: Grammar): JsonNode[] | null {
 	return rows.map(
 		(row): JsonNode => ({
 			type: 'columns',
+			...(row.paraId ? { attrs: { source: row.paraId } } : {}),
 			content: row.cells.map((cell): JsonNode => {
 				const blocks = blockNodes(cell.blocks, g, { keepIcons: true })
 				const content: JsonNode[] = blocks.length > 0 ? blocks : [{ type: 'paragraph' }]
@@ -2075,13 +2073,18 @@ export function mapTemplate(input: MapInput): MappedTemplate {
 		figureIndex,
 		notedResources: new Set(),
 	}
+	// A section's key (decision 174) is opaque: made once, from the template kind and the
+	// address it has in the issue it was first seeded from, and kept from then on. Where
+	// it came from (the heading's Word id) is its `source`, by which a later issue's
+	// sections are matched to these (T-3).
+	const keyOf = (p: Placed) => id('key', `core:${template.kind}:${p.address}`)
 	// A step's cross-reference is checked against this document's own sections.
 	const showing = {
 		kind: template.kind,
 		sections: placed.map((p) => ({
 			address: p.address,
 			title: titleOf(p.section.headingText, p.section.number),
-			key: p.section.paraId ?? null,
+			key: keyOf(p),
 		})),
 	}
 	const hyperlinks: MappedTemplate['hyperlinks'] = []
@@ -2150,14 +2153,19 @@ export function mapTemplate(input: MapInput): MappedTemplate {
 					title: titleOf(p.section.headingText, number),
 				})
 		}
-		// Every block its id (F-1), keyed by the section's own where no paragraph gives one.
-		bodyJson = mintBlockIds(bodyJson, p.section.paraId ?? p.address.replace(/[^A-Za-z0-9]+/g, '-'))
+		// Every block its identity (F-1): opaque, from the section's key and its place.
+		const key = keyOf(p)
+		bodyJson = mintBlockIds(
+			bodyJson,
+			(place) => `blk_${id('block', `${key}:${place}`).replace(/[^A-Za-z0-9]/g, '')}`,
+		)
 		return {
 			id: sectionId(p),
 			documentId,
 			parentId: p.parent ? sectionId(p.parent) : null,
 			address: p.address,
-			key: p.section.paraId ?? null,
+			key,
+			source: p.section.paraId ?? null,
 			canonical: p.canonical,
 			printedNumber: number,
 			title: titleOf(p.section.headingText, number),

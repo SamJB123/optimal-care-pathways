@@ -220,6 +220,7 @@ interface RawCell {
 
 interface RawRow {
 	cells: RawCell[]
+	paraId?: string
 }
 
 /** A table whose cells may still hold headings. */
@@ -722,7 +723,9 @@ class Reader {
 				cells.push(cell)
 				column += span
 			}
-			rows.push({ cells })
+			// Word stamps a row with an id as it does a paragraph: where it came from.
+			const paraId = tr.getAttributeNS(NS.w14, 'paraId')
+			rows.push(paraId ? { cells, paraId } : { cells })
 		})
 		return { kind: 'rawtable', rows, border }
 	}
@@ -915,6 +918,7 @@ function toTable(raw: RawTable): Table {
 				blocks: cellBlocks(c.items),
 			}),
 		),
+		...(row.paraId ? { paraId: row.paraId } : {}),
 	}))
 	return { kind: 'table', rows, page: 0, border: raw.border }
 }
