@@ -212,6 +212,33 @@
 		margin: 0;
 		padding-inline-start: 1.1rem;
 	}
+	/* Who changed what (L-4): each change's words, its rule in its author's colour, as the
+	   text marks it (this pathway's in the success family, core's in the info family). */
+	.ocp-authors {
+		display: grid;
+		gap: 0.45rem;
+		margin: 0 0 0.6rem;
+		padding: 0;
+		list-style: none;
+		font-size: var(--t-sm);
+	}
+	.ocp-authors li {
+		padding-inline-start: 0.55rem;
+		border-inline-start: 2px solid var(--color-success);
+	}
+	.ocp-authors[data-by="core"] li {
+		border-inline-start-style: dashed;
+		border-inline-start-color: var(--color-info);
+	}
+	.ocp-authors-was {
+		display: block;
+		color: var(--color-base-content-muted);
+	}
+	.ocp-authors-was span {
+		font-size: var(--t-2xs);
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+	}
 	.ocp-comment {
 		display: grid;
 		gap: 0.25rem;

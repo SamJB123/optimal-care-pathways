@@ -669,27 +669,52 @@ const defineNote = () =>
 		toDOM: () => ['span', { 'data-ocp': 'note' }, 0],
 	})
 
+/** Who made a change in a pathway's section shared with core (L-4): core (published by the
+ *  central team, reaching every pathway) or the pathway itself. */
+export type ChangeAuthor = 'core' | 'pathway'
+
+interface ChangeMarkAttrs {
+	/** Who made the change, where it is known (a pathway's shared section); null elsewhere. */
+	by: ChangeAuthor | null
+}
+
+const changeMarkAttrs = (element: HTMLElement): ChangeMarkAttrs => {
+	const by = element.getAttribute('data-by')
+	return { by: by === 'core' || by === 'pathway' ? by : null }
+}
+
 /**
  * Review marks (decision 96): a body annotated against the published version carries
- * insertions and deletions as marks, painted by the renderer. They are defined in the
- * schema so an annotated body is a valid body; the editor never writes them.
+ * insertions and deletions as marks, painted by the renderer, each with who made it where
+ * that is known (L-4). They are defined in the schema so an annotated body is a valid body;
+ * the editor never writes them.
  */
 const defineInsertion = () =>
-	defineMarkSpec({
+	defineMarkSpec<'insertion', ChangeMarkAttrs>({
 		name: 'insertion',
+		attrs: { by: { default: null, validate: 'string|null' } },
 		inclusive: false,
 		excludes: 'insertion deletion',
-		parseDOM: [{ tag: 'ins[data-ocp="insertion"]' }],
-		toDOM: () => ['ins', { 'data-ocp': 'insertion' }, 0],
+		parseDOM: [{ tag: 'ins[data-ocp="insertion"]', getAttrs: changeMarkAttrs }],
+		toDOM: (mark) => [
+			'ins',
+			{ 'data-ocp': 'insertion', ...(mark.attrs.by ? { 'data-by': String(mark.attrs.by) } : {}) },
+			0,
+		],
 	})
 
 const defineDeletion = () =>
-	defineMarkSpec({
+	defineMarkSpec<'deletion', ChangeMarkAttrs>({
 		name: 'deletion',
+		attrs: { by: { default: null, validate: 'string|null' } },
 		inclusive: false,
 		excludes: 'deletion insertion',
-		parseDOM: [{ tag: 'del[data-ocp="deletion"]' }],
-		toDOM: () => ['del', { 'data-ocp': 'deletion' }, 0],
+		parseDOM: [{ tag: 'del[data-ocp="deletion"]', getAttrs: changeMarkAttrs }],
+		toDOM: (mark) => [
+			'del',
+			{ 'data-ocp': 'deletion', ...(mark.attrs.by ? { 'data-by': String(mark.attrs.by) } : {}) },
+			0,
+		],
 	})
 
 /** Figures carry their alternative text (ProseKit's image node has only src and size). */
@@ -1098,15 +1123,16 @@ function jsonAttr(value: unknown, where: string): JsonAttr {
 }
 
 /** Attributes a node writes only when set. */
-const OMITTED_WHEN_NULL = new Set(['blockId', 'source', 'layer', 'content', 'authorDate'])
+const OMITTED_WHEN_NULL = new Set(['blockId', 'source', 'layer', 'content', 'authorDate', 'by'])
 
 function jsonAttrs(
 	attrs: Readonly<Record<string, unknown>>,
 	where: string,
 ): Record<string, JsonAttr> | undefined {
 	// A block without an id, a source or a layer writes none of them, a note without its
-	// Word-set words no `content`, a citation Word numbered itself no `authorDate`, and an
-	// entry whose address is not a slot no `urlSlot`, so bodies read as they did before.
+	// Word-set words no `content`, a citation Word numbered itself no `authorDate`, a review
+	// mark whose author is not known no `by`, and an entry whose address is not a slot no
+	// `urlSlot`, so bodies read as they did before.
 	const entries = Object.entries(attrs).filter(
 		([k, v]) => !(OMITTED_WHEN_NULL.has(k) && v === null) && !(k === 'urlSlot' && v !== true),
 	)

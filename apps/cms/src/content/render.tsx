@@ -408,6 +408,20 @@ const printedAddresses = (nodes: readonly JsonNode[]): ReadonlySet<string> => {
 	return out
 }
 
+/** Who made a review mark (L-4), where known. */
+const changeBy = (mark: JsonMark): 'core' | 'pathway' | undefined =>
+	mark.attrs?.by === 'core' || mark.attrs?.by === 'pathway' ? mark.attrs.by : undefined
+
+/** A review mark's author, said when pointed at. */
+const changeTitle = (mark: JsonMark, what: 'added' | 'removed'): string | undefined => {
+	const by = changeBy(mark)
+	return by === 'core'
+		? `Core ${what} this: published for every pathway`
+		: by === 'pathway'
+			? `This pathway ${what} this`
+			: undefined
+}
+
 function Marked(props: {
 	marks: JsonMark[]
 	index: number
@@ -503,10 +517,14 @@ function Marked(props: {
 						</a>
 					</Match>
 					<Match when={m().type === 'insertion'}>
-						<ins data-ocp="insertion">{inner()}</ins>
+						<ins data-ocp="insertion" data-by={changeBy(m())} title={changeTitle(m(), 'added')}>
+							{inner()}
+						</ins>
 					</Match>
 					<Match when={m().type === 'deletion'}>
-						<del data-ocp="deletion">{inner()}</del>
+						<del data-ocp="deletion" data-by={changeBy(m())} title={changeTitle(m(), 'removed')}>
+							{inner()}
+						</del>
 					</Match>
 				</Switch>
 			)}

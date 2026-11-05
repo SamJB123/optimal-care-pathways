@@ -1,0 +1,1 @@
+ALTER TABLE `version_sections` ADD `layers_json` text;

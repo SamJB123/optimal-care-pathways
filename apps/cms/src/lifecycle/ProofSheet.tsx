@@ -39,12 +39,19 @@ function changeTag(e: ChangeEntry, published: boolean): string {
 			: e.section.added || !published
 				? 'New'
 				: `Changed ${changeSize(e.change.annotated)}`
+	// In a section shared with core, whose changes they are (L-4).
+	const mine = e.change.authors.filter((a) => a.by === 'pathway').length
+	const core = e.change.authors.filter((a) => a.by === 'core').length
+	const who =
+		e.change.authors.length > 0
+			? ` · ${[mine > 0 ? `this pathway ${mine}` : null, core > 0 ? `core ${core}` : null].filter(Boolean).join(', ')}`
+			: ''
 	const decided = e.change.decision?.decision
 	return decided === 'approved'
-		? `${kind} · approved`
+		? `${kind}${who} · approved`
 		: decided === 'changes_requested'
-			? `${kind} · sent back`
-			: kind
+			? `${kind}${who} · sent back`
+			: `${kind}${who}`
 }
 
 export function ProofSheet(props: { onClose: () => void }) {

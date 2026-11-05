@@ -20,6 +20,7 @@
 
 import { and, desc, eq, inArray } from 'drizzle-orm'
 import { cacheTagFor, PUBLISHED_CACHE_TAG } from '#/api/published.ts'
+import { type AuthoredChange, changeAuthors, type LayeredSide } from '#/content/change-authors.ts'
 import {
 	citationNumbers,
 	citedBody,
@@ -234,6 +235,9 @@ export interface ResolvedSection {
 	/** For a shared section: whether the core body is the core's published one or, the
 	 *  core never having published, its draft. */
 	coreSource: 'published' | 'draft' | null
+	/** For a shared section: core's body its layers are laid over (as `coreSource` says);
+	 *  null otherwise. What tells a change core's from the pathway's (L-4). */
+	core: JsonNode | null
 }
 
 /**
@@ -312,6 +316,7 @@ export async function resolveSections(
 			publishable: publishBody(body, document.subject, publishAsFor(document.kind)),
 			coreSource:
 				row.ownership === 'shared' && row.coreSectionId ? (shared?.source ?? 'draft') : null,
+			core: row.ownership === 'shared' && row.coreSectionId ? (shared?.body ?? null) : null,
 		}
 	})
 }
@@ -965,6 +970,10 @@ export async function publish(
 				// A template's notes publish with it (decision 177): its own page prints them,
 				// and its pathways' shared sections read them. A pathway publishes none.
 				notesJson: document.kind === 'core' && s.notes.length > 0 ? s.notes : null,
+				// A shared section's layers, frozen with the core version it was resolved
+				// against: what tells a later change core's from the pathway's (L-4).
+				layersJson:
+					s.row.ownership === 'shared' && s.row.coreSectionId ? (s.row.layersJson ?? null) : null,
 				bodyHash: await bodyHash(s.body),
 				html: s.body
 					? lc.renderHtml(s.body, derived, document.kind === 'core' ? s.notes : undefined)
@@ -1153,8 +1162,13 @@ export interface SectionChange {
 	/** New or changed text, or the section removed (hidden since the published version). */
 	change: ReviewChange
 	/** The body annotated against the published version; for a removal, the text readers
-	 *  lose, struck through. */
+	 *  lose, struck through. In a pathway's section shared with core, each mark says who
+	 *  made it (L-4). */
 	annotated: AnnotatedBody
+	/** In a pathway's section shared with core: what core changed and what the pathway
+	 *  changed, block by block (L-4, change-authors.ts). Empty elsewhere: a section of the
+	 *  document's own is its own team's throughout. */
+	authors: AuthoredChange[]
 	/** The section's row in the current review, when it is under review. */
 	decision: SectionDecisionWire | null
 }
@@ -1219,17 +1233,37 @@ export async function documentState(
 		]),
 	)
 	const previous = await publishedBodies(lc, documentId)
+	const layeredThen = await publishedLayering(lc, published)
 	const changes = (await reviewableChanges(lc, documentId)).all.map(
-		({ section: s, change }): SectionChange => ({
-			sectionId: s.row.id,
-			address: s.row.address,
-			change,
-			annotated:
-				change === 'removal'
-					? annotateChanges(previous.get(s.row.id) ?? s.publishable, null)
-					: annotateChanges(previous.get(s.row.id) ?? null, s.publishable),
-			decision: decisionOf.get(s.row.id) ?? null,
-		}),
+		({ section: s, change }): SectionChange => {
+			// In a pathway's section shared with core, who made each change (L-4).
+			const coreSectionId =
+				document.kind === 'pathway' && change === 'text' && s.row.ownership === 'shared'
+					? s.row.coreSectionId
+					: null
+			const authors = coreSectionId
+				? changeAuthors({
+						published: layeredThen(s.row.id, coreSectionId),
+						now: { core: s.core, layers: parseLayers(s.row.layersJson) },
+						subject: document.subject,
+					})
+				: null
+			return {
+				sectionId: s.row.id,
+				address: s.row.address,
+				change,
+				annotated:
+					change === 'removal'
+						? annotateChanges(previous.get(s.row.id) ?? s.publishable, null)
+						: annotateChanges(
+								previous.get(s.row.id) ?? null,
+								s.publishable,
+								(id) => authors?.byBlock[id] ?? null,
+							),
+				authors: authors?.changes ?? [],
+				decision: decisionOf.get(s.row.id) ?? null,
+			}
+		},
 	)
 	const requester = review ? await lc.auth.getUserById(review.requestedBy) : null
 	return {
@@ -1255,6 +1289,45 @@ export async function documentState(
 		structure: await structureChanges(lc, documentId),
 		role,
 		central: isCentral,
+	}
+}
+
+/**
+ * How a pathway's sections stood when it last published, for telling a change since core's
+ * from its own (L-4): for a section shared then, its layers as frozen and the core section's
+ * body in the core version the edition was resolved against; 'own' for a section that was
+ * the pathway's own copy then; null where there is no edition, or the section was not in it.
+ */
+async function publishedLayering(
+	lc: Lifecycle,
+	published: Awaited<ReturnType<typeof publishedVersion>>,
+): Promise<(sectionId: string, coreSectionId: string) => LayeredSide | 'own' | null> {
+	if (!published) return () => null
+	const frozen = await lc.d
+		.select({
+			sectionId: schema.versionSections.sectionId,
+			ownership: schema.versionSections.ownership,
+			layersJson: schema.versionSections.layersJson,
+		})
+		.from(schema.versionSections)
+		.where(eq(schema.versionSections.versionId, published.versionId))
+	const pathway = new Map(frozen.map((f) => [f.sectionId, f]))
+	const core = new Map<string, JsonNode | null>()
+	if (published.coreVersionId) {
+		const rows = await lc.d
+			.select({
+				sectionId: schema.versionSections.sectionId,
+				bodyJson: schema.versionSections.bodyJson,
+			})
+			.from(schema.versionSections)
+			.where(eq(schema.versionSections.versionId, published.coreVersionId))
+		for (const r of rows) core.set(r.sectionId, r.bodyJson ?? null)
+	}
+	return (sectionId, coreSectionId) => {
+		const then = pathway.get(sectionId)
+		if (!then) return null
+		if (then.ownership !== 'shared') return 'own'
+		return { core: core.get(coreSectionId) ?? null, layers: parseLayers(then.layersJson) }
 	}
 }
 
@@ -1459,7 +1532,7 @@ export async function replyToSuggestion(
 			.where(eq(schema.comments.id, input.suggestionId))
 			.limit(1)
 	)[0]
-	if (!suggestion || suggestion.kind !== 'suggestion') return refuse('Suggestion not found.')
+	if (suggestion?.kind !== 'suggestion') return refuse('Suggestion not found.')
 	const body = input.body?.trim() ?? ''
 	if (body.length === 0 && !input.resolve) refuse('Write a reply, or resolve the suggestion.')
 	const document = await documentOf(lc, suggestion.documentId)

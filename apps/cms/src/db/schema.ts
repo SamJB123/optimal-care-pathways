@@ -350,6 +350,10 @@ export const versionSections = sqliteTable(
 		/** A core version's notes as published (decision 177): what the template's own page
 		 *  prints at their anchors, and what a pathway's shared section reads. */
 		notesJson: text('notes_json', { mode: 'json' }).$type<SectionNote[]>(),
+		/** A pathway's shared section's layers as published (decision 161): with the core
+		 *  version the edition was resolved against (`versions.core_version_id`), what tells a
+		 *  later change core's from the pathway's (L-4). Null on every other section. */
+		layersJson: text('layers_json', { mode: 'json' }).$type<Layers>(),
 		/** `bodyHash` of `body_json`: the published side of `sections.draft_hash`. */
 		bodyHash: text('body_hash'),
 		html: text('html'),

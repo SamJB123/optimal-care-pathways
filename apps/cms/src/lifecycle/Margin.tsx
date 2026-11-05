@@ -39,6 +39,7 @@ import {
 	untrack,
 	useContext,
 } from 'solid-js'
+import type { AuthoredChange } from '#/content/change-authors.ts'
 import { type Drift, wordsOf } from '#/content/layers.ts'
 import type { SectionNote } from '#/content/notes.ts'
 import { RenderedBody } from '#/content/render.tsx'
@@ -318,9 +319,13 @@ function SectionMargin(props: { sectionId: string }) {
 						)}
 					</Show>
 
-					{/* Reading the changes, the decision leads. */}
+					{/* Reading the changes, the decision leads; then, in a section shared with core,
+					    which of the changes are core's and which this pathway's (L-4). */}
 					<Show when={workspace.mode() === 'review'}>
 						<ReviewDecision sectionId={row().id} />
+						<Show when={change()?.authors.length ? change() : null}>
+							{(c) => <WhoChanged authors={c().authors} />}
+						</Show>
 					</Show>
 
 					<Show when={drift().length > 0}>
@@ -622,6 +627,69 @@ function SectionMargin(props: { sectionId: string }) {
 				</div>
 			)}
 		</Show>
+	)
+}
+
+/** What each kind of change is called, as the margin lists it. */
+const CHANGE_WORDS: Record<AuthoredChange['kind'], string> = {
+	changed: 'Changed',
+	added: 'Added',
+	removed: 'Removed',
+	'left out': 'Left out',
+	restored: 'Restored',
+	'own copy': 'Own copy taken',
+	filled: 'Filled',
+	'back to core': 'Back to core',
+}
+
+/** In a pathway's section shared with core, its changes since the published edition by who
+ *  made them (L-4): this pathway's, which its reviewers decide, and core's, which the
+ *  central team published for every pathway. The text's marks say the same: core's dashed. */
+function WhoChanged(props: { authors: AuthoredChange[] }) {
+	const mine = () => props.authors.filter((a) => a.by === 'pathway')
+	const core = () => props.authors.filter((a) => a.by === 'core')
+	return (
+		<ToolPanelSection
+			title="Who changed what"
+			meta={`this pathway ${mine().length} · core ${core().length}`}
+		>
+			<Show when={mine().length > 0}>
+				<p class="ocp-margin-kicker">This pathway</p>
+				<ul class="ocp-authors" data-by="pathway">
+					<For each={mine()}>{(a) => <AuthoredLine change={a} />}</For>
+				</ul>
+			</Show>
+			<Show when={core().length > 0}>
+				<p class="ocp-margin-kicker">Core, published for every pathway</p>
+				<ul class="ocp-authors" data-by="core">
+					<For each={core()}>{(a) => <AuthoredLine change={a} />}</For>
+				</ul>
+			</Show>
+		</ToolPanelSection>
+	)
+}
+
+function AuthoredLine(props: { change: AuthoredChange }) {
+	const c = () => props.change
+	return (
+		<li>
+			<strong>{CHANGE_WORDS[c().kind]}</strong>{' '}
+			<Show
+				when={c().blockId !== null}
+				fallback={<span>the whole section: it was this pathway’s own copy</span>}
+			>
+				<Show when={c().now} fallback={<span class="ocp-authors-was">{c().was}</span>}>
+					{(now) => <span>{now()}</span>}
+				</Show>
+				<Show when={c().now && c().was && c().was !== c().now ? c().was : null}>
+					{(was) => (
+						<span class="ocp-authors-was">
+							<span>Was</span> {was()}
+						</span>
+					)}
+				</Show>
+			</Show>
+		</li>
 	)
 }
 

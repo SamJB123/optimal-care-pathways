@@ -7,7 +7,7 @@
  */
 
 import { Button, IconButton, Segmented } from '@aicolab/ui-solid'
-import { useContext } from 'solid-js'
+import { Show, useContext } from 'solid-js'
 import { DocumentContext, needsAttention } from './workspace.ts'
 import './review.css'
 
@@ -27,6 +27,9 @@ export function ReviewBar() {
 			return `Changes asked for on ${r.changesRequested} of ${r.total}`
 		return `${r.decided} of ${r.total} decided`
 	}
+	// In a pathway, changes core published for every pathway are marked apart (L-4).
+	const coreChanged = () =>
+		workspace.state().changes.some((c) => c.authors.some((a) => a.by === 'core'))
 	const stepLabel = () => {
 		const r = review()
 		return r && r.decision === null
@@ -41,6 +44,14 @@ export function ReviewBar() {
 			<p class="ocp-review-standing" aria-live="polite">
 				{standing()}
 			</p>
+			<Show when={coreChanged()}>
+				<p class="ocp-review-key-line">
+					<ins data-ocp="insertion" data-by="core">
+						Dashed
+					</ins>{' '}
+					changes are core’s, published for every pathway
+				</p>
+			</Show>
 			<span class="ocp-review-switches">
 				<Segmented
 					label="Show"

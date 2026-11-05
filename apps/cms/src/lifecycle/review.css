@@ -27,6 +27,20 @@
 		display: inline-flex;
 		gap: 0.4rem;
 	}
+	/* The key to core's marks (L-4), drawn as the text draws them. */
+	.ocp-review-key-line {
+		margin: 0;
+		font-size: var(--t-xs);
+		color: var(--color-base-content-muted);
+	}
+	.ocp-review-key-line ins {
+		text-decoration: underline dashed
+			color-mix(in oklab, var(--color-info) 75%, var(--color-base-content));
+		text-decoration-thickness: 1.5px;
+		text-underline-offset: 0.22em;
+		background: color-mix(in oklab, var(--color-info) 12%, transparent);
+		color: var(--color-base-content);
+	}
 	.ocp-review-steps {
 		display: inline-flex;
 		align-items: center;

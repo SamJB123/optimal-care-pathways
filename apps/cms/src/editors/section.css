@@ -72,12 +72,33 @@
 	background: none;
 }
 
-.ocp-body-clean ins[data-ocp="insertion"] {
-	background: none;
+/* Core's changes in a pathway's section shared with core (L-4): the central team published
+   them for every pathway, so here they read as context, not as the pathway's own: the info
+   family, the underline dashed. The pathway's own keep the success and error families. */
+.ocp-body ins[data-ocp="insertion"][data-by="core"] {
+	background: color-mix(in oklab, var(--color-info) 12%, transparent);
 	box-shadow: none;
+	text-decoration: underline dashed
+		color-mix(in oklab, var(--color-info) 75%, var(--color-base-content));
+	text-decoration-thickness: 1.5px;
+	text-underline-offset: 0.22em;
 }
 
-.ocp-body-clean del[data-ocp="deletion"] {
+.ocp-body del[data-ocp="deletion"][data-by="core"] {
+	color: color-mix(in oklab, var(--color-info) 60%, var(--color-base-content));
+	background: color-mix(in oklab, var(--color-info) 8%, transparent);
+	text-decoration-style: dashed;
+}
+
+/* As it will publish: no marks, whoever made them, on a band too (the `:is` names the
+   band's insertion so this outweighs its rule above). */
+.ocp-body-clean .ocp-body :is(ins, p[data-ocp="banner"] ins)[data-ocp="insertion"] {
+	background: none;
+	box-shadow: none;
+	text-decoration: none;
+}
+
+.ocp-body-clean .ocp-body :is(del, p[data-ocp="banner"] del)[data-ocp="deletion"] {
 	display: none;
 }
 
