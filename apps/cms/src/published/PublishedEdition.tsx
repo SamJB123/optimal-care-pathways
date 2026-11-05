@@ -47,6 +47,8 @@ export interface PublishedEditionData {
 		notes?: SectionNote[]
 	}[]
 	references: NumberedReference[]
+	/** How the document prints its citations (V-8); numbered when absent. */
+	citationStyle?: 'numbered' | 'author-date'
 	accent: string | null
 	editions: EditionEntry[]
 }
@@ -90,6 +92,7 @@ export function PublishedEdition(props: {
 				releaseNotes: doc().releaseNotes,
 				sections: props.data.sections,
 				references: props.data.references,
+				citationStyle: props.data.citationStyle ?? 'numbered',
 			}}
 			links={
 				<>

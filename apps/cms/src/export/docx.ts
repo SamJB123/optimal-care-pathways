@@ -42,7 +42,13 @@
  * as the page numbers them, the references their text; footnotes are Word footnotes.
  */
 
-import { type DerivedView, sectionRefAttrs, sectionRefText, walkNodes } from '#/content/derived.ts'
+import {
+	authorDateOf,
+	type DerivedView,
+	sectionRefAttrs,
+	sectionRefText,
+	walkNodes,
+} from '#/content/derived.ts'
 import { hrefOf, type ListedReference, printedAddress } from '#/content/reference-text.ts'
 import {
 	boxAttrsOf,
@@ -777,6 +783,21 @@ class Writer {
 					break
 				}
 				case 'citation': {
+					// Author–date (V-8): the reference's label in the text, a run of them in one
+					// parenthesis; the list after the text holds the references (referenceList).
+					const label = authorDateOf(this.input.derived, str(node.attrs?.referenceId))
+					if (label) {
+						const opens = nodes[i - 1]?.type !== 'citation'
+						const closes = nodes[i + 1]?.type !== 'citation'
+						push(
+							textRun(
+								`${opens ? '(' : '; '}${label}${closes ? ')' : ''}`,
+								this.rPr(null, style, null, false),
+							),
+							null,
+						)
+						break
+					}
 					// The separator the page draws between two markers of one run ("26,27"): the
 					// source's own where it printed one there.
 					if (nodes[i - 1]?.type === 'citation') {
@@ -934,6 +955,19 @@ class Writer {
 		)
 		const rPr = this.markerRPr(own, markStyle)
 		return `<w:r>${rPr ? `<w:rPr>${rPr}</w:rPr>` : ''}<w:footnoteReference w:id="${id}"/></w:r>`
+	}
+
+	/** Where the document prints author–date (V-8): its references as a list after the
+	 *  text, in the order of their words (the author first), each as the published list
+	 *  prints it. Numbered, none: the endnotes are the list. */
+	referenceList(): string {
+		if (this.input.derived.citationStyle !== 'author-date') return ''
+		const heading = this.styleId('heading 1')
+		const listed = [...this.input.references].sort((a, b) => a.citation.localeCompare(b.citation))
+		return [
+			`<w:p>${pPrOf('', { style: heading })}${textRun('References')}</w:p>`,
+			...listed.map((r) => `<w:p>${pPrOf('', {})}${this.referenceRuns(r, null)}</w:p>`),
+		].join('')
 	}
 
 	// -- drawings ------------------------------------------------------------
@@ -2112,7 +2146,10 @@ export async function draftDocx(input: DraftDocxInput): Promise<Uint8Array<Array
 	for (const [src, picture] of loaded) if (picture) pictures.set(src, picture)
 
 	const writer = new Writer(input, pictures)
-	const body = writer.front() + writer.serialize(input.sections.flatMap((s) => writer.section(s)))
+	const body =
+		writer.front() +
+		writer.serialize(input.sections.flatMap((s) => writer.section(s))) +
+		writer.referenceList()
 	const date = imprintDate(input.exportedAt)
 	const encoder = new TextEncoder()
 	const decoder = new TextDecoder()

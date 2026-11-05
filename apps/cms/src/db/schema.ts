@@ -80,8 +80,15 @@ export const templates = sqliteTable('templates', {
 	sourceFile: text('source_file').notNull(),
 	issuedOn: text('issued_on'), // as printed, e.g. '20 July 2026'
 	pageCount: integer('page_count'),
+	/** How documents following this revision print their citations (V-8, decision 185):
+	 *  'numbered' endnotes, as the October templates do, or 'author-date' when Cancer Australia
+	 *  switches. A setting, never a rewrite of the bodies: a citation names its reference. */
+	citationStyle: text('citation_style').$type<CitationStyle>().notNull().default('numbered'),
 	createdAt: createdAt(),
 })
+
+export const CITATION_STYLES = ['numbered', 'author-date'] as const
+export type CitationStyle = (typeof CITATION_STYLES)[number]
 
 // ---------------------------------------------------------------------------
 // Documents — core content and pathways, one shape
@@ -272,6 +279,14 @@ export const references = sqliteTable(
 		/** The number the source document printed, kept for provenance; numbering in the
 		 *  rendered document is derived from citation order. */
 		printedNumber: integer('printed_number'),
+		/** The reference as an author–date citation names it (V-8, decision 185), read at
+		 *  import from the list's own notation (authors, then the year and its letter): the
+		 *  author part ("Hayes et al.", "Podsiadlo & Richardson", "AIHW"), the year, and the
+		 *  letter that tells two of one author and year apart ("a"), printed or given by the
+		 *  list's order. Null where the source cites by number only (a template's endnotes). */
+		author: text('author'),
+		year: integer('year'),
+		suffix: text('suffix'),
 		/** The reference this one replaced: editing a reference a published edition cites
 		 *  writes a new row and repoints the draft's citations, so the edition keeps exactly
 		 *  what it printed. */

@@ -78,7 +78,17 @@ export interface DerivedView {
 	/** The pathway this reading belongs to, by slug: the page's own, or the pathway the
 	 *  reader came from to a shared document such as the Principles (decision 178). */
 	pathway?: string | null
+	/** How the document prints its citations (V-8, decision 185): numbered endnotes unless
+	 *  its template revision says author–date, when each citation prints its reference's
+	 *  label ("Hayes et al. 2019a") from `referenceLabels`; one without a label keeps its
+	 *  number. */
+	citationStyle?: 'numbered' | 'author-date'
+	referenceLabels?: Record<string, string>
 }
+
+/** The author–date label a citation prints, when the document prints author–date. */
+export const authorDateOf = (derived: DerivedView, referenceId: string): string | null =>
+	derived.citationStyle === 'author-date' ? (derived.referenceLabels?.[referenceId] ?? null) : null
 
 export const emptyDerived = (): DerivedView => ({
 	referenceNumbers: {},

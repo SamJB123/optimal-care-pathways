@@ -353,6 +353,7 @@ export function Inline(props: { nodes: JsonNode[] }) {
 						<CitationInline
 							referenceId={str(node.attrs?.referenceId)}
 							joined={props.nodes[i() - 1]?.type === 'citation'}
+							closes={props.nodes[i() + 1]?.type !== 'citation'}
 						/>
 					</Match>
 					<Match when={node.type === 'sectionRef'}>

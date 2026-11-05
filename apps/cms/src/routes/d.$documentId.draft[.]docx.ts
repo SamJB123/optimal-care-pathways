@@ -28,6 +28,7 @@ import { type Db, schema } from '#/db/index.ts'
 import { draftDocx } from '#/export/docx.ts'
 import { openTemplate } from '#/export/template-base.ts'
 import { templateFile } from '#/export/template-files.ts'
+import { citationView } from '#/server/citation-style.ts'
 import {
 	documentOf,
 	foldRoom,
@@ -99,6 +100,11 @@ const serve = async ({
 		map: null,
 		sections: sectionLabels(sections.map((s) => s.row)),
 	}
+	// The file prints the document's citation style (V-8), as the page and the edition do.
+	Object.assign(
+		derived,
+		await citationView(lc.d, document.templateId, Object.keys(derived.referenceNumbers)),
+	)
 	const [references, editionNo, user] = await Promise.all([
 		referencesFor(lc.d, cited),
 		draftEdition(lc.d, document.id),

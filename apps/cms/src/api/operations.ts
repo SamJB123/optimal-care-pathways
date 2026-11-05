@@ -197,6 +197,12 @@ const reference = z.object({
 			'Its words as Word sets them, as content-schema inline nodes (links on the words that carry them, italics, raised text); null for a reference not read from Word',
 		),
 	source: z.string().nullable().describe('The Word paragraph ids of its endnote, space-separated'),
+	label: z
+		.string()
+		.nullable()
+		.describe(
+			'The reference as an author–date citation names it ("Hayes et al. 2019a"); null where it is cited by number only',
+		),
 })
 
 const versionEntry = z.object({

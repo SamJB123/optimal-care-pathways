@@ -37,6 +37,7 @@ import { TEMPLATES, templateById } from '#/template/templates.ts'
 import * as access from './access.ts'
 import { CENTRAL_ORG_NAME, CENTRAL_ORG_SLUG } from './access.ts'
 import { partSections, type RestingBody, restingBodiesOf } from './bodies.ts'
+import { citationView } from './citation-style.ts'
 import { envOf, requireUser } from './env.ts'
 import { reindex } from './search-index.ts'
 import { claimCentralLead } from './team.ts'
@@ -273,11 +274,14 @@ async function derivedFor(
 				principles: await principlesCards(),
 			})
 		: null
+	const referenceNumbers = citationNumbers(cited)
 	return {
-		referenceNumbers: citationNumbers(cited),
+		referenceNumbers,
 		timeframes: timeframeRows(ordered),
 		map,
 		sections: sectionLabels(rows),
+		// One style for the whole document, its template revision's (V-8).
+		...(await citationView(d, document.templateId, Object.keys(referenceNumbers))),
 	}
 }
 

@@ -9,14 +9,14 @@
  */
 
 import type { DerivedView } from './derived.ts'
-import { inlineText, sectionRefAttrs, sectionRefText } from './derived.ts'
+import { authorDateOf, inlineText, sectionRefAttrs, sectionRefText } from './derived.ts'
 import type { JsonMark, JsonNode } from './schema.ts'
 
 const escapeMd = (text: string): string => text.replace(/([\\`*_[\]<>])/g, '\\$1')
 
 function inline(nodes: JsonNode[], derived: DerivedView): string {
 	let out = ''
-	for (const node of nodes) {
+	for (const [i, node] of nodes.entries()) {
 		switch (node.type) {
 			case 'text':
 				out += marked(escapeMd(node.text ?? ''), node.marks ?? [])
@@ -26,6 +26,14 @@ function inline(nodes: JsonNode[], derived: DerivedView): string {
 				break
 			case 'citation': {
 				const id = typeof node.attrs?.referenceId === 'string' ? node.attrs.referenceId : ''
+				// Author–date (V-8): one parenthesis for a run of citations.
+				const label = authorDateOf(derived, id)
+				if (label) {
+					const opens = nodes[i - 1]?.type !== 'citation'
+					const closes = nodes[i + 1]?.type !== 'citation'
+					out += `${opens ? '(' : '; '}${escapeMd(label)}${closes ? ')' : ''}`
+					break
+				}
 				const n = derived.referenceNumbers[id]
 				out += n === undefined ? '' : `[^${n}]`
 				break

@@ -33,6 +33,7 @@ import { type JSX, Portal } from '@solidjs/web'
 import { createContext, createSignal, createUniqueId, For, Show, useContext } from 'solid-js'
 import './blocks.css'
 import {
+	authorDateOf,
 	type DerivedView,
 	emptyDerived,
 	type PathwayMapView,
@@ -666,18 +667,32 @@ export function PathwayMapBlock() {
 }
 
 /** A citation's number; `joined` when the node before it is a citation too, so the two
- *  read "26,27" (a comma CSS cannot place: its sibling rules skip the text between). */
-export function CitationInline(props: { referenceId: string; joined?: boolean }) {
+ *  read "26,27" (a comma CSS cannot place: its sibling rules skip the text between). Where
+ *  the document prints author–date (V-8), its label, the citations of one run in one
+ *  parenthesis: "(Hayes et al. 2019a; COSA 2018)" — `closes` false while another follows. */
+export function CitationInline(props: { referenceId: string; joined?: boolean; closes?: boolean }) {
 	const derived = useContext(DerivedContext)
 	const number = () => derived().referenceNumbers[props.referenceId]
+	const label = () => authorDateOf(derived(), props.referenceId)
 	return (
-		<sup
-			data-ocp="citation"
-			data-joined={props.joined ? 'true' : undefined}
-			data-reference-id={props.referenceId}
-			data-number={number() ? String(number()) : '?'}
-			title={number() ? `Reference ${number()}` : 'Reference not in this document'}
-		/>
+		<Show
+			when={label()}
+			fallback={
+				<sup
+					data-ocp="citation"
+					data-joined={props.joined ? 'true' : undefined}
+					data-reference-id={props.referenceId}
+					data-number={number() ? String(number()) : '?'}
+					title={number() ? `Reference ${number()}` : 'Reference not in this document'}
+				/>
+			}
+		>
+			{(words) => (
+				<span data-ocp="citation" data-style="author-date" data-reference-id={props.referenceId}>
+					{`${props.joined ? '; ' : '('}${words()}${props.closes === false ? '' : ')'}`}
+				</span>
+			)}
+		</Show>
 	)
 }
 

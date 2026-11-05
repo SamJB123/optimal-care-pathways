@@ -29,6 +29,7 @@
  * the contents page is derived and dropped.
  */
 
+import { withAuthorYears } from '#/content/author-year.ts'
 import type { Layers } from '#/content/layers.ts'
 import type { JsonNode } from '#/content/schema.ts'
 import type * as schema from '#/db/schema.ts'
@@ -48,6 +49,7 @@ import type {
 } from '../template/extract/model.ts'
 import { plainText } from '../template/extract/model.ts'
 import { type LegacyPathway, legacyFigureUrl } from './catalogue.ts'
+import { LEGACY_CITATIONS } from './citations.ts'
 import { requirePlacement } from './placements.ts'
 
 export type DocumentInsert = typeof schema.documents.$inferInsert
@@ -523,6 +525,12 @@ function partKeys(part: string): string[] {
 
 interface CitationIndex {
 	byKey: Map<string, ReferenceEntry>
+	/** Keys two or more entries answer (one author and year, no letter printed): never
+	 *  guessed between (V-8). */
+	ambiguous: Map<string, ReferenceEntry[]>
+	/** A citation of an ambiguous key the correction list decides (legacy/citations.ts),
+	 *  by the words the print sets before it; null when none does. */
+	decide: (part: string, before: string) => ReferenceEntry | null
 	matched: number
 	unmatched: string[]
 	/** Citations resolved to the list's only entry for that author, the printed year
@@ -536,6 +544,7 @@ interface CitationIndex {
 function lookup(index: CitationIndex, key: string): ReferenceEntry | null {
 	const exact = index.byKey.get(key)
 	if (exact) return exact
+	if (index.ambiguous.has(key)) return null
 	const m = /^(.*)\s((?:19|20)\d\d[a-z]?)$/.exec(key)
 	if (!m?.[1] || !m[2]) return null
 	const [, name, year] = m
@@ -596,6 +605,8 @@ const initialsOf = (head: string): string =>
 function lookupByName(index: CitationIndex, key: string): ReferenceEntry | null {
 	const name = key.replace(/\s(?:19|20)\d\d[a-z]?$/, '')
 	if (!name) return null
+	// Two entries for the name in one year: not "its only entry".
+	if ([...index.ambiguous.keys()].some((k) => k.startsWith(`${name} `))) return null
 	// The entry's whole name, not a longer one it opens ("Cancer Council Australia 2012" is
 	// not the Cancer Council Australia Sarcoma Guidelines Working Party 2014).
 	const found = new Set(
@@ -705,6 +716,9 @@ function citeInline(nodes: JsonNode[], index: CitationIndex): JsonNode[] {
 				const entries = keys.map((k) => {
 					const entry = lookup(index, k)
 					if (entry) return entry
+					// An author and year two entries share: the correction list decides it, by
+					// what the sentence is about (V-8), or it stays as printed.
+					if (index.ambiguous.has(k)) return index.decide(p, before)
 					// The print's own slip in a year: the list's only entry for that author.
 					const byName = lookupByName(index, k)
 					if (byName) index.byName.push(`"${p}" → ${byName.citation.slice(0, 80)}`)
@@ -753,6 +767,13 @@ function explainMiss(parts: string[], index: CitationIndex): string {
 		}
 		for (const key of keys) {
 			if (lookup(index, key)) continue
+			const twins = index.ambiguous.get(key)
+			if (twins) {
+				reasons.push(
+					`"${part}": the list has ${twins.length} entries for that author and year, lettered neither, and no decision names one (legacy/citations.ts)`,
+				)
+				continue
+			}
 			const name = key.replace(/\s(?:19|20)\d\d[a-z]?$/, '')
 			const year = key.slice(name.length + 1)
 			const sameName = [...index.byKey.keys()].filter((k) => k.startsWith(`${name} `))
@@ -1162,9 +1183,20 @@ export function mapLegacy(input: LegacyImportInput): LegacyImport {
 		const paragraphs = flatten([referencesNode]).flatMap((n) =>
 			n.blocks.filter((b): b is Paragraph => b.kind === 'paragraph'),
 		)
+		// The same entry printed twice (AL amyloidosis lists Merlini et al. 2018 twice, "no. 1"
+		// and "no, 1") is one reference: the same letters and digits in order (V-4, V-8).
+		const lettersOf = (text: string) =>
+			text
+				.normalize('NFD')
+				.replace(/\p{M}/gu, '')
+				.toLowerCase()
+				.replace(/[^a-z0-9]+/g, '')
+		const listed = new Set<string>()
 		for (const [i, p] of paragraphs.entries()) {
 			const citation = plainText(p.runs).replace(/\s+/g, ' ').trim()
 			if (!YEAR.test(citation)) continue
+			if (listed.has(lettersOf(citation))) continue
+			listed.add(lettersOf(citation))
 			const url = p.runs.find((r) => r.link && 'url' in r.link)?.link
 			const printed = citation.match(/<\s*(https?:\/\/[^>\s]+|www\.[^>\s]+)\s*>/)?.[1] ?? null
 			entries.push({
@@ -1175,9 +1207,39 @@ export function mapLegacy(input: LegacyImportInput): LegacyImport {
 			})
 		}
 	}
-	const citations: CitationIndex = { byKey: new Map(), matched: 0, unmatched: [], byName: [] }
+	// The decisions on this pathway's ambiguous citations, each to be used (legacy/citations.ts).
+	const decisions = LEGACY_CITATIONS.filter((c) => c.pathway === pathway.pathwaySlug)
+	const decided = new Set<(typeof decisions)[number]>()
+	const flat = (text: string) => text.replace(/\s+/g, ' ').trim()
+	const citations: CitationIndex = {
+		byKey: new Map(),
+		ambiguous: new Map(),
+		decide: (part, before) => {
+			const found = decisions.find(
+				(c) => c.cited === flat(part) && flat(before).endsWith(flat(c.follows)),
+			)
+			if (!found) return null
+			const entry = entries.filter((e) => e.citation.startsWith(found.reference))
+			if (entry.length !== 1)
+				throw new Error(
+					`legacy/citations.ts: "${found.cited}" after "${found.follows}" should mean the one entry opening "${found.reference}", which ${pathway.pathwaySlug}'s list has ${entry.length} of; read the print again`,
+				)
+			decided.add(found)
+			return entry[0] ?? null
+		},
+		matched: 0,
+		unmatched: [],
+		byName: [],
+	}
+	// A key two entries answer (one author and year, no letter printed to tell them apart) is
+	// not guessed between: it names neither, and a citation of it is decided by the correction
+	// list or recorded unmatched (V-8).
+	const answering = new Map<string, ReferenceEntry[]>()
 	for (const e of entries)
-		for (const k of e.keys) if (!citations.byKey.has(k)) citations.byKey.set(k, e)
+		for (const k of e.keys) answering.set(k, [...(answering.get(k) ?? []), e])
+	for (const [k, answers] of answering)
+		if (answers.length === 1 && answers[0]) citations.byKey.set(k, answers[0])
+		else citations.ambiguous.set(k, answers)
 	/** The text cites by author and year only when there is an author–year list to resolve against. */
 	const authorYear = citations.byKey.size > 0
 
@@ -2343,6 +2405,12 @@ export function mapLegacy(input: LegacyImportInput): LegacyImport {
 		accent: accentOf(model),
 		printAccent: accentOf(model),
 	}
+	// A decision that met no citation no longer fits its print: read it again (decision 184).
+	const unused = decisions.filter((c) => !decided.has(c))
+	if (unused.length > 0)
+		throw new Error(
+			`legacy/citations.ts: ${unused.map((c) => `"${c.cited}" after "${c.follows}"`).join('; ')} no longer met in ${pathway.pathwaySlug}'s print; read it again`,
+		)
 	// Raised-number markers were resolved by the block mapper; a number the list lacks was
 	// left as printed and recorded by the reader.
 	const missingNumbers = model.warnings
@@ -2360,13 +2428,16 @@ export function mapLegacy(input: LegacyImportInput): LegacyImport {
 		document,
 		sections,
 		versions: [draftVersion],
-		references: entries.map((e) => ({
-			id: e.id,
-			documentId,
-			citation: e.citation,
-			url: e.url,
-			printedNumber: e.number ?? null,
-		})),
+		// Each with the author, year and letter an author–date style cites it by (V-8).
+		references: withAuthorYears(
+			entries.map((e) => ({
+				id: e.id,
+				documentId,
+				citation: e.citation,
+				url: e.url,
+				printedNumber: e.number ?? null,
+			})),
+		),
 		legacyDocument,
 		legacySections,
 		origins,

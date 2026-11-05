@@ -23,6 +23,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { getTableColumns, getTableName } from 'drizzle-orm'
 import { getTableConfig, type SQLiteTable } from 'drizzle-orm/sqlite-core'
+import { withAuthorYears } from '../src/content/author-year.ts'
 import { layeredBody, ownWords } from '../src/content/layers.ts'
 import { publishableHash } from '../src/content/publish.ts'
 import { type JsonNode, normalBody, normalNode, parseBody } from '../src/content/schema.ts'
@@ -301,7 +302,9 @@ for (const pathway of targets) {
 		drafted = {
 			...migrated,
 			sections: imported.sections,
-			references: [...migrated.references, ...imported.references],
+			// The published edition's references and the redraft's own, lettered as one list
+			// (V-8): two of one author and year are told apart across both.
+			references: withAuthorYears([...migrated.references, ...imported.references]),
 			origins: imported.origins,
 		}
 		comments = imported.comments

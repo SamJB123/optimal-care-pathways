@@ -20,6 +20,7 @@ export const PUBLISHED_CACHE_TAG = 'published'
 export const cacheTagFor = (slug: string): string => `document-${slug}`
 
 import { and, desc, eq, inArray, or, sql } from 'drizzle-orm'
+import { authorDateLabel } from '#/content/author-year.ts'
 import {
 	citationNumbers,
 	citedBody,
@@ -313,6 +314,9 @@ export interface NumberedReference {
 	content: JsonNode[] | null
 	/** Its endnote's Word paragraphs, by id (181). */
 	source: string | null
+	/** The reference as an author–date citation names it ("Hayes et al. 2019a", V-8); null
+	 *  where it is cited by number only. */
+	label: string | null
 }
 
 /** The references the sections cite, numbered in first-cited order (decision 15, 118): each
@@ -340,6 +344,7 @@ export async function referencesFor(
 			url: row?.url ?? null,
 			content: row?.citationJson ?? null,
 			source: row?.source ?? null,
+			label: row ? authorDateLabel(row) : null,
 		}))
 }
 

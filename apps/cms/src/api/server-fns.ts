@@ -10,6 +10,7 @@ import { z } from 'zod'
 import { parseNotes } from '#/content/notes.ts'
 import { contentNode } from '#/content/schema.ts'
 import { schema } from '#/db/index.ts'
+import { citationStyleOf } from '#/server/citation-style.ts'
 import { envOf } from '#/server/env.ts'
 import { getDocumentFull, getQuickReferenceGuide, listVersions } from './operations.ts'
 import { apiContext } from './server.ts'
@@ -63,13 +64,15 @@ export const publishedDocumentFull = createServerFn({ method: 'GET' })
 		const [versions, row] = await Promise.all([
 			listVersions.handler({ slug: full.document.slug }, ctx),
 			ctx.d
-				.select({ accent: schema.documents.accent })
+				.select({ accent: schema.documents.accent, templateId: schema.documents.templateId })
 				.from(schema.documents)
 				.where(eq(schema.documents.slug, full.document.slug))
 				.limit(1),
 		])
 		return {
 			...full,
+			// The page prints the document's citation style (V-8).
+			citationStyle: await citationStyleOf(ctx.d, row[0]?.templateId ?? null),
 			// A template's page prints its notes where they stood (decision 177).
 			sections: full.sections.map(({ content, notes, ...section }) => ({
 				...section,

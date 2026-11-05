@@ -50,6 +50,8 @@ export interface ReadingModel {
 	releaseNotes: string | null
 	sections: ReadingSection[]
 	references: NumberedReference[]
+	/** How the document prints its citations (V-8); numbered when absent. */
+	citationStyle?: 'numbered' | 'author-date'
 }
 
 /** How many ancestors a section has, by its parent's address. */
@@ -91,6 +93,10 @@ export function ReadingDocument(props: {
 	const derived = createMemo(
 		(): DerivedView => ({
 			referenceNumbers: Object.fromEntries(props.document.references.map((r) => [r.id, r.number])),
+			citationStyle: props.document.citationStyle ?? 'numbered',
+			referenceLabels: Object.fromEntries(
+				props.document.references.flatMap((r) => (r.label ? [[r.id, r.label] as const] : [])),
+			),
 			timeframes: timeframeRows(
 				props.document.sections.map((s) => ({
 					stepNumber: stepNumberOfAddress(s.address),

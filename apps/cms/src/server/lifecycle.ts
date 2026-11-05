@@ -61,6 +61,7 @@ import { OCP_NAMESPACE, ROLE_LADDER, type Role } from '#/lib/roles.ts'
 import { documentRoomName } from '#/rooms/document-room.ts'
 import { documentRole, type MembershipAuth } from './access.ts'
 import { restingBodiesOf } from './bodies.ts'
+import { citationView } from './citation-style.ts'
 import { printedEditionOf } from './printed-editions.ts'
 import { indexPublishedVersion } from './search-index.ts'
 
@@ -948,6 +949,11 @@ export async function publish(
 		// Cross-references print their sections' numbers as this edition publishes them.
 		sections: sectionLabels(publishedResolved.filter(live).map((s) => s.row)),
 	}
+	// The edition's HTML and Markdown print its template revision's citation style (V-8).
+	Object.assign(
+		derived,
+		await citationView(lc.d, document.templateId, Object.keys(derived.referenceNumbers)),
+	)
 	const coreVersionId = document.kind === 'pathway' ? await coreVersionFor(lc, resolved) : null
 	const addressOf = new Map(resolved.map((s) => [s.row.id, s.row.address]))
 	const now = new Date()
