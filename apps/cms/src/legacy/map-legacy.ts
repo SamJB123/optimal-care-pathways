@@ -74,6 +74,9 @@ export interface LegacyImportInput {
 	orgId: string
 	/** Who the versions record as creator and publisher (the import). */
 	actorId: string
+	/** The PDF's key in the files bucket, by its bytes (scripts/legacy-files.ts); its file
+	 *  name where none is given (a test that writes nothing). */
+	pdfKey?: string
 }
 
 export type PlacementHow =
@@ -1305,7 +1308,7 @@ export function mapLegacy(input: LegacyImportInput): LegacyImport {
 		edition: ledger.edition,
 		publicationDate: ledger.publicationDate,
 		// Its key in the files bucket (scripts/upload-legacy-pdfs.ts puts it there).
-		pdfKey: `legacy/${pathway.file}`,
+		pdfKey: input.pdfKey ?? `legacy/${pathway.file}`,
 	}
 	const legacySections: LegacySectionInsert[] = all.map((n) => {
 		// The reference list's own entries are not citations of one another.

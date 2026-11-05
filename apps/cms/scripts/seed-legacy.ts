@@ -38,6 +38,7 @@ import { seedForm } from '../src/legacy/seed-form.ts'
 import { searchText } from '../src/server/search-index.ts'
 import type { ExtractedDocument } from '../src/template/extract/model.ts'
 import { deterministicId } from './ids.ts'
+import { legacyPdfKey } from './legacy-files.ts'
 
 const args = process.argv.slice(2)
 const which = args[0]
@@ -397,6 +398,8 @@ for (const pathway of targets) {
 		id: deterministicId,
 		orgId: `pending:${pathway.pathwaySlug}`,
 		actorId: ACTOR,
+		// By its bytes, so an amended edition is a new key (scripts/legacy-files.ts).
+		pdfKey: legacyPdfKey(pathway.file),
 	})
 	// Updates already under way outside the CMS are imported from their Word drafts as their
 	// drafts (decision 165, I-2; ingest/redrafts.ts), the printed edition beside them as the
