@@ -38,6 +38,11 @@ export interface RedraftCorrections {
 	 *  name as typed (decision 185): the reference decided here. The import refuses a name
 	 *  it cannot resolve. */
 	names: Readonly<Record<string, Exclude<CommentReading, { note: true }>>>
+	/** Lettered lists that are a table's own references (V-4), by the Word paragraph id of
+	 *  the list's first item: each item, lettered by Word's numbering, becomes a reference of
+	 *  the pathway's; each raised letter in the same section, a citation of it; the list
+	 *  leaves the text, the References list holding it. */
+	letteredReferences: Readonly<Record<string, string>>
 }
 
 export const NO_REDRAFT_CORRECTIONS: RedraftCorrections = {
@@ -45,6 +50,7 @@ export const NO_REDRAFT_CORRECTIONS: RedraftCorrections = {
 	headingTails: {},
 	comments: {},
 	names: {},
+	letteredReferences: {},
 }
 
 const PHARMACOGENETICS =
@@ -135,6 +141,7 @@ export const REDRAFT_CORRECTIONS: Readonly<Record<string, RedraftCorrections>> =
 				why: 'Comments 147 (the reply to 146) and 148 on "distress", just before the citation.',
 			},
 		},
+		letteredReferences: {},
 	},
 	'older-people-with-cancer': {
 		sections: { '45A00B2E': { core: '05FDA88F', why: PHARMACOGENETICS } },
@@ -180,6 +187,12 @@ export const REDRAFT_CORRECTIONS: Readonly<Record<string, RedraftCorrections>> =
 				},
 				why: 'No comment gives it and the published list has none. Of the two van Walree et al. 2019 papers on the G8 (both Journal of Geriatric Oncology 10(6), checked on PubMed 2026-11-06), the sentence cites the G8 as a validated tool beside its original evaluation (Bellera et al. 2012): the systematic review of its association with geriatric assessment and outcomes (PMID 31078444), not the development of a self-reported version (PMID 31477512).',
 			},
+		},
+		letteredReferences: {
+			// Appendix F's geriatric assessment table (Supportive care, under the population
+			// considerations for the principles): 33 lettered references, a–gg.
+			'7C30555F':
+				'Comment 109 (for the digitisation team): "the appendix has a separate ref list for these … I’ve used a, b, c instead of 1,2,3 to avoid confusion with main template references (noting these will change in due course to author and date)". The table’s raised letters cite this list; as the document’s own references they are numbered with the rest, and print author–date when the document does.',
 		},
 	},
 }

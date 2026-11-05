@@ -140,12 +140,11 @@ function markerOf(label: string, format: string): ListMarker {
 }
 
 function counterText(n: number, format: string): string {
-	const letters = (k: number) => {
-		let s = ''
-		for (let v = k; v > 0; v = Math.floor((v - 1) / 26))
-			s = String.fromCharCode(97 + ((v - 1) % 26)) + s
-		return s
-	}
+	// Word's letters (ECMA-376 lowerLetter): a…z, then the letter twice (aa, bb … zz), then
+	// three times — not a spreadsheet's columns (ab, ac): older people's Appendix F prints
+	// its 28th reference "bb".
+	const letters = (k: number) =>
+		String.fromCharCode(97 + ((k - 1) % 26)).repeat(Math.floor((k - 1) / 26) + 1)
 	const roman = (k: number) => {
 		const table: [number, string][] = [
 			[1000, 'm'],

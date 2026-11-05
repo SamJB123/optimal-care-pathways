@@ -35,7 +35,7 @@ import type * as schema from '#/db/schema.ts'
 import type { LegacyImport, SectionInsert } from '#/legacy/map-legacy.ts'
 import type { HyperlinkTargets } from '#/template/extract/hyperlinks.ts'
 import { type MappedTemplate, mapTemplate } from '#/template/extract/map-to-content.ts'
-import type { ExtractedDocument } from '#/template/extract/model.ts'
+import type { Block as ExtractedBlock, ExtractedDocument } from '#/template/extract/model.ts'
 import type { SectionRow as CoreSectionRow } from '#/template/rows.ts'
 import type { TemplateInfo } from '#/template/templates.ts'
 import { redraftCorrections } from './corrections.ts'
@@ -103,6 +103,9 @@ export interface DocxImportReport {
 		/** Reference comments anchored in a paragraph that became no block. */
 		unplaced: string[]
 	}
+	/** Lettered lists that were a table's references (V-4): their items as references, the
+	 *  raised letters as citations. */
+	lettered: { lists: number; references: number; citations: number; unconverted: string[] }
 }
 
 export interface DocxImport {
@@ -658,6 +661,100 @@ export function importDocx(input: DocxImportInput): DocxImport {
 	}
 	for (const [sectionId, body] of bodies) bodies.set(sectionId, citing(body))
 
+	// ---- lettered references (V-4) -------------------------------------------------------
+	// A list the correction list names as a table's own references: Word letters its items
+	// (its numbering's lowerLetter, the item's printed label), the table's raised letters cite
+	// them. Each item becomes a reference of the pathway's, each raised letter in the same
+	// section a citation of it, and the list leaves the text: the References list holds it.
+	const lettered = { lists: 0, references: 0, citations: 0, unconverted: [] as string[] }
+	const allBlocks = (blocks: readonly ExtractedBlock[]): ExtractedBlock[] =>
+		blocks.flatMap((b) =>
+			b.kind === 'list'
+				? [b, ...b.items.flatMap((i) => allBlocks(i.blocks))]
+				: b.kind === 'table'
+					? [b, ...b.rows.flatMap((r) => r.cells.flatMap((c) => allBlocks(c.blocks)))]
+					: [b],
+		)
+	const redraftBlocks = (list: ExtractedDocument['sections']): ExtractedBlock[] =>
+		list.flatMap((s) => [...allBlocks(s.blocks), ...redraftBlocks(s.children)])
+	const everyBlock = redraftBlocks(input.redraft.sections)
+	for (const [firstItem, why] of Object.entries(corrections.letteredReferences)) {
+		const list = everyBlock.find(
+			(b): b is Extract<ExtractedBlock, { kind: 'list' }> =>
+				b.kind === 'list' &&
+				b.items[0]?.blocks[0]?.kind === 'paragraph' &&
+				b.items[0].blocks[0].paraId === firstItem,
+		)
+		if (!list)
+			throw new Error(
+				`corrections.ts: the lettered references opening at ${firstItem} are not in ${slug}'s redraft; read it again (${why.slice(0, 40)}…)`,
+			)
+		const byLetter = new Map<string, string>()
+		const itemSources = new Set<string>()
+		for (const item of list.items) {
+			const letter = item.label.trim().replace(/[.)]$/, '')
+			if (!/^[a-z]{1,2}$/.test(letter))
+				throw new Error(
+					`corrections.ts: ${firstItem}'s list is lettered, but an item is "${item.label}"; read it again`,
+				)
+			const paragraphs = item.blocks.filter(
+				(b): b is Extract<ExtractedBlock, { kind: 'paragraph' }> => b.kind === 'paragraph',
+			)
+			for (const p of paragraphs) if (p.paraId) itemSources.add(p.paraId)
+			const runs = paragraphs.flatMap((p) => p.runs)
+			const citation = runs
+				.map((r) => r.text)
+				.join('')
+				.replace(/\s+/g, ' ')
+				.trim()
+			const link = runs.find((r) => r.link && 'url' in r.link)?.link
+			const refId = id('reference', `import:${slug}:lettered:${firstItem}:${letter}`)
+			pathwayRefs.push({
+				id: refId,
+				documentId: draft.document.id,
+				citation,
+				url: link && 'url' in link ? link.url : null,
+				printedNumber: null,
+			})
+			byLetter.set(letter, refId)
+			lettered.references++
+		}
+		lettered.lists++
+		// The section that holds the list: its raised letters cite it, and the list goes.
+		const holder = [...bodies].find(([, body]) => {
+			let found = false
+			walkNodes(body, (n) => {
+				if (sourceOf(n) && itemSources.has(sourceOf(n) ?? '')) found = true
+			})
+			return found
+		})
+		if (!holder) throw new Error(`the lettered references at ${firstItem} landed in no section`)
+		const RAISED = /^[a-z]{1,2}(?:,[a-z]{1,2})*$/
+		const cited = (node: JsonNode): JsonNode[] => {
+			if (node.type === 'list' && itemSources.has(sourceOf(node.content?.[0] ?? node) ?? ''))
+				return []
+			if (!node.content) return [node]
+			const content = node.content.flatMap((child): JsonNode[] => {
+				const raised = child.marks?.some((m) => m.type === 'superscript')
+				const text = child.text?.trim() ?? ''
+				if (child.type !== 'text' || !raised) return cited(child)
+				if (!RAISED.test(text) || !text.split(',').every((l) => byLetter.has(l))) {
+					lettered.unconverted.push(text)
+					return [child]
+				}
+				const letters = text.split(',')
+				lettered.citations += letters.length
+				return letters.map((l) => ({
+					type: 'citation',
+					attrs: { referenceId: byLetter.get(l) ?? '' },
+				}))
+			})
+			return [{ ...node, content }]
+		}
+		const [holderId, holderBody] = holder
+		bodies.set(holderId, cited(holderBody)[0] ?? holderBody)
+	}
+
 	// ---- the draft's sections ------------------------------------------------------------
 	const report: DocxImportReport['sections'] = { layered: 0, asCore: 0, hidden: 0, added: 0 }
 	const invalid: string[] = []
@@ -835,6 +932,7 @@ export function importDocx(input: DocxImportInput): DocxImport {
 				anchoredToSection,
 			},
 			commentReferences,
+			lettered,
 		},
 	}
 }

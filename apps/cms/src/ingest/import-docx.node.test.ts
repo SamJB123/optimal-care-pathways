@@ -162,6 +162,29 @@ describe.skipIf(!present(OLDER_PEOPLE))('the older people redraft, imported from
 		expect(r.names).toEqual({ byComment: 198, bySameName: 10, byCorrection: 3 })
 	})
 
+	it('turns Appendix F’s lettered list into references, and its raised letters into citations (V-4)', () => {
+		// a–gg: 33 references, each cited once by the table's raised letters ("a,b" two at once);
+		// no raised text in the section is left unread.
+		expect(imported.report.lettered).toEqual({
+			lists: 1,
+			references: 33,
+			citations: 33,
+			unconverted: [],
+		})
+		const podsiadlo = imported.references.find((r) => r.citation.startsWith('Podsiadlo D'))
+		expect(podsiadlo?.citation).toContain('The timed ‘Up & Go’')
+		// The list has left the text; the table cites its references.
+		let listed = false
+		let cites = 0
+		for (const body of imported.full.values())
+			walkNodes(body, (n) => {
+				if (n.attrs?.source === '7C30555F') listed = true
+				if (n.type === 'citation' && n.attrs?.referenceId === podsiadlo?.id) cites++
+			})
+		expect(listed).toBe(false)
+		expect(cites).toBe(1)
+	})
+
 	it('joins the retyped Pharmacogenetics heading to core’s section by its correction', () => {
 		const section = imported.sections.find((s) => s.address === '3.2.3')
 		expect(section?.hidden).toBe(false)
