@@ -38,7 +38,6 @@ import {
 	type JsonMark,
 	type JsonNode,
 } from '#/content/schema.ts'
-import type { Ownership } from '#/db/schema.ts'
 import { addressSegment } from '../../lib/outline.ts'
 import type { DocumentRow, ReferenceRow, SectionRow, SeedResult, TemplateRow } from '../rows.ts'
 import { mediaUrl, type TemplateInfo } from '../templates.ts'
@@ -2145,25 +2144,6 @@ function titleOf(headingText: string, number: string | null): string | null {
 	return title.trim() || null
 }
 
-/** A section each pathway writes for itself: it contains a developer box, a highlight or
- *  an instruction. Otherwise its text is shared across pathways. */
-function ownershipOf(section: Section, g: Grammar): Ownership {
-	const paragraphs = allParagraphs(section.blocks)
-	const hasInstruction = paragraphs.some((p) =>
-		p.runs.some(
-			(r) => r.text.trim() !== '' && (g.instruction.has(r.colour) || r.background !== null),
-		),
-	)
-	const hasPen = section.blocks.some(
-		(b) =>
-			b.kind === 'table' &&
-			b.rows.some((r) =>
-				r.cells.some((c) => cellFigures(c).some((f) => iconOf(f)?.icon === 'pen')),
-			),
-	)
-	return hasInstruction || hasPen ? 'owned' : 'shared'
-}
-
 // ---------------------------------------------------------------------------
 // Entry points
 // ---------------------------------------------------------------------------
@@ -2411,7 +2391,10 @@ export function mapTemplate(input: MapInput): MappedTemplate {
 			orderIndex: p.orderIndex,
 			stepNumber: p.stepNumber,
 			ownership: 'owned',
-			pathwayOwnership: ownershipOf(p.section, g),
+			// Every template section is shared with its pathways block by block (decision
+			// 161): a prompt, a slot or a developer box marks the block it sits at, never the
+			// section. What a pathway does to it is its layers.
+			pathwayOwnership: 'shared',
 			apparatus,
 			instructions: INSTRUCTIONS_SUBTREE.test(p.address),
 			bodyJson,

@@ -246,13 +246,15 @@ describe('the grammar of the October cancer template', () => {
 		expect(textOf(find(table ? [table] : [], 'tableHeaderCell'))).toContain('Incidence')
 	})
 
-	it('addresses steps and numbered sections, and knows which the pathway writes', () => {
+	it('addresses steps and numbered sections, every one shared with its pathways block by block', () => {
 		expect(at(cancer, '1').title).toBe('Prevention, screening and early detection')
 		expect(at(cancer, '1').printedNumber).toBe('Step 1')
 		expect(at(cancer, '1.1.1').parentId).toBe(at(cancer, '1.1').id)
 		expect(at(cancer, '1.1').parentId).toBe(at(cancer, '1').id)
-		expect(at(cancer, '1.1.1').pathwayOwnership).toBe('owned')
-		expect(at(cancer, '1.1').pathwayOwnership).toBe('shared')
+		// Decision 161: a section holding prompts and slots (1.1.1) is shared like any other;
+		// what marks the pathway's part is the blocks themselves.
+		for (const m of [cancer, population, principles])
+			expect(m.sections.every((s) => s.pathwayOwnership === 'shared')).toBe(true)
 	})
 
 	it('reads October’s "Option 2:" rows as alternatives, as it reads "Or" rows', () => {

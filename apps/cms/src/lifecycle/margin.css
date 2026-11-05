@@ -23,6 +23,36 @@
 		letter-spacing: 0;
 		color: var(--family-ink, var(--color-base-content));
 	}
+	/* Core changed under the pathway (decision 164): what core said, what it says now. */
+	.ocp-margin-drift {
+		display: grid;
+		gap: 0.6rem;
+	}
+	.ocp-drift {
+		display: grid;
+		gap: 0.35rem;
+		padding: 0.6rem 0.75rem;
+		border: 1px solid color-mix(in oklab, var(--color-warning) 45%, transparent);
+		border-radius: 0.4rem;
+	}
+	.ocp-drift p {
+		margin: 0;
+	}
+	.ocp-drift-text {
+		font-size: var(--t-xs);
+		color: var(--color-base-content-muted);
+	}
+	.ocp-drift-text span {
+		font-weight: 600;
+		margin-inline-end: 0.3rem;
+	}
+	/* What the pathway did to a shared section, block by block (L-5). */
+	.ocp-margin-layers {
+		margin: 0;
+		font-size: var(--t-xs);
+		color: var(--family-ink, var(--color-base-content));
+		font-variant-numeric: tabular-nums;
+	}
 	.ocp-margin-head {
 		display: grid;
 		gap: 0.25rem;
@@ -107,6 +137,23 @@
 		cursor: pointer;
 		color: var(--color-success);
 		font-weight: 600;
+	}
+	/* Fill (go to where the note asks for words) and Done (or nothing to add), side by side. */
+	.ocp-note-controls {
+		display: flex;
+		align-items: center;
+		gap: 1rem;
+	}
+	.ocp-note-fill {
+		appearance: none;
+		border: 1px solid color-mix(in oklab, var(--color-success) 55%, transparent);
+		border-radius: 0.35rem;
+		background: none;
+		padding: 0.1rem 0.6rem;
+		font: inherit;
+		font-weight: 600;
+		color: var(--color-success);
+		cursor: pointer;
 	}
 	.ocp-note-tick {
 		display: inline-flex;

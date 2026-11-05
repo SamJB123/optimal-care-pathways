@@ -168,6 +168,19 @@ export const markNoteDone = createServerFn({ method: 'POST' })
 		lifecycle.markNoteDone(await lifecycleOf(), { ...data, userId: requireUser(context.userId) }),
 	)
 
+/** A core change under one of the pathway's blocks, seen (decision 164). */
+export const acknowledgeDrift = createServerFn({ method: 'POST' })
+	.inputValidator(
+		z.object({ sectionId: z.string().min(1).max(64), blockId: z.string().min(1).max(120) }),
+	)
+	.handler(async ({ data, context }) => {
+		await lifecycle.acknowledgeDrift(await lifecycleOf(), {
+			...data,
+			userId: requireUser(context.userId),
+		})
+		return { ok: true }
+	})
+
 export const divergeSection = createServerFn({ method: 'POST' })
 	.inputValidator(z.object({ sectionId: z.string().min(1).max(64) }))
 	.handler(async ({ data, context }) => {

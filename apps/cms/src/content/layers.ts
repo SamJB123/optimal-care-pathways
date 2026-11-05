@@ -1,0 +1,624 @@
+/**
+ * Block layering (decisions 161–164, 179). A pathway's section is core's section with the
+ * pathway's LAYERS laid over it, block by block, by the blocks' durable ids (175). No core
+ * text is stored in a pathway: the layers hold only what the pathway did.
+ *   - OMITTED: core blocks this pathway leaves out (shown struck while drafting).
+ *   - COPIES: the pathway's own copy of a core block (162), or its fill of a block that
+ *     holds a slot (179). A copy keeps core's block id, and remembers core's block as it was
+ *     when copied, so a later core change to it can be shown (164).
+ *   - INSERTS: blocks the pathway adds, each run placed after a core block, or at the start
+ *     of a core container, by their ids (163). An insert remembers the block it followed.
+ *
+ * Every core block the layers do not name is a reference: core's current words, so a core
+ * change reaches every pathway without anyone touching it.
+ *
+ * Two directions:
+ *   - `overlay(core, layers, mode)`: the section as it reads ('read': what renders and
+ *     publishes) or as it is edited ('edit': every block marked with its layer, omitted
+ *     blocks kept and marked, so the editor can lock core and offer the moves).
+ *   - `layersOf(live, core, previous)`: an edited body back into layers, read from the
+ *     layer each block carries. `layersFromFull(full, core, subject)` does the same for a
+ *     body made outside the editor (a migration), comparing each block with core's.
+ *
+ * Every node that holds blocks has an id (schema.ts IDENTIFIED_BLOCKS), the document
+ * aside, so a place is always nameable: after a block, or at the start of a container.
+ */
+
+import { Fragment } from '@prosekit/pm/model'
+import { walkNodes } from './derived.ts'
+import { holdsSlot, subjectFiller } from './publish.ts'
+import { contentSchema, type JsonNode, type Layer, withoutIdentity } from './schema.ts'
+
+/** Where a pathway block sits: after a core block, or at the start of a core container
+ *  (`after` null; `parent` null is the section's own top level). */
+export interface LayerPlace {
+	parent: string | null
+	after: string | null
+}
+
+export interface LayerCopy extends LayerPlace {
+	/** The core block this stands in for: the copy keeps its id. */
+	of: string
+	/** A fill of a slot (179), or an own copy of core's words (162). */
+	kind: 'copy' | 'fill'
+	/** The pathway's block. */
+	node: JsonNode
+	/** Core's block as it was when the pathway took it: what a core change is shown
+	 *  against (164). Null when core no longer had it. */
+	base: JsonNode | null
+}
+
+export interface LayerInsert extends LayerPlace {
+	/** The pathway's blocks, in order. */
+	nodes: JsonNode[]
+	/** The block the run followed when it was written, and that block as it was then
+	 *  (164): a later change to it, or its removal, is shown. */
+	base: { after: string | null; node: JsonNode | null }
+}
+
+export interface Layers {
+	omitted: string[]
+	copies: LayerCopy[]
+	inserts: LayerInsert[]
+}
+
+export const noLayers = (): Layers => ({ omitted: [], copies: [], inserts: [] })
+
+export const hasLayers = (layers: Layers | null | undefined): boolean =>
+	!!layers && layers.omitted.length + layers.copies.length + layers.inserts.length > 0
+
+/** Layers as stored (`sections.layers_json`), checked; anything else is none. */
+export function parseLayers(value: unknown): Layers {
+	if (!value || typeof value !== 'object') return noLayers()
+	const v = value as Partial<Layers>
+	return {
+		omitted: Array.isArray(v.omitted) ? v.omitted.filter((id) => typeof id === 'string') : [],
+		copies: Array.isArray(v.copies) ? v.copies.filter((c) => c && typeof c.of === 'string') : [],
+		inserts: Array.isArray(v.inserts) ? v.inserts.filter((i) => i && Array.isArray(i.nodes)) : [],
+	}
+}
+
+/** A shared section as it reads: core's body with the pathway's layers (as stored) laid
+ *  over it, or core's body itself when the pathway has none. */
+export function layeredBody(core: JsonNode | null, stored: unknown): JsonNode | null {
+	if (!core) return null
+	const layers = parseLayers(stored)
+	return hasLayers(layers) ? overlay(core, layers, 'read').body : core
+}
+
+const idOf = (node: JsonNode | undefined): string | null =>
+	typeof node?.attrs?.blockId === 'string' ? node.attrs.blockId : null
+
+const isTextblock = (node: JsonNode): boolean => !!contentSchema.nodes[node.type]?.isTextblock
+
+/** A node's blocks by id. */
+function byId(body: JsonNode): Map<string, JsonNode> {
+	const out = new Map<string, JsonNode>()
+	walkNodes(body, (n) => {
+		const id = idOf(n)
+		if (id) out.set(id, n)
+	})
+	return out
+}
+
+/** A node with its layer set (the top node only), or without one at every depth. */
+function withLayer(node: JsonNode, layer: Layer | null): JsonNode {
+	const { layer: _old, ...attrs } = node.attrs ?? {}
+	if (layer === null) return Object.keys(attrs).length > 0 ? { ...node, attrs } : withoutAttrs(node)
+	return { ...node, attrs: { ...attrs, layer } }
+}
+function withoutAttrs(node: JsonNode): JsonNode {
+	const { attrs: _attrs, ...rest } = node
+	return rest
+}
+
+/** A node and everything in it without any layer: what the layers store. */
+export function unlayered(node: JsonNode): JsonNode {
+	const out = withLayer(node, null)
+	return node.content ? { ...out, content: node.content.map(unlayered) } : out
+}
+
+/** Core's block of this id, marked for editing (core's, locked): what "Return to core"
+ *  puts back in place of a copy or fill. Null when core no longer has it. */
+export function coreBlockFor(core: JsonNode | null, id: string): JsonNode | null {
+	const node = core ? byId(core).get(id) : undefined
+	return node ? lockedTree(node, 'core') : null
+}
+
+/** A core subtree marked for editing: its top node `layer`, every block inside it core. */
+function lockedTree(node: JsonNode, layer: Layer): JsonNode {
+	const marked = idOf(node) ? withLayer(node, layer) : node
+	if (!node.content || isTextblock(node)) return marked
+	return { ...marked, content: node.content.map((c) => lockedTree(c, 'core')) }
+}
+
+/** Containers that exist to hold what was left out: gone with it when emptied. */
+const DROPPED_WHEN_EMPTY = new Set([
+	'box',
+	'variants',
+	'variant',
+	'columns',
+	'column',
+	'figureRow',
+	'resourceList',
+	'resource',
+	'list',
+	'blockquote',
+])
+
+/** A container whose content omissions left invalid: dropped if it only held what went,
+ *  else filled so the structure stands (as publishing repairs a stripped body). */
+function repaired(node: JsonNode, content: JsonNode[]): JsonNode[] {
+	const type = contentSchema.nodes[node.type]
+	if (!type) return [{ ...node, content }]
+	const fragment = Fragment.fromJSON(contentSchema, content)
+	if (type.validContent(fragment)) return [{ ...node, content }]
+	if (content.length === 0 && DROPPED_WHEN_EMPTY.has(node.type)) return []
+	const filled = type.createAndFill(node.attrs ?? null, fragment)
+	return filled ? [filled.toJSON() as JsonNode] : []
+}
+
+export interface Overlaid {
+	body: JsonNode
+	/** Layer entries that could not be placed (their place is gone from core and they
+	 *  cannot stand at the section's top level): kept in the layers, shown as drift. */
+	unplaced: Layers
+}
+
+/**
+ * Core's section with the pathway's layers laid over it.
+ *   - 'read': omitted blocks gone (their containers repaired), copies and inserts in
+ *     place, no layer marks: what a reader sees and what publishes. An alternatives group
+ *     left with one alternative is that alternative's content (the pathway chose it).
+ *   - 'edit': every block marked with its layer; omitted blocks kept, marked.
+ * A copy or insert whose place core no longer has is placed at the end of its container,
+ * or of the section; failing that, returned unplaced.
+ */
+export function overlay(core: JsonNode, layers: Layers, mode: 'read' | 'edit'): Overlaid {
+	const omitted = new Set(layers.omitted)
+	const coreIds = byId(core)
+	const copies = new Map(layers.copies.map((c) => [c.of, c]))
+	const pending = new Map<string, JsonNode[]>()
+	const sources = new Map<string, (LayerInsert | LayerCopy)[]>()
+	const startKey = (parent: string | null) => `start:${parent ?? ''}`
+	const afterKey = (after: string) => `after:${after}`
+	const keyOf = (p: LayerPlace): string =>
+		p.after !== null && coreIds.has(p.after)
+			? afterKey(p.after)
+			: p.parent === null || coreIds.has(p.parent)
+				? // Its anchor is gone: the end of its container, which `endKey` places.
+					p.after === null
+					? startKey(p.parent)
+					: `end:${p.parent ?? ''}`
+				: 'end:'
+	const add = (p: LayerPlace, nodes: JsonNode[], source: LayerInsert | LayerCopy) => {
+		const key = keyOf(p)
+		pending.set(key, [...(pending.get(key) ?? []), ...nodes])
+		sources.set(key, [...(sources.get(key) ?? []), source])
+	}
+	const pathway = (node: JsonNode, layer: Layer | null): JsonNode =>
+		mode === 'edit' ? withLayer(unlayered(node), layer) : unlayered(node)
+	for (const insert of layers.inserts)
+		add(
+			insert,
+			insert.nodes.map((n) => pathway(n, null)),
+			insert,
+		)
+	for (const copy of layers.copies)
+		if (!coreIds.has(copy.of)) add(copy, [pathway(copy.node, copy.kind)], copy)
+
+	const used = new Set<string>()
+	const take = (key: string): JsonNode[] => {
+		const nodes = pending.get(key)
+		if (!nodes) return []
+		used.add(key)
+		return nodes
+	}
+
+	/** The places inside a core subtree that something else stands for (an omission when
+	 *  reading, a copy always): what was placed there goes with it. */
+	const consume = (node: JsonNode) =>
+		walkNodes(node, (n) => {
+			const id = idOf(n)
+			if (!id) return
+			for (const key of [startKey(id), afterKey(id), `end:${id}`])
+				if (pending.has(key)) used.add(key)
+		})
+
+	/** One core node, laid over. `omittedAbove`: inside a block the pathway left out, so
+	 *  shown struck while editing (its own inserts with it) and gone when reading. */
+	const visit = (node: JsonNode, omittedAbove = false): JsonNode[] => {
+		const id = idOf(node)
+		const leftOut = omittedAbove || (id !== null && omitted.has(id))
+		if (leftOut && mode === 'read') {
+			consume(node)
+			return []
+		}
+		const copy = id && !leftOut ? copies.get(id) : undefined
+		if (copy) {
+			consume(node)
+			return [pathway(copy.node, copy.kind)]
+		}
+		const layer: Layer = id !== null && omitted.has(id) ? 'omitted' : 'core'
+		const marked = id && mode === 'edit' ? withLayer(node, layer) : node
+		if (!node.content || isTextblock(node)) return [marked]
+		const parent = node.type === 'doc' ? null : id
+		const content: JsonNode[] = [...take(startKey(parent))]
+		for (const child of node.content) {
+			content.push(...visit(child, leftOut))
+			const childId = idOf(child)
+			if (childId) content.push(...take(afterKey(childId)))
+		}
+		content.push(...take(`end:${parent ?? ''}`))
+		if (mode === 'read' && node.type === 'variants' && content.length === 1 && content[0])
+			return content[0].content ?? []
+		return mode === 'read' ? repaired(marked, content) : [{ ...marked, content }]
+	}
+
+	const [visited] = visit(core)
+	const body = visited ?? { type: 'doc', content: [] }
+	// Anything left: its container is gone too. At the section's end, where it can stand.
+	const unplaced = noLayers()
+	const leftover: JsonNode[] = []
+	for (const [key, nodes] of pending) {
+		if (used.has(key)) continue
+		const fits = contentSchema.nodes.doc?.validContent(
+			Fragment.fromJSON(contentSchema, [...(body.content ?? []), ...leftover, ...nodes]),
+		)
+		if (fits) leftover.push(...nodes)
+		else
+			for (const source of sources.get(key) ?? [])
+				if ('of' in source) unplaced.copies.push(source)
+				else unplaced.inserts.push(source)
+	}
+	return {
+		body: leftover.length > 0 ? { ...body, content: [...(body.content ?? []), ...leftover] } : body,
+		unplaced,
+	}
+}
+
+/**
+ * An edited section back into layers, read from the layer each block carries (the
+ * editor keeps core blocks locked, so a core block's words are core's). A core block the
+ * edited body no longer has is not an omission (omitting is explicit): it stays a
+ * reference. `previous` keeps each copy's and insert's record of what core said when it was
+ * made, and the entries that could not be placed.
+ */
+export function layersOf(live: JsonNode, core: JsonNode, previous: Layers): Layers {
+	const coreById = byId(core)
+	const prevCopy = new Map(previous.copies.map((c) => [c.of, c]))
+	const prevInsert = new Map(
+		previous.inserts.flatMap((i) => {
+			const first = idOf(i.nodes[0])
+			return first ? [[first, i] as const] : []
+		}),
+	)
+	const out = noLayers()
+	const walk = (container: JsonNode, parent: string | null) => {
+		let after: string | null = null
+		let run: JsonNode[] = []
+		const flush = () => {
+			if (run.length === 0) return
+			const first = idOf(run[0])
+			const was = first ? prevInsert.get(first) : undefined
+			out.inserts.push({
+				parent,
+				after,
+				nodes: run,
+				base: was?.base ?? { after, node: after ? (coreById.get(after) ?? null) : null },
+			})
+			run = []
+		}
+		for (const child of container.content ?? []) {
+			const id = idOf(child)
+			const layer = child.attrs?.layer
+			if (id && layer === 'omitted' && coreById.has(id)) {
+				// Left out, with whatever the pathway had put inside it: restoring it brings
+				// that back too.
+				flush()
+				out.omitted.push(id)
+				if (child.content && !isTextblock(child)) walk(child, id)
+				after = id
+			} else if (id && (layer === 'copy' || layer === 'fill')) {
+				flush()
+				out.copies.push({
+					of: id,
+					kind: layer,
+					node: unlayered(child),
+					base: prevCopy.get(id)?.base ?? coreById.get(id) ?? null,
+					parent,
+					after,
+				})
+				after = id
+			} else if (id && (layer === 'core' || layer === 'omitted')) {
+				// A core block (or an omitted one core has since removed: nothing to record).
+				flush()
+				if (layer === 'core' && child.content && !isTextblock(child)) walk(child, id)
+				after = id
+			} else run.push(unlayered(child))
+		}
+		flush()
+	}
+	walk(live, null)
+	// What could not be shown (its place and its container gone from core) was never in the
+	// edited body: kept as it was.
+	const { unplaced } = overlay(core, previous, 'edit')
+	const copied = new Set(out.copies.map((c) => c.of))
+	out.copies.push(...unplaced.copies.filter((c) => !copied.has(c.of)))
+	out.inserts.push(...unplaced.inserts)
+	return out
+}
+
+/** Text nodes next to each other with the same marks, as one: how two bodies holding the
+ *  same words compare equal however the words were split. */
+function mergedText(content: JsonNode[]): JsonNode[] {
+	const out: JsonNode[] = []
+	for (const node of content) {
+		const last = out.at(-1)
+		if (
+			node.type === 'text' &&
+			last?.type === 'text' &&
+			JSON.stringify(last.marks ?? []) === JSON.stringify(node.marks ?? [])
+		)
+			out[out.length - 1] = { ...last, text: `${last.text ?? ''}${node.text ?? ''}` }
+		else out.push(node)
+	}
+	return out
+}
+
+/** A block as a reader of this pathway sees its words: the subject filled, identity,
+ *  provenance and layer aside, its text runs joined. */
+function readable(node: JsonNode, fill: (n: JsonNode) => JsonNode[]): JsonNode {
+	const visit = (n: JsonNode): JsonNode[] => {
+		if (n.type === 'text') return fill(n)
+		if (!n.content) return [n]
+		return [{ ...n, content: mergedText(n.content.flatMap(visit)) }]
+	}
+	const [out] = visit(withoutIdentity(node))
+	return out ?? node
+}
+
+/** Whether two blocks say the same to a reader of a pathway on `subject`. */
+export function sameWords(a: JsonNode | null, b: JsonNode | null, subject: string): boolean {
+	if (!a || !b) return a === b
+	const fill = subjectFiller(subject)
+	return JSON.stringify(readable(a, fill)) === JSON.stringify(readable(b, fill))
+}
+
+/** A node's own attributes and type, without its children: a container that differs only
+ *  inside is still core's container. */
+function sameShell(a: JsonNode, b: JsonNode): boolean {
+	if (a.type !== b.type) return false
+	const own = (n: JsonNode) => withoutIdentity({ ...n, content: undefined })
+	return JSON.stringify(own(a)) === JSON.stringify(own(b))
+}
+
+/** The ids of the blocks inside a core box the template hands to the pathway (a developer
+ *  box): what the pathway writes there is a fill, not a departure from core. */
+function developerBlocks(core: JsonNode): Set<string> {
+	const out = new Set<string>()
+	walkNodes(core, (n) => {
+		if (n.type === 'box' && n.attrs?.kind === 'developer')
+			walkNodes(n, (inner) => {
+				const id = idOf(inner)
+				if (id && inner !== n) out.add(id)
+			})
+	})
+	return out
+}
+
+export interface FullLayers {
+	layers: Layers
+	/** Blocks of `full` that kept a core block's id inside a block of the pathway's own:
+	 *  their words are the pathway's there, and they take a new id (`blk_…_moved`). */
+	moved: number
+}
+
+/**
+ * A body made outside the editor (a migration from the published edition) as layers over
+ * core: each block compared with core's block of the same id. The same words (the subject
+ * filled) are a reference; a container whose own attributes match is core's, with its
+ * contents compared in turn; any other difference is the pathway's fill (of a block holding
+ * a slot, or inside a developer box) or own copy. A block with no core id is an insert.
+ * A core block `full` does not have is omitted.
+ */
+export function layersFromFull(full: JsonNode, core: JsonNode, subject: string): FullLayers {
+	const coreById = byId(core)
+	const developer = developerBlocks(core)
+	let moved = 0
+	const pathwayOwn = (node: JsonNode): JsonNode => {
+		const id = idOf(node)
+		let renamed = node
+		if (id && coreById.has(id)) {
+			moved++
+			renamed = { ...node, attrs: { ...node.attrs, blockId: `${id}_moved` } }
+		}
+		return renamed.content && !isTextblock(renamed)
+			? { ...renamed, content: renamed.content.map(pathwayOwn) }
+			: renamed
+	}
+	const present = new Set<string>()
+	const mark = (node: JsonNode): JsonNode => {
+		const id = idOf(node)
+		const coreNode = id ? coreById.get(id) : undefined
+		if (!id || !coreNode) {
+			if (node.type === 'doc') return { ...node, content: (node.content ?? []).map(mark) }
+			return pathwayOwn(node)
+		}
+		present.add(id)
+		if (sameWords(node, coreNode, subject)) {
+			walkNodes(node, (n) => {
+				const inner = idOf(n)
+				if (inner) present.add(inner)
+			})
+			return lockedTree(node, 'core')
+		}
+		if (node.content && !isTextblock(node) && sameShell(node, coreNode))
+			return { ...withLayer(node, 'core'), content: node.content.map(mark) }
+		const kind = holdsSlot(coreNode) || developer.has(id) ? 'fill' : 'copy'
+		return withLayer(node, kind)
+	}
+	const layers = layersOf(mark(full), core, noLayers())
+	// What core has that the body does not is left out, where core's block would still
+	// stand as core's: not inside a block the pathway copied (its copy holds what it kept),
+	// nor under a block already left out.
+	const copied = new Set(layers.copies.map((c) => c.of))
+	const walkCore = (node: JsonNode) => {
+		for (const child of node.content ?? []) {
+			const id = idOf(child)
+			if (!id || copied.has(id)) continue
+			if (!present.has(id)) layers.omitted.push(id)
+			else if (child.content && !isTextblock(child)) walkCore(child)
+		}
+	}
+	walkCore(core)
+	return { layers, moved }
+}
+
+/** The pathway's own words in a shared section, as a body: its copies, fills and inserted
+ *  blocks, in the order the layers hold them. What search indexes for the section, core's
+ *  words being found through core's section. Null when it has none. */
+export function ownWords(layers: Layers | null): JsonNode | null {
+	if (!layers) return null
+	const content = [...layers.copies.map((c) => c.node), ...layers.inserts.flatMap((i) => i.nodes)]
+	return content.length > 0 ? { type: 'doc', content } : null
+}
+
+/** A block's words as one line. */
+export function wordsOf(node: JsonNode | null): string {
+	if (!node) return ''
+	const out: string[] = []
+	const walk = (n: JsonNode) => {
+		if (n.type === 'text') out.push(n.text ?? '')
+		else for (const c of n.content ?? []) walk(c)
+		if (isTextblock(n)) out.push(' ')
+	}
+	walk(node)
+	return out.join('').replace(/\s+/g, ' ').trim()
+}
+
+/** What a reviewer reads of a shared section's layers (L-4, decisions 162–163): the core
+ *  words left out, each own copy or fill beside core's words, and each run of the
+ *  pathway's own blocks, flagged when it stands outside the places the template asks the
+ *  pathway to write (a place a template note governs, a developer box) — a likely template
+ *  change for the central team. */
+export interface LayerReport {
+	omitted: string[]
+	copies: { kind: 'copy' | 'fill'; words: string; core: string }[]
+	inserts: { words: string; invited: boolean }[]
+}
+
+export function layerReportOf(
+	core: JsonNode,
+	layers: Layers,
+	notes: readonly { anchor: string | null }[],
+): LayerReport {
+	const coreById = byId(core)
+	const governed = new Set(notes.flatMap((n) => (n.anchor ? [n.anchor] : [])))
+	const wholeSection = notes.some((n) => n.anchor === null)
+	const developer = developerBlocks(core)
+	const invited = (i: LayerInsert): boolean =>
+		wholeSection ||
+		(i.after !== null && governed.has(i.after)) ||
+		(i.parent !== null && (governed.has(i.parent) || developer.has(i.parent))) ||
+		(i.parent !== null &&
+			coreById.get(i.parent)?.type === 'box' &&
+			coreById.get(i.parent)?.attrs?.kind === 'developer')
+	return {
+		omitted: layers.omitted.map((id) => wordsOf(coreById.get(id) ?? null)).filter(Boolean),
+		copies: layers.copies.map((c) => ({
+			kind: c.kind,
+			words: wordsOf(c.node),
+			core: wordsOf(coreById.get(c.of) ?? null),
+		})),
+		inserts: layers.inserts.map((i) => ({
+			words: i.nodes.map(wordsOf).filter(Boolean).join(' / '),
+			invited: invited(i),
+		})),
+	}
+}
+
+/** What core changed under the pathway (164): a copy whose core block has changed or
+ *  gone, an insert whose block it followed has changed or gone. */
+export interface Drift {
+	kind: 'copy' | 'fill' | 'insert'
+	/** The pathway's block: the copy (core's id), or the insert's first block. */
+	blockId: string
+	/** Core's block as it was when the pathway made it. */
+	was: JsonNode | null
+	/** Core's block now; null when core has removed it. */
+	now: JsonNode | null
+}
+
+export function driftOf(core: JsonNode, layers: Layers, subject: string): Drift[] {
+	const coreById = byId(core)
+	const out: Drift[] = []
+	for (const copy of layers.copies) {
+		const now = coreById.get(copy.of) ?? null
+		if (!sameWords(copy.base, now, subject))
+			out.push({ kind: copy.kind, blockId: copy.of, was: copy.base, now })
+	}
+	for (const insert of layers.inserts) {
+		const first = idOf(insert.nodes[0])
+		if (!first || insert.base.after === null) continue
+		const now = coreById.get(insert.base.after) ?? null
+		if (insert.base.after !== insert.after || !sameWords(insert.base.node, now, subject))
+			out.push({ kind: 'insert', blockId: first, was: insert.base.node, now })
+	}
+	return out
+}
+
+/** The layers with core's change under one block taken as seen (164): its record of
+ *  what core said becomes what core says now. */
+export function acknowledged(core: JsonNode, layers: Layers, blockId: string): Layers {
+	const coreById = byId(core)
+	return {
+		...layers,
+		copies: layers.copies.map((c) =>
+			c.of === blockId ? { ...c, base: coreById.get(c.of) ?? null } : c,
+		),
+		inserts: layers.inserts.map((i) =>
+			idOf(i.nodes[0]) === blockId
+				? {
+						...i,
+						base: { after: i.after, node: i.after ? (coreById.get(i.after) ?? null) : null },
+					}
+				: i,
+		),
+	}
+}
+
+/** A section's layers in counts, for its mark (L-5): ○ core blocks referenced, ● blocks
+ *  the pathway wrote (inserts and fills), ◐ own copies, ⊘ omissions. */
+export interface LayerCounts {
+	core: number
+	written: number
+	copies: number
+	omitted: number
+}
+
+export function layerCounts(core: JsonNode | null, layers: Layers): LayerCounts {
+	const topBlocks = (nodes: readonly JsonNode[]) => nodes.length
+	// Core's textblocks the pathway reads as core's: not inside a block it left out or
+	// copied.
+	const touched = new Set([...layers.omitted, ...layers.copies.map((c) => c.of)])
+	let coreBlocks = 0
+	const count = (node: JsonNode) => {
+		const id = idOf(node)
+		if (id && touched.has(id)) return
+		if (isTextblock(node)) {
+			if (id) coreBlocks++
+			return
+		}
+		for (const child of node.content ?? []) count(child)
+	}
+	if (core) count(core)
+	return {
+		core: coreBlocks,
+		written:
+			layers.inserts.reduce((n, i) => n + topBlocks(i.nodes), 0) +
+			layers.copies.filter((c) => c.kind === 'fill').length,
+		copies: layers.copies.filter((c) => c.kind === 'copy').length,
+		omitted: layers.omitted.length,
+	}
+}

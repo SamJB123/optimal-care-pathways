@@ -23,14 +23,25 @@
 
 import { DocRoom, type DocRow, type DocTier, type UserProfiles } from '@aicolab/app-kit/doc-room'
 import { and, eq } from 'drizzle-orm'
-import { publishableHash, publishAsFor } from '#/content/publish.ts'
+import {
+	hasLayers,
+	layeredBody,
+	layersOf,
+	overlay,
+	ownWords,
+	parseLayers,
+} from '#/content/layers.ts'
+import { publishAsFor, publishableHash } from '#/content/publish.ts'
 import { emptyBody, type JsonNode } from '#/content/schema.ts'
 import { bodyFromRoot, hydrateRoot, replaceRoot } from '#/content/yjs.ts'
 import { db, schema } from '#/db/index.ts'
 import { publishDocumentRows, publishSectionRows } from '#/lib/live-publish.ts'
 import { type Role, tierForRole } from '#/lib/roles.ts'
 import { documentRoleOf } from '#/server/access.ts'
+import { restingBodiesOf } from '#/server/bodies.ts'
 import { reindex } from '#/server/search-index.ts'
+
+type SectionRow = typeof schema.sections.$inferSelect
 
 const ROOM_PREFIX = 'document:'
 
@@ -121,19 +132,15 @@ export class DocumentRoom extends DocRoom {
 	}
 
 	/** First open of a section in this room: its D1 row becomes the room's doc row and
-	 *  its resting body becomes the live yjs doc. Only an OWNED section has a body here;
-	 *  a shared section renders the core document's published body and is never live. */
+	 *  its resting body becomes the live yjs doc. An OWNED section's body is its own; a
+	 *  pathway's SHARED section is edited as core's body with the pathway's layers over it,
+	 *  every block marked with its layer (decision 161), so the editor locks core's blocks
+	 *  and offers the moves. A shared section of a core document has no body here. */
 	override async materializeDoc(sectionId: string): Promise<DocRow | null> {
-		const row = (
-			await db(this.env.DB)
-				.select()
-				.from(schema.sections)
-				.where(
-					and(eq(schema.sections.id, sectionId), eq(schema.sections.documentId, this.documentId())),
-				)
-				.limit(1)
-		)[0]
-		if (row?.ownership !== 'owned') return null
+		const row = await this.#row(sectionId)
+		if (!row) return null
+		const body = await this.#editable(row)
+		if (!body) return null
 		const inserted = await this.insertDoc({
 			id: row.id,
 			title: row.title ?? row.address,
@@ -143,9 +150,42 @@ export class DocumentRoom extends DocRoom {
 			createdAt: Date.now(),
 			bodyUpdatedAt: 0,
 		})
-		await this.hydrateBody(row.id, (root) => hydrateRoot(root, row.bodyJson ?? emptyBody()))
+		await this.hydrateBody(row.id, (root) => hydrateRoot(root, body))
 		await this.#rememberRowClock(row.id, row.updatedAt)
 		return inserted
+	}
+
+	async #row(sectionId: string) {
+		return (
+			await db(this.env.DB)
+				.select()
+				.from(schema.sections)
+				.where(
+					and(eq(schema.sections.id, sectionId), eq(schema.sections.documentId, this.documentId())),
+				)
+				.limit(1)
+		)[0]
+	}
+
+	/** Core's body a pathway's shared section is laid over: as published, else its draft. */
+	async #coreOf(row: SectionRow): Promise<JsonNode | null> {
+		return (await restingBodiesOf(db(this.env.DB), [row]))[row.id]?.core ?? null
+	}
+
+	/** Whether a row is a pathway's section laid over core (rather than its own body). */
+	async #layered(row: SectionRow): Promise<boolean> {
+		return (
+			row.ownership === 'shared' && !!row.coreSectionId && (await this.#hosted()).kind === 'pathway'
+		)
+	}
+
+	/** The body the editor opens for a row: its own, or core with its layers, marked. */
+	async #editable(row: SectionRow): Promise<JsonNode | null> {
+		if (row.ownership === 'owned') return row.bodyJson ?? emptyBody()
+		if (!(await this.#layered(row))) return null
+		// Without core's body there is nothing to lay the pathway over: not live.
+		const core = await this.#coreOf(row)
+		return core ? overlay(core, parseLayers(row.layersJson), 'edit').body : null
 	}
 
 	/** A section the room already holds is opened: reconcile with its row first, so a
@@ -191,17 +231,18 @@ export class DocumentRoom extends DocRoom {
 			eq(schema.sections.id, sectionId),
 			eq(schema.sections.documentId, this.documentId()),
 		)
-		const current = (
-			await db(this.env.DB)
-				.select({ bodyJson: schema.sections.bodyJson, updatedAt: schema.sections.updatedAt })
-				.from(schema.sections)
-				.where(where)
-				.limit(1)
-		)[0]
+		const current = await this.#row(sectionId)
 		if (!current) return body
 		const rowAt = current.updatedAt?.getTime() ?? 0
 		const known = await this.#rowClock(sectionId)
-		if (JSON.stringify(current.bodyJson) === JSON.stringify(body)) {
+		// What the row holds for this body: an owned section, the body itself; a pathway's
+		// shared section, only its layers, read from the body against core (decision 161).
+		const layered = await this.#layered(current)
+		const core = layered ? await this.#coreOf(current) : null
+		const layers = layered && core ? layersOf(body, core, parseLayers(current.layersJson)) : null
+		const stored = layered ? (hasLayers(layers) ? layers : null) : body
+		const held = layered ? (current.layersJson ?? null) : current.bodyJson
+		if (JSON.stringify(held) === JSON.stringify(stored)) {
 			if (known !== rowAt) await this.#rememberRowClock(sectionId, rowAt)
 			return body
 		}
@@ -210,17 +251,20 @@ export class DocumentRoom extends DocRoom {
 		// the truth. The live doc takes the row's body; the projection this causes folds
 		// again, finds the bodies equal, and writes nothing.
 		if (known === null || rowAt !== known) {
-			const resting = current.bodyJson ?? emptyBody()
+			const resting = (await this.#editable(current)) ?? emptyBody()
 			await this.hydrateBody(sectionId, (root) => replaceRoot(root, resting))
 			await this.#rememberRowClock(sectionId, rowAt)
 			return this.readBody(sectionId, (root) => bodyFromRoot(root))
 		}
 		const hosted = await this.#hosted()
+		const publishable = layered && layers && core ? layeredBody(core, layers) : body
 		const updated = await db(this.env.DB)
 			.update(schema.sections)
 			.set({
-				bodyJson: body,
-				draftHash: await publishableHash(body, hosted.subject, publishAsFor(hosted.kind)),
+				...(layered
+					? { layersJson: layers && hasLayers(layers) ? layers : null }
+					: { bodyJson: body }),
+				draftHash: await publishableHash(publishable, hosted.subject, publishAsFor(hosted.kind)),
 				updatedAt: new Date(at),
 			})
 			.where(where)
@@ -228,9 +272,14 @@ export class DocumentRoom extends DocRoom {
 		await this.#rememberRowClock(sectionId, updated[0]?.updatedAt ?? at)
 		if (updated.length > 0) {
 			void publishSectionRows(this.documentId(), updated)
+			// Search holds the words the section holds itself: for a shared section, what the
+			// pathway wrote into it (core's are found through core's section).
 			await reindex(
 				db(this.env.DB),
-				updated.map((row) => ({ ...row, body: row.bodyJson ?? null })),
+				updated.map((row) => ({
+					...row,
+					body: layered ? ownWords(layers) : (row.bodyJson ?? null),
+				})),
 			)
 		}
 		return body

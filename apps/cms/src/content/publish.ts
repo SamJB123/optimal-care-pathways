@@ -153,16 +153,11 @@ export function withoutGuidance(body: JsonNode): JsonNode {
 	return !doc || (doc.content?.length ?? 0) === 0 ? emptyBody() : doc
 }
 
-/** The body as published: for a pathway, guidance and instructions stripped and the
- *  subject placeholders filled; for the template's own page, as written. */
-export function publishBody(
-	body: JsonNode | null,
-	subject: string,
-	as: PublishAs = 'pathway',
-): JsonNode | null {
-	if (!body) return null
-	if (as === 'template') return body
-	const fillSubject = (node: JsonNode): JsonNode[] => {
+/** A text node with its subject placeholder filled ("[cancer type]" → "colorectal
+ *  cancer", the stop after it kept); any other text node as it is. */
+export const subjectFiller =
+	(subject: string) =>
+	(node: JsonNode): JsonNode[] => {
 		const label = placeholderLabel(node)
 		if (label !== null && (isSubjectPlaceholder(label) || isSubjectPlaceholder(node.text ?? ''))) {
 			const marks = node.marks?.filter((m) => m.type !== 'placeholder') ?? []
@@ -174,7 +169,30 @@ export function publishBody(
 		}
 		return [node]
 	}
-	const [doc] = stripped(body, fillSubject)
+
+/** Whether a block holds a placeholder that is not the subject's: a slot the pathway
+ *  writes (decision 179). The subject fills itself and leaves the block core's. */
+export function holdsSlot(node: JsonNode): boolean {
+	let found = false
+	walkNodes(node, (n) => {
+		if (found || n.type !== 'text') return
+		const label = placeholderLabel(n)
+		if (label !== null && !isSubjectPlaceholder(label) && !isSubjectPlaceholder(n.text ?? ''))
+			found = true
+	})
+	return found
+}
+
+/** The body as published: for a pathway, guidance and instructions stripped and the
+ *  subject placeholders filled; for the template's own page, as written. */
+export function publishBody(
+	body: JsonNode | null,
+	subject: string,
+	as: PublishAs = 'pathway',
+): JsonNode | null {
+	if (!body) return null
+	if (as === 'template') return body
+	const [doc] = stripped(body, subjectFiller(subject))
 	if (!doc) return null
 	return (doc.content?.length ?? 0) === 0 ? emptyBody() : doc
 }

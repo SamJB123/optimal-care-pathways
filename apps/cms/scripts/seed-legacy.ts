@@ -23,12 +23,13 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { getTableColumns, getTableName } from 'drizzle-orm'
 import { getTableConfig, type SQLiteTable } from 'drizzle-orm/sqlite-core'
+import { layeredBody, ownWords } from '../src/content/layers.ts'
 import { publishableHash } from '../src/content/publish.ts'
 import { type JsonNode, normalBody, parseBody } from '../src/content/schema.ts'
-import { searchText } from '../src/server/search-index.ts'
 import * as schema from '../src/db/schema.ts'
 import { LEGACY_PATHWAYS, type LegacyFamily, type LegacyPathway } from '../src/legacy/catalogue.ts'
 import { type LegacyImport, mapLegacy } from '../src/legacy/map-legacy.ts'
+import { searchText } from '../src/server/search-index.ts'
 import { hyperlinkTargets } from '../src/template/extract/hyperlinks.ts'
 import { mapTemplate } from '../src/template/extract/map-to-content.ts'
 import type { ExtractedDocument } from '../src/template/extract/model.ts'
@@ -164,12 +165,24 @@ async function withHashes(result: LegacyImport): Promise<LegacyImport> {
 		sections: await Promise.all(
 			result.sections.map(async (s) => {
 				const bodyJson = normal(s.bodyJson)
+				// A shared section's placed blocks in the same normal form; what it would
+				// publish is core with them laid over it (decision 161).
+				const layers = s.layersJson
+					? {
+							...s.layersJson,
+							inserts: s.layersJson.inserts.map((i) => ({
+								...i,
+								nodes: normal({ type: 'doc', content: i.nodes })?.content ?? [],
+							})),
+						}
+					: null
 				return {
 					...s,
 					bodyJson,
+					layersJson: layers,
 					draftHash: await publishableHash(
 						s.ownership === 'shared' && s.coreSectionId
-							? normal(coreBodies.get(s.coreSectionId))
+							? layeredBody(normal(coreBodies.get(s.coreSectionId)), layers)
 							: bodyJson,
 						subject,
 					),
@@ -198,14 +211,17 @@ const emit = (result: LegacyImport) => {
 		if (s.bodyJson) parseBody(s.bodyJson)
 		statements.push(...insert(schema.sections, s))
 	}
-	// The search index holds each owned section's words (server/search-index.ts); a shared
-	// section is found through its core section.
+	// The search index holds the words each section holds itself (server/search-index.ts):
+	// an owned section's body; a shared section's placed text (its layers), its core words
+	// being found through its core section.
 	statements.push(`DELETE FROM section_search WHERE document_id = ${q(result.document.id)};`)
-	for (const s of result.sections)
-		if (s.ownership === 'owned')
+	for (const s of result.sections) {
+		const words = s.ownership === 'owned' ? (s.bodyJson ?? null) : ownWords(s.layersJson ?? null)
+		if (words)
 			statements.push(
-				`INSERT INTO section_search (section_id, document_id, title, body) VALUES (${q(s.id)}, ${q(result.document.id)}, ${q([s.printedNumber, s.title].filter(Boolean).join(' '))}, ${q(searchText(s.bodyJson ?? null).slice(0, 60_000))});`,
+				`INSERT INTO section_search (section_id, document_id, title, body) VALUES (${q(s.id)}, ${q(result.document.id)}, ${q([s.printedNumber, s.title].filter(Boolean).join(' '))}, ${q(searchText(words).slice(0, 60_000))});`,
 			)
+	}
 	for (const r of result.references) statements.push(...insert(schema.references, r))
 	// The draft alone (decision 166). A version an earlier seed wrote, such as the
 	// published version 1 made from the migration, goes, and its frozen sections with it.

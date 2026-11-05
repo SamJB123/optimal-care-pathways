@@ -16,8 +16,6 @@ import {
 	union,
 	withPriority,
 } from '@prosekit/core'
-import { type Command, Plugin, type Transaction } from '@prosekit/pm/state'
-import { Decoration, DecorationSet } from '@prosekit/pm/view'
 import {
 	defineBlockquoteCommands,
 	defineBlockquoteInputRule,
@@ -67,6 +65,8 @@ import { defineTable } from '@prosekit/extensions/table'
 import { defineTextAlignCommands, defineTextAlignKeymap } from '@prosekit/extensions/text-align'
 import { defineUnderlineCommands, defineUnderlineKeymap } from '@prosekit/extensions/underline'
 import { Fragment, Slice } from '@prosekit/pm/model'
+import { type Command, Plugin, type Transaction } from '@prosekit/pm/state'
+import { Decoration, DecorationSet } from '@prosekit/pm/view'
 import {
 	createDedentListCommand,
 	createIndentListCommand,
@@ -75,6 +75,7 @@ import {
 import type { GuidanceMode } from '#/content/blocks.tsx'
 import type { DerivedView } from '#/content/derived.ts'
 import { BLOCK_NODE_NAMES, defineContentSchema } from '#/content/schema.ts'
+import { defineCoreLock } from './layering.ts'
 import { defineTemplateNodeViews } from './node-views.tsx'
 
 /** List toggles from the flat-list package, whose attribute type is open: ProseKit's
@@ -238,6 +239,8 @@ export function defineSectionSchema(derived: () => DerivedView, guidance: Guidan
 		defineImageCommands(),
 		defineTable(),
 		defineCellFloor(),
+		// A pathway's shared section: core's words locked, slots filled, the moves (L-2).
+		defineCoreLock(),
 		defineListCommands(),
 		defineListKeymap(),
 		defineListInputRules(),

@@ -774,7 +774,11 @@ function definePageBreak() {
 	})
 }
 
-/** The block nodes that carry a durable identity (F-1). */
+/** The block nodes that carry a durable identity (F-1). Each is a unit a pathway can
+ *  reference, leave out, copy or insert after (decision 161): a table's rows and cells, a
+ *  variant group's alternatives, a column and a timeframe's care point included, so a
+ *  pathway adding a row does not have to copy the table. Every node that holds blocks has
+ *  one (the document aside), so a place inside any of them can be named by id. */
 const IDENTIFIED_BLOCKS = [
 	'paragraph',
 	'heading',
@@ -782,13 +786,19 @@ const IDENTIFIED_BLOCKS = [
 	'horizontalRule',
 	'image',
 	'table',
+	'tableRow',
+	'tableCell',
+	'tableHeaderCell',
 	'list',
 	'box',
 	'columns',
+	'column',
 	'figureRow',
 	'variants',
+	'variant',
 	'banner',
 	'timeframe',
+	'carePoint',
 	'timeframeSnapshot',
 	'pathwayMap',
 	'resourceList',
@@ -841,6 +851,37 @@ const defineSourceAttr = (type: (typeof IDENTIFIED_BLOCKS)[number]) =>
 		validate: (value) => {
 			if (value !== null && (typeof value !== 'string' || !WORD_SOURCE.test(value)))
 				throw new RangeError(`[content] not a list of Word ids: ${String(value)}`)
+		},
+	})
+
+/**
+ * A block's layer in a pathway section being edited (decision 161): where its words come
+ * from. Only the live, resolved body of a pathway's section carries it (content/layers.ts
+ * sets it when it lays the pathway's layers over core, and reads it back when it folds the
+ * body into layers); nothing stored or published does.
+ *   - `core`: core's block by reference, read-only;
+ *   - `omitted`: core's block, left out of this pathway (shown struck, restorable);
+ *   - `copy`: the pathway's own copy of core's block (decision 162);
+ *   - `fill`: the pathway's fill of a core block holding a slot (decision 179);
+ *   - null: the pathway's own block, or any block outside a pathway.
+ */
+export const LAYERS = ['core', 'omitted', 'copy', 'fill'] as const
+export type Layer = (typeof LAYERS)[number]
+
+const defineLayerAttr = (type: (typeof IDENTIFIED_BLOCKS)[number]) =>
+	defineNodeAttr<typeof type, 'layer', Layer | null>({
+		type,
+		attr: 'layer',
+		default: null,
+		splittable: false,
+		validate: (value) => {
+			if (value !== null && !(LAYERS as readonly unknown[]).includes(value))
+				throw new RangeError(`[content] not a layer: ${String(value)}`)
+		},
+		toDOM: (value) => (typeof value === 'string' ? ['data-layer', value] : null),
+		parseDOM: (element) => {
+			const value = element.getAttribute('data-layer')
+			return (LAYERS as readonly (string | null)[]).includes(value) ? (value as Layer) : null
 		},
 	})
 
@@ -912,6 +953,7 @@ export function defineContentSchema() {
 		defineTextAlignAttr('carePoint'),
 		union(IDENTIFIED_BLOCKS.map(defineBlockIdAttr)),
 		union(IDENTIFIED_BLOCKS.map(defineSourceAttr)),
+		union(IDENTIFIED_BLOCKS.map(defineLayerAttr)),
 	)
 }
 
@@ -922,13 +964,14 @@ export type MarkName = keyof ExtractMarks<ContentExtension> & string
 /** The block node names that carry durable identity in the editor. */
 export const BLOCK_NODE_NAMES = IDENTIFIED_BLOCKS satisfies readonly NodeName[]
 
-/** A body without its blocks' identity and provenance: for comparing and hashing CONTENT,
- *  which neither is part of (an id the editor mints changes nothing a reader sees). */
+/** A body without its blocks' identity, provenance and layer: for comparing and hashing
+ *  CONTENT, which none of them is part of (an id the editor mints changes nothing a reader
+ *  sees, and neither does where a block's words come from). */
 export function withoutIdentity(body: JsonNode): JsonNode {
 	const { attrs, content, ...rest } = body
 	const out: JsonNode = { ...rest }
 	if (attrs) {
-		const { blockId: _id, source: _source, ...kept } = attrs
+		const { blockId: _id, source: _source, layer: _layer, ...kept } = attrs
 		if (Object.keys(kept).length > 0) out.attrs = kept
 	}
 	if (content) out.content = content.map(withoutIdentity)
@@ -989,11 +1032,12 @@ function jsonAttrs(
 	attrs: Readonly<Record<string, unknown>>,
 	where: string,
 ): Record<string, JsonAttr> | undefined {
-	// A block without an id or a source writes neither, and an entry whose address is not
-	// a slot writes no `urlSlot`, so bodies read as they did before.
+	// A block without an id, a source or a layer writes none of them, and an entry whose
+	// address is not a slot writes no `urlSlot`, so bodies read as they did before.
 	const entries = Object.entries(attrs).filter(
 		([k, v]) =>
-			!((k === 'blockId' || k === 'source') && v === null) && !(k === 'urlSlot' && v !== true),
+			!((k === 'blockId' || k === 'source' || k === 'layer') && v === null) &&
+			!(k === 'urlSlot' && v !== true),
 	)
 	return entries.length === 0
 		? undefined

@@ -25,16 +25,27 @@ import {
 import { encodeSelectionCursor, remoteCursorsKey } from '@aicolab/ui-solid/prosekit-solid/presence'
 import { createEditor, defineKeymap, union } from '@prosekit/core'
 import type { Mark, MarkType, Node as PmNode, ResolvedPos } from '@prosekit/pm/model'
-import { TextSelection } from '@prosekit/pm/state'
+import { type EditorState, TextSelection, type Transaction } from '@prosekit/pm/state'
 import { configureYProsemirror } from '@y/prosemirror'
 import { UndoManager } from '@y/y'
 import { createSignal, onSettled, Show, untrack } from 'solid-js'
 import type { GuidanceMode } from '#/content/blocks.tsx'
 import type { DerivedView } from '#/content/derived.ts'
+import { coreBlockFor } from '#/content/layers.ts'
 import { RenderedBody } from '#/content/render.tsx'
 import { type JsonNode, jsonOf } from '#/content/schema.ts'
 import type { EditorControl } from '#/lifecycle/workspace.ts'
 import { createSectionExtension } from './extension.ts'
+import {
+	addAfter,
+	isLayered,
+	type MoveTarget,
+	moveTarget,
+	omit,
+	restore,
+	returnToCore,
+	takeCopy,
+} from './layering.ts'
 
 /** The extent of the link (of any of `types`) around a caret: the run of adjacent text in
  *  its paragraph carrying the same mark. */
@@ -70,6 +81,9 @@ export default function SectionEditor(props: {
 	/** The section's resting body, shown in the editor's place until the live body is
 	 *  bound, so the page keeps its shape while the room syncs. Null when unknown. */
 	resting: JsonNode | null
+	/** For a pathway's shared section, core's body before the pathway's layers: what
+	 *  "Back to core" restores a block from (decision 162). Null otherwise. */
+	core: JsonNode | null
 	/** The page's derived view (citation numbers, timeframes) the block views read. */
 	derived: DerivedView
 	guidance: GuidanceMode
@@ -84,12 +98,13 @@ export default function SectionEditor(props: {
 	// The slot upstream is keyed by (section, handle, room): a different section is a
 	// different mount, so these are constants of this instance, read once and untracked
 	// (a tracked top-level prop read is the STRICT_READ_UNTRACKED warning).
-	const { room, handle, sectionId, guidance, resting } = untrack(() => ({
+	const { room, handle, sectionId, guidance, resting, core } = untrack(() => ({
 		room: props.room,
 		handle: props.handle,
 		sectionId: props.sectionId,
 		guidance: props.guidance,
 		resting: props.resting,
+		core: props.core,
 	}))
 	const docKey = `doc:${sectionId}`
 	const open = handle.openBody()
@@ -263,9 +278,70 @@ export default function SectionEditor(props: {
 		),
 	]
 
+	// The moves of a pathway's shared section (decisions 161–163): on the toolbar while the
+	// caret is in a block they apply to, and only then.
+	const target = () => moveTarget(editor.view.state)
+	const move = (make: (state: EditorState, t: MoveTarget) => Transaction | null) => (): void => {
+		const t = target()
+		const tr = t ? make(editor.view.state, t) : null
+		if (tr) editor.view.dispatch(tr)
+		editor.focus()
+	}
+	const backToCore = (state: EditorState, t: MoveTarget) =>
+		returnToCore(state, t, (id) => coreBlockFor(core, id), editor.view.state.schema)
+	const layerMove = (
+		id: string,
+		label: string,
+		title: string,
+		run: () => void,
+		applies: (t: MoveTarget) => boolean,
+	) =>
+		defineToolbarContribution({ id, label, title, run }, () => {
+			const t = isLayered(editor.view.state.doc) ? target() : null
+			return { active: false, disabled: !t || !applies(t) }
+		})
+	const LAYER_MOVES = new Set(['leave-out', 'restore', 'own-copy', 'back-to-core', 'add-after'])
+	const layerMoves: readonly ToolbarContribution[] = [
+		layerMove(
+			'leave-out',
+			'Leave out',
+			'Leave this core block out of this pathway (it stays in the template; restore it any time)',
+			move(omit),
+			(t) => t.layer === 'core',
+		),
+		layerMove(
+			'restore',
+			'Restore',
+			'Bring this core block back into this pathway',
+			move(restore),
+			(t) => t.layer === 'omitted',
+		),
+		layerMove(
+			'own-copy',
+			'Own copy',
+			'Take this pathway’s own copy of this core block, to change its words (shown against core in review)',
+			move(takeCopy),
+			(t) => t.layer === 'core',
+		),
+		layerMove(
+			'back-to-core',
+			'Back to core',
+			'Replace this pathway’s words with core’s, as they are now',
+			move(backToCore),
+			(t) => (t.layer === 'copy' || t.layer === 'fill') && core !== null,
+		),
+		layerMove(
+			'add-after',
+			'Add after',
+			'Add a block of this pathway’s own after this one',
+			move(addAfter),
+			(t) => t.layer !== 'omitted',
+		),
+	]
+
 	const ui = createEditorUi({
 		updates,
-		toolbar,
+		toolbar: [...toolbar, ...layerMoves],
 		isMounted: () => editorMounted,
 		canUndo: () => undoManager.canUndo(),
 		canRedo: () => undoManager.canRedo(),
@@ -273,13 +349,36 @@ export default function SectionEditor(props: {
 
 	const control: EditorControl = {
 		sectionId,
-		toolbar: () => (editable() ? ui().toolbar : []),
+		// A move that does not apply to the caret's block is not shown at all.
+		toolbar: () =>
+			editable() ? ui().toolbar.filter((item) => !(LAYER_MOVES.has(item.id) && item.disabled)) : [],
 		canUndo: () => ui().canUndo,
 		canRedo: () => ui().canRedo,
 		undo: () => undoManager.undo(),
 		redo: () => undoManager.redo(),
 		focus: () => editor.focus(),
 		body: () => jsonOf(editor.view.state.doc),
+		focusBlock(blockId) {
+			const { doc } = editor.view.state
+			let at: number | null = null
+			doc.descendants((node, pos) => {
+				if (at !== null) return false
+				if (node.attrs.blockId === blockId) at = pos
+				return at === null
+			})
+			if (at === null) return false
+			const node = doc.nodeAt(at)
+			// Inside a block that takes words; after one that does not (a locked core block,
+			// where the pathway adds its own).
+			const inside = node?.isTextblock ? at + node.nodeSize - 1 : at + (node?.nodeSize ?? 0)
+			editor.view.dispatch(
+				editor.view.state.tr
+					.setSelection(TextSelection.near(doc.resolve(Math.min(inside, doc.content.size))))
+					.scrollIntoView(),
+			)
+			editor.focus()
+			return true
+		},
 		insert(nodes: JsonNode[]) {
 			const { state } = editor.view
 			const content = nodes.map((json) => state.schema.nodeFromJSON(json))
@@ -431,6 +530,8 @@ export default function SectionEditor(props: {
 			</Show>
 			<div
 				class="aic-prosekit-editor ocp-body"
+				// A pathway's shared section: its own blocks are told apart from core's.
+				data-layered={core ? '' : undefined}
 				data-guidance={guidance}
 				data-binding={!ready() ? '' : undefined}
 				aria-busy={!ready() ? 'true' : undefined}

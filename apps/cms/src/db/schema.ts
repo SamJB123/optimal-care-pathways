@@ -49,7 +49,8 @@ import {
 	text,
 	uniqueIndex,
 } from 'drizzle-orm/sqlite-core'
-import type { SectionNote } from '#/content/notes.ts'
+import type { Layers } from '#/content/layers.ts'
+import type { NoteTicks, SectionNote } from '#/content/notes.ts'
 import type { JsonNode } from '#/content/schema.ts'
 
 const timestampMs = (name: string) => integer(name, { mode: 'timestamp_ms' })
@@ -191,6 +192,16 @@ export const sections = sqliteTable(
 		 *  the body, never in it. A pathway section made from the core copies them with its
 		 *  body and keeps its own ticks. Null when shared (the core's are read) or none. */
 		notesJson: text('notes_json', { mode: 'json' }).$type<SectionNote[]>(),
+		/** A shared section's layers (decision 161, content/layers.ts): what this pathway did
+		 *  to its core section, block by block — the core blocks it leaves out, its own
+		 *  copies and fills, the blocks it adds and where. Never core's words: every block not
+		 *  named reads core's current one. Written by the room's fold. Null when the section
+		 *  reads core as it is, and on owned sections. */
+		layersJson: text('layers_json', { mode: 'json' }).$type<Layers>(),
+		/** A shared section's ticks on its core section's notes (decision 177), by note id:
+		 *  who marked each done, and when. Apart from the layers, so a tick and an edit never
+		 *  write over each other. Owned sections keep theirs in their own notes. */
+		ticksJson: text('ticks_json', { mode: 'json' }).$type<NoteTicks>(),
 		/** Provenance: the pages of the source PDF this section was extracted from, as
 		 *  printed ("13" or "13-14"). Set by the seed for core documents and by the legacy
 		 *  import; null on sections an author created. The review page reads it. */

@@ -250,3 +250,25 @@ export function parseNotes(json: unknown): SectionNote[] {
 			Array.isArray((n as SectionNote).content),
 	)
 }
+
+/** A pathway's ticks on the notes of a section it shares with core (decision 177): who
+ *  marked each done, and when, by note id. */
+export type NoteTicks = Record<string, { by: string; at: number }>
+
+export function parseTicks(json: unknown): NoteTicks {
+	if (!json || typeof json !== 'object' || Array.isArray(json)) return {}
+	const out: NoteTicks = {}
+	for (const [id, tick] of Object.entries(json as Record<string, unknown>)) {
+		const t = tick as { by?: unknown; at?: unknown } | null
+		if (t && typeof t.by === 'string' && typeof t.at === 'number') out[id] = { by: t.by, at: t.at }
+	}
+	return out
+}
+
+/** Core's notes as one pathway sees them: each ticked where the pathway ticked it. */
+export const withTicks = (notes: readonly SectionNote[], ticks: NoteTicks): SectionNote[] =>
+	notes.map((note) => {
+		const { done: _done, doneBy: _by, doneAt: _at, ...rest } = note
+		const tick = ticks[note.id]
+		return tick ? { ...rest, done: true, doneBy: tick.by, doneAt: tick.at } : rest
+	})

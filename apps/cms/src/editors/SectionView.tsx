@@ -142,8 +142,14 @@ export function SectionView(props: { section: SectionWireRow; depth: number }) {
 							</Show>
 						}
 					>
+						{/* An owned section is edited live; so is a pathway's shared section, as core
+						    with the pathway's layers over it (decision 161). A template's shared
+						    section, or one a viewer reads, renders. */}
 						<Show
-							when={props.section.ownership === 'owned'}
+							when={
+								props.section.ownership === 'owned' ||
+								(workspace.document.kind === 'pathway' && atLeast(workspace.role, 'member'))
+							}
 							fallback={<SharedBody sectionId={props.section.id} />}
 						>
 							<OwnedBody sectionId={props.section.id} />
@@ -243,6 +249,7 @@ function OwnedBody(props: { sectionId: string }) {
 					handle={handle}
 					sectionId={id}
 					resting={workspace.bodies.get(id)?.body ?? null}
+					core={workspace.bodies.get(id)?.core ?? null}
 					derived={workspace.derived}
 					guidance={workspace.guidance}
 					register={workspace.editors.register}

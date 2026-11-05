@@ -29,12 +29,17 @@
  * the contents page is derived and dropped.
  */
 
-import type { SectionNote } from '#/content/notes.ts'
+import { walkNodes } from '#/content/derived.ts'
+import type { Layers } from '#/content/layers.ts'
 import type { JsonNode } from '#/content/schema.ts'
 import type * as schema from '#/db/schema.ts'
 import type { SectionRow as CoreSectionRow, SeedResult } from '#/template/rows.ts'
 import { addressSegment } from '../lib/outline.ts'
-import { createBlockMapper, templateAddressSegment } from '../template/extract/map-to-content.ts'
+import {
+	createBlockMapper,
+	mintBlockIds,
+	templateAddressSegment,
+} from '../template/extract/map-to-content.ts'
 import type {
 	Block,
 	ExtractedDocument,
@@ -922,39 +927,29 @@ function matchTitle(
 interface DraftSection {
 	row: SectionInsert
 	core: CoreSectionRow | null
+	/** Whether the edition's text is placed here: a section the template asks the pathway
+	 *  to write in, and every section the migration adds. Elsewhere the template's text
+	 *  stands and the edition's stays in the print, listed in the ledger. */
+	writable: boolean
 	/** Content placed from the legacy document, in order. */
 	contributions: { heading: string | null; nodes: JsonNode[] }[]
-	/** Template guidance kept beneath the placed content. */
-	guidance: JsonNode[]
 	pages: string[]
 }
 
-/** A section's developer boxes, which hold what the template asks for here (and, in a
- *  body written before decision 177, its guidance blocks). */
-function guidanceOf(body: JsonNode | null | undefined): JsonNode[] {
-	if (!body?.content) return []
-	return body.content.filter(
-		(n) => n.type === 'guidance' || (n.type === 'box' && n.attrs?.kind === 'developer'),
-	)
-}
-
-/** A core section's notes for a pathway's own copy (decision 177): ticks cleared. */
-const notesForCopy = (notes: readonly SectionNote[]): SectionNote[] | null =>
-	notes.length > 0 ? notes.map(({ done: _d, doneBy: _b, doneAt: _a, ...n }) => n) : null
-
-/** Notes against a body they were not written for: one whose block the body lacks
- *  governs the whole section. */
-function reanchored(notes: SectionNote[] | null | undefined, body: JsonNode): SectionNote[] | null {
-	if (!notes || notes.length === 0) return null
-	const ids = new Set<string>()
-	const collect = (n: JsonNode) => {
-		if (typeof n.attrs?.blockId === 'string') ids.add(n.attrs.blockId)
-		for (const c of n.content ?? []) collect(c)
-	}
-	collect(body)
-	return notes.map((n) =>
-		n.anchor && !ids.has(n.anchor) ? { ...n, anchor: null, at: 'in' as const } : n,
-	)
+/**
+ * A template section the pathway writes in, read from Word's metadata (decision 176): it
+ * holds notes to the pathway's developers (the instruction styles), a placeholder (the
+ * yellow highlight, the subject's included) or a developer box (the pen icon). The edition's
+ * text for it is placed there, beside core's blocks.
+ */
+function asksForText(section: CoreSectionRow): boolean {
+	if (section.notes.length > 0) return true
+	let found = false
+	walkNodes(section.bodyJson, (n) => {
+		if (n.marks?.some((m) => m.type === 'placeholder')) found = true
+		if (n.type === 'box' && n.attrs?.kind === 'developer') found = true
+	})
+	return found
 }
 
 const headingNode = (text: string, level: number): JsonNode => ({
@@ -1278,12 +1273,14 @@ export function mapLegacy(input: LegacyImportInput): LegacyImport {
 		if (/^X edition$/i.test(s.title ?? '')) return ledger.edition ?? 'Publication details'
 		return s.title
 	}
+	// Every template section is shared with core block by block (decision 161): core's
+	// blocks stand by reference, and the edition's text placed in a section is the pathway's,
+	// laid over them (its layers, made in the bodies step below).
 	for (const s of coreRows) {
-		const shared = s.pathwayOwnership === 'shared'
 		drafts.set(s.address, {
 			core: s,
+			writable: asksForText(s),
 			contributions: [],
-			guidance: shared ? [] : guidanceOf(s.bodyJson),
 			pages: [],
 			row: {
 				id: sectionId(s.address),
@@ -1299,11 +1296,11 @@ export function mapLegacy(input: LegacyImportInput): LegacyImport {
 				headingLevel: s.headingLevel,
 				orderIndex: s.orderIndex,
 				stepNumber: s.stepNumber,
-				ownership: shared ? 'shared' : 'owned',
-				coreSectionId: shared ? s.id : null,
+				ownership: 'shared',
+				coreSectionId: s.id,
 				pointOfCare: false,
-				bodyJson: shared ? null : s.bodyJson,
-				notesJson: shared ? null : notesForCopy(s.notes),
+				bodyJson: null,
+				notesJson: null,
 				migrationNote: null,
 			},
 		})
@@ -1348,8 +1345,8 @@ export function mapLegacy(input: LegacyImportInput): LegacyImport {
 		}
 		const draft: DraftSection = {
 			core: null,
+			writable: true,
 			contributions: [],
-			guidance: [],
 			pages: [],
 			row: {
 				id: sectionId(address),
@@ -1410,8 +1407,8 @@ export function mapLegacy(input: LegacyImportInput): LegacyImport {
 		how: PlacementHow,
 		options: { heading?: string | null; note?: string } = {},
 	) => {
-		if (draft.row.ownership !== 'owned')
-			throw new Error(`cannot place text into the shared section '${draft.row.address}'`)
+		if (!draft.writable)
+			throw new Error(`cannot place text where the template's text stands: '${draft.row.address}'`)
 		const nodes = options.heading ? placed : titleEcho(draft, placed)
 		draft.contributions.push({ heading: options.heading ?? null, nodes })
 		draft.pages.push(node.pages)
@@ -1439,18 +1436,19 @@ export function mapLegacy(input: LegacyImportInput): LegacyImport {
 			...(note ? { note } : {}),
 		})
 	}
-	/** Legacy text that belongs to a SHARED template section: the draft carries the core
-	 *  text; the legacy text stays in the printed edition, joined to the section by its
-	 *  origin and listed in the ledger, for placing as the pathway's own beside the core
-	 *  text once sections hold blocks of both (decision 166). */
+	/** Legacy text that belongs to a template section the template does not ask the pathway
+	 *  to write in: the draft carries the core text; the legacy text stays in the printed
+	 *  edition, joined to the section by its origin and listed in the ledger, for placing as
+	 *  the pathway's own beside the core text when its update reconciles the edition
+	 *  (decision 166). */
 	const diverge = (
 		draft: DraftSection,
 		node: LegacyNode,
 		_nodes: JsonNode[],
 		options: { heading?: string | null; note?: string } = {},
 	) => {
-		if (draft.row.ownership !== 'shared')
-			throw new Error(`cannot diverge the owned section '${draft.row.address}'`)
+		if (draft.writable)
+			throw new Error(`cannot set aside text for '${draft.row.address}', which takes it`)
 		recordOrigin(draft, node)
 		ledger.placements.push({
 			legacyKey: node.key,
@@ -1460,7 +1458,8 @@ export function mapLegacy(input: LegacyImportInput): LegacyImport {
 			...(options.note ? { note: options.note } : {}),
 		})
 	}
-	/** Into an owned section as placed text; a shared one keeps its core text (`diverge`). */
+	/** Into a section that takes the edition's text as placed text; any other keeps its
+	 *  core text alone (`diverge`). */
 	const placeOrDiverge = (
 		draft: DraftSection,
 		node: LegacyNode,
@@ -1469,10 +1468,10 @@ export function mapLegacy(input: LegacyImportInput): LegacyImport {
 		options: { heading?: string | null; note?: string } = {},
 	) => {
 		if (nodes.length === 0) {
-			provenance(draft, node, draft.row.ownership === 'owned' ? how : 'diverged', options.note)
+			provenance(draft, node, draft.writable ? how : 'diverged', options.note)
 			return
 		}
-		if (draft.row.ownership === 'owned') place(draft, node, nodes, how, options)
+		if (draft.writable) place(draft, node, nodes, how, options)
 		else diverge(draft, node, nodes, options)
 	}
 
@@ -1564,10 +1563,9 @@ export function mapLegacy(input: LegacyImportInput): LegacyImport {
 	): DraftSection | null => {
 		const title = titleOf(node.heading, node.number)
 		const own = nodesOf(node.blocks)
-		// The section above this one that can take draft text: its destination when owned.
-		// A shared destination keeps its core text; the legacy text stays in the print.
-		const host =
-			parentDestination && parentDestination.row.ownership === 'owned' ? parentDestination : null
+		// The section above this one that can take draft text: its destination when it takes
+		// the edition's text. Any other keeps its core text; the legacy text stays in the print.
+		const host = parentDestination?.writable ? parentDestination : null
 		/** The step's Timeframes section, for boxes whose section above is shared core text
 		 *  (the draft needs every box for Figure 3, decision 148). */
 		const timeframesSection = (): DraftSection =>
@@ -1628,7 +1626,7 @@ export function mapLegacy(input: LegacyImportInput): LegacyImport {
 		}
 		if (matched) {
 			const draft = byAddress(matched.address)
-			if (draft.row.ownership === 'owned') {
+			if (draft.writable) {
 				if (own.length > 0)
 					place(draft, node, own, 'title', {
 						heading: draft.contributions.length > 0 ? title : null,
@@ -1643,9 +1641,7 @@ export function mapLegacy(input: LegacyImportInput): LegacyImport {
 				provenance(draft, node)
 				return draft
 			}
-			const children = childrenOf(matched.address).filter(
-				(d) => d.core && d.row.ownership === 'owned',
-			)
+			const children = childrenOf(matched.address).filter((d) => d.core && d.writable)
 			const child = matchTitle(
 				title,
 				children.flatMap((d) =>
@@ -1987,7 +1983,7 @@ export function mapLegacy(input: LegacyImportInput): LegacyImport {
 			// No body subsection printed this row: a box from the row, in the step section
 			// the care point names, else in a Timeframes section of the step.
 			const candidates = step
-				? stepCandidates(step).filter((c) => byAddress(c.row.address).row.ownership === 'owned')
+				? stepCandidates(step).filter((c) => byAddress(c.row.address).writable)
 				: []
 			const matched = step ? matchTitle(carePoint, candidates, pathway.subject) : null
 			const target = matched
@@ -2127,10 +2123,10 @@ export function mapLegacy(input: LegacyImportInput): LegacyImport {
 						note: `proposed: holds the legacy "${chapter.heading}"; check it belongs here`,
 					})
 				: byAddress(rule.address)
-		if (rule.how === 'provenance' || destination.row.ownership === 'shared') {
+		if (rule.how === 'provenance' || !destination.writable) {
 			// The reference list is derived from the citations; every other chapter whose
 			// template slot is shared core text keeps that text; the chapter stays in the print.
-			if (chapter.l1 === 'references' || destination.row.ownership === 'owned') {
+			if (chapter.l1 === 'references' || destination.writable) {
 				for (const node of flatten([chapter])) provenance(destination, node)
 				continue
 			}
@@ -2303,19 +2299,37 @@ export function mapLegacy(input: LegacyImportInput): LegacyImport {
 	}
 
 	// ---- bodies ----------------------------------------------------------------------------
+	// A template section that took the edition's text is core's section with that text laid
+	// over it as the pathway's own blocks (decision 161). It reads as the migration has always
+	// made it: the edition's text where the template's stood, the template's developer boxes
+	// kept after it. The template's other blocks are left out, now as explicit omissions a
+	// drafter sees and can restore, until the update reconciles the edition with core (U-2).
+	// A section the migration added holds the text itself. Placed blocks get ids made
+	// repeatably from where they land.
 	const sections: SectionInsert[] = [...drafts.values()].map((d) => {
-		if (d.row.ownership === 'shared') return d.row
 		if (d.contributions.length === 0) return d.row
 		const placed = d.contributions.flatMap((c) =>
 			c.heading ? [headingNode(c.heading, 3), ...c.nodes] : c.nodes,
 		)
-		const bodyJson = bodyOf([...placed, ...d.guidance])
-		return {
-			...d.row,
-			bodyJson,
-			notesJson: reanchored(d.row.notesJson, bodyJson),
-			sourcePages: [...new Set(d.pages)].join(', '),
+		const mint = (place: number) =>
+			`blk_${id('block', `legacy:${pathway.pathwaySlug}:${d.row.address}:${place}`).replaceAll('-', '')}`
+		const body = mintBlockIds(bodyOf(placed), mint)
+		const sourcePages = [...new Set(d.pages)].join(', ')
+		if (!d.core) return { ...d.row, bodyJson: body, sourcePages }
+		const layers: Layers = {
+			omitted: (d.core.bodyJson?.content ?? []).flatMap((n) =>
+				n.type === 'box' && n.attrs?.kind === 'developer'
+					? []
+					: typeof n.attrs?.blockId === 'string'
+						? [n.attrs.blockId]
+						: [],
+			),
+			copies: [],
+			inserts: [
+				{ parent: null, after: null, nodes: body.content ?? [], base: { after: null, node: null } },
+			],
 		}
+		return { ...d.row, layersJson: layers, sourcePages }
 	})
 
 	// ---- versions ---------------------------------------------------------------------------

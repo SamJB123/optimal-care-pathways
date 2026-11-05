@@ -25,6 +25,7 @@ import {
 import { bandLabel, type SpineBand, spineOf } from '#/lib/outline.ts'
 import type { GateItem } from '#/server/lifecycle.ts'
 import { publishDocument, publishReadiness } from '#/server/lifecycle-fns.ts'
+import { LayerReportList } from './LayerReport.tsx'
 import { type ChangeEntry, DocumentContext, sectionLabel } from './workspace.ts'
 import './proof.css'
 
@@ -202,6 +203,9 @@ export function ProofSheet(props: { onClose: () => void }) {
 								)}
 							</For>
 						</section>
+
+						{/* What the edition does inside the sections it shares with core (L-4). */}
+						<LayerReportList layers={state().structure.layers} />
 
 						<section class="ocp-proof-sign" aria-labelledby="ocp-proof-sign">
 							<h3 id="ocp-proof-sign">Sign off</h3>

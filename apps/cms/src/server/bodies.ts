@@ -1,7 +1,8 @@
 /**
  * A section's RESTING body: what a page shows before (or instead of) a live editor. An
  * owned section rests on its own draft body; a shared section renders its core section's
- * body as PUBLISHED, or the core's draft while the core has never published (decision 98).
+ * body as PUBLISHED, or the core's draft while the core has never published (decision 98),
+ * with this pathway's layers laid over it (decision 161).
  *
  * The one rule, applied to one section (the margin, a late-added row) or to a whole part
  * at once (the part page's loader, so the layout is final at first paint). Pure over the
@@ -9,22 +10,29 @@
  */
 
 import { inArray } from 'drizzle-orm'
-import { parseNotes, type SectionNote } from '#/content/notes.ts'
+import { type Drift, driftOf, layeredBody, parseLayers } from '#/content/layers.ts'
+import { parseNotes, parseTicks, type SectionNote, withTicks } from '#/content/notes.ts'
 import type { JsonNode } from '#/content/schema.ts'
 import { type Db, inGroups, schema } from '#/db/index.ts'
 
 export interface RestingBody {
 	body: JsonNode | null
 	/** The section's notes (decision 177): its own, or for a shared section the core
-	 *  section's, from the same version as the body. */
+	 *  section's with this pathway's ticks, from the same version as the body. */
 	notes: SectionNote[]
 	/** For a shared section: which core body it rests on. Null for an owned section. */
 	coreSource: 'published' | 'draft' | null
+	/** For a shared section: core's body itself, before this pathway's layers, which the
+	 *  editor's "Return to core" restores a block from. Null for an owned section. */
+	core: JsonNode | null
+	/** For a shared section: where core changed under what this pathway did (decision 164,
+	 *  L-7) — a block it copied or filled, a block its own blocks follow — until seen. */
+	drift: Drift[]
 }
 
 type SectionRow = Pick<
 	typeof schema.sections.$inferSelect,
-	'id' | 'ownership' | 'coreSectionId' | 'bodyJson' | 'notesJson'
+	'id' | 'ownership' | 'coreSectionId' | 'bodyJson' | 'notesJson' | 'layersJson' | 'ticksJson'
 >
 
 /** The resting bodies of `sections`, by section id. Core bodies are read in two queries
@@ -37,7 +45,13 @@ export async function restingBodiesOf(
 	const coreIds = new Set<string>()
 	for (const s of sections) {
 		if (s.ownership === 'owned' || !s.coreSectionId)
-			out[s.id] = { body: s.bodyJson ?? null, notes: parseNotes(s.notesJson), coreSource: null }
+			out[s.id] = {
+				body: s.bodyJson ?? null,
+				notes: parseNotes(s.notesJson),
+				coreSource: null,
+				core: null,
+				drift: [],
+			}
 		else coreIds.add(s.coreSectionId)
 	}
 	if (coreIds.size === 0) return out
@@ -76,9 +90,12 @@ export async function restingBodiesOf(
 		if (s.id in out || !s.coreSectionId) continue
 		const core = published.get(s.coreSectionId) ?? drafts.get(s.coreSectionId)
 		out[s.id] = {
-			body: core?.body ?? null,
-			notes: core?.notes ?? [],
+			body: layeredBody(core?.body ?? null, s.layersJson),
+			notes: withTicks(core?.notes ?? [], parseTicks(s.ticksJson)),
 			coreSource: published.has(s.coreSectionId) ? 'published' : 'draft',
+			core: core?.body ?? null,
+			// Core's words against core's words: the subject reads the same on both sides.
+			drift: core?.body ? driftOf(core.body, parseLayers(s.layersJson), '') : [],
 		}
 	}
 	return out

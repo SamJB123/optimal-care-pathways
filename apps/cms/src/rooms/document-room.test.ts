@@ -3,7 +3,9 @@
  *   - membership gates every open; the role sets the tier;
  *   - a section is materialised from its D1 row on first open, and reads back the same
  *     body (hydration fidelity);
- *   - a shared section is never live;
+ *   - a pathway's shared section is live as core with the pathway's layers over it
+ *     (decision 161), and an edit folds into its layers, never into a body of its own;
+ *     without core's body it is not live;
  *   - a live edit through a client synced doc folds back into D1 after the debounce.
  */
 
@@ -29,6 +31,32 @@ const ORG = 'org-a'
 const DOCUMENT_ID = `doc-${crypto.randomUUID()}`
 const OWNED_ID = `sec-${crypto.randomUUID()}`
 const SHARED_ID = `sec-${crypto.randomUUID()}`
+const CORE_DOCUMENT_ID = `core-${crypto.randomUUID()}`
+const CORE_SECTION_ID = `csec-${crypto.randomUUID()}`
+const LAYERED_ID = `sec-${crypto.randomUUID()}`
+
+/** A core section's body, its blocks identified (F-1). */
+const coreBody: JsonNode = {
+	type: 'doc',
+	content: [
+		{
+			type: 'paragraph',
+			attrs: { blockId: 'blk_core_lead' },
+			content: [{ type: 'text', text: 'Everyone should be offered screening.' }],
+		},
+		{
+			type: 'list',
+			attrs: { blockId: 'blk_core_item', kind: 'bullet' },
+			content: [
+				{
+					type: 'paragraph',
+					attrs: { blockId: 'blk_core_item_p' },
+					content: [{ type: 'text', text: 'Discuss family history' }],
+				},
+			],
+		},
+	],
+}
 
 const body: JsonNode = {
 	type: 'doc',
@@ -128,7 +156,41 @@ beforeAll(async () => {
 		subject: 'Test cancer',
 		audience: 'cancer',
 	})
+	// Core's section stands in a document of its own. Not of the core kind: the access rule
+	// looks the central organisation up as soon as a core document exists, which this test's
+	// auth stub does not serve, and the room reads core's section by id whatever holds it.
+	await d.insert(schema.documents).values({
+		id: CORE_DOCUMENT_ID,
+		kind: 'pathway',
+		templateId: 'cancer-test',
+		orgId: 'central-test',
+		slug: `test-${CORE_DOCUMENT_ID}`,
+		title: 'Core',
+		subject: '[cancer type]',
+		audience: 'cancer',
+	})
+	await d.insert(schema.sections).values({
+		id: CORE_SECTION_ID,
+		documentId: CORE_DOCUMENT_ID,
+		address: '1.1',
+		canonical: true,
+		title: 'Screening',
+		orderIndex: 0,
+		ownership: 'owned',
+		pathwayOwnership: 'shared',
+		bodyJson: coreBody,
+	})
 	await d.insert(schema.sections).values([
+		{
+			id: LAYERED_ID,
+			documentId: DOCUMENT_ID,
+			address: '1.1',
+			canonical: true,
+			title: 'Screening',
+			orderIndex: 2,
+			ownership: 'shared',
+			coreSectionId: CORE_SECTION_ID,
+		},
 		{
 			id: OWNED_ID,
 			documentId: DOCUMENT_ID,
@@ -207,7 +269,7 @@ describe('DocumentRoom (workerd, real DO over D1)', () => {
 		})
 	})
 
-	it('never makes a shared section live', async () => {
+	it('never makes a shared section live without core’s body to lay it over', async () => {
 		await runInDurableObject(room(), async (instance: DocumentRoom) => {
 			await instance.ready
 			await expect(
@@ -216,6 +278,51 @@ describe('DocumentRoom (workerd, real DO over D1)', () => {
 					.openDoc({ docId: SHARED_ID }, makeFacetCb().stub),
 			).rejects.toThrow(/doc not found/)
 			expect((await instance.listDocs()).map((row) => row.id)).not.toContain(SHARED_ID)
+		})
+	})
+
+	it('edits a shared section as core with its layers, and folds an edit into its layers', async () => {
+		await runInDurableObject(room(), async (instance: DocumentRoom) => {
+			await instance.ready
+			const facet = await instance
+				.createCapability(`member@${ORG}`)
+				.openDoc({ docId: LAYERED_ID }, makeFacetCb().stub)
+			const client = makeClientSink()
+			await subscribeBody(facet, client)
+			// Core's blocks arrive marked core's: the editor locks them.
+			const opened = bodyFromRoot(client.synced.doc.get(''))
+			expect(opened.content?.map((n) => n.attrs?.layer)).toEqual(['core', 'core'])
+			// The pathway adds a block after core's list item.
+			client.synced.doc.transact(() => {
+				hydrateRoot(client.synced.doc.get(''), {
+					...opened,
+					content: [
+						...(opened.content ?? []),
+						{
+							type: 'paragraph',
+							attrs: { blockId: 'blk_pathway_own' },
+							content: [{ type: 'text', text: 'Added by the pathway' }],
+						},
+					],
+				})
+			})
+			const deadline = Date.now() + 5000
+			let row: typeof schema.sections.$inferSelect | undefined
+			while (Date.now() < deadline) {
+				row = (
+					await db(env.DB).select().from(schema.sections).where(eq(schema.sections.id, LAYERED_ID))
+				)[0]
+				if (row?.layersJson) break
+				await sleep(100)
+			}
+			// Only what the pathway did is stored: no core words, no body of its own.
+			expect(row?.bodyJson ?? null).toBeNull()
+			expect(row?.layersJson?.omitted).toEqual([])
+			expect(row?.layersJson?.copies).toEqual([])
+			expect(row?.layersJson?.inserts.map((i) => [i.parent, i.after, i.nodes.map(plain)])).toEqual([
+				[null, 'blk_core_item', ['Added by the pathway']],
+			])
+			expect(JSON.stringify(row?.layersJson)).not.toContain('Everyone should be offered')
 		})
 	})
 

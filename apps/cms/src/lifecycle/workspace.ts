@@ -46,6 +46,9 @@ export interface EditorControl {
 	focus(): void
 	/** The body as the editor holds it now. */
 	body(): JsonNode
+	/** Put the caret in a block, by id, scrolled into view: where a template note asks the
+	 *  pathway to write ("Fill", decision 179). False when the editor has no such block. */
+	focusBlock(blockId: string): boolean
 	/** Insert template content at the caret (the '/' menu, the Cite tool). */
 	insert(nodes: JsonNode[]): void
 	/** Apply a link, or a typed cross-reference, to the selection. */
@@ -178,36 +181,52 @@ export function partsOf(sections: SectionWireRow[], showHidden = false): Part[] 
 }
 
 /** A section's standing, in the spine's marks (decision U13). In a pathway: shared from
- *  the core (○), its own copy of a shared section (◐), written for it (●). In a core
- *  template the same marks say what a pathway gets (the ownership legend): read by every
- *  pathway as written (○), a scaffold each pathway writes its own (◑), or the template's
- *  instructions to authors (◇). */
-export type SectionMark = 'shared' | 'diverged' | 'owned' | 'scaffold' | 'instructions'
+ *  the core (○), core's with blocks of the pathway's own among them (◔, decision 161), its
+ *  own copy of the whole section (◐), written for it (●). In a core template: shared with
+ *  every pathway (○), or the template's instructions to authors (◇). */
+export type SectionMark = 'shared' | 'layered' | 'diverged' | 'owned' | 'instructions'
 export const markOf = (
-	s: Pick<SectionWireRow, 'ownership' | 'coreSectionId' | 'pathwayOwnership' | 'instructions'>,
+	s: Pick<
+		SectionWireRow,
+		'ownership' | 'coreSectionId' | 'pathwayOwnership' | 'instructions' | 'layers'
+	>,
 ): SectionMark =>
 	s.instructions
 		? 'instructions'
 		: s.pathwayOwnership !== null
-			? s.pathwayOwnership === 'shared'
-				? 'shared'
-				: 'scaffold'
+			? 'shared'
 			: s.ownership === 'shared'
-				? 'shared'
+				? s.layers
+					? 'layered'
+					: 'shared'
 				: s.coreSectionId
 					? 'diverged'
 					: 'owned'
 export const MARK_GLYPH: Record<SectionMark, string> = {
 	shared: '○',
+	layered: '◔',
 	diverged: '◐',
 	owned: '●',
-	scaffold: '◑',
 	instructions: '◇',
 }
 export const MARK_WORDS: Record<SectionMark, string> = {
 	shared: 'Shared: every pathway reads it as written',
+	layered: 'Core’s words, with this pathway’s own among them',
 	diverged: 'This pathway’s own copy of a shared section',
 	owned: 'Written for this document',
-	scaffold: 'A scaffold: each pathway writes its own',
 	instructions: 'Instructions to the people writing a pathway',
+}
+
+/** What a pathway did to a shared section, in its marks (L-5): "● 3 written · ◐ 1 own
+ *  copy · ⊘ 2 left out". Empty when it reads core as it is. */
+export function layerWords(s: Pick<SectionWireRow, 'layers'>): string {
+	const l = s.layers
+	if (!l) return ''
+	return [
+		l.written > 0 ? `● ${l.written} written` : '',
+		l.copies > 0 ? `◐ ${l.copies} own ${l.copies === 1 ? 'copy' : 'copies'}` : '',
+		l.omitted > 0 ? `⊘ ${l.omitted} left out` : '',
+	]
+		.filter(Boolean)
+		.join(' · ')
 }

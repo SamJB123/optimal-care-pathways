@@ -580,6 +580,7 @@ describe('the pathway', () => {
 			by: 'A member',
 		})
 		expect(reopened[0]?.done).toBeUndefined()
+		// A shared section ticks only its core section's notes.
 		await expect(
 			lc.markNoteDone(lifecycle(), {
 				sectionId: P_SHARED,
@@ -588,7 +589,52 @@ describe('the pathway', () => {
 				userId: `member@${PATHWAY_ORG}`,
 				by: 'A member',
 			}),
-		).rejects.toThrow(/template’s own/)
+		).rejects.toThrow(/not in this section/)
+	})
+
+	it('a shared section keeps its own ticks on its core section’s notes, never touching core', async () => {
+		const d = db(env.DB)
+		const coreNotes = [
+			{
+				id: 'note_core',
+				anchor: null,
+				at: 'in' as const,
+				content: [{ type: 'paragraph' as const, content: [text('Add cancer-specific actions.')] }],
+			},
+		]
+		// Core has published by now: its pathways read the notes it published.
+		await d
+			.update(schema.sections)
+			.set({ notesJson: coreNotes })
+			.where(eq(schema.sections.id, S_SHARED))
+		await d
+			.update(schema.versionSections)
+			.set({ notesJson: coreNotes })
+			.where(eq(schema.versionSections.sectionId, S_SHARED))
+		const ticked = await lc.markNoteDone(lifecycle(), {
+			sectionId: P_SHARED,
+			noteId: 'note_core',
+			done: true,
+			userId: `member@${PATHWAY_ORG}`,
+			by: 'A member',
+		})
+		expect(ticked[0]).toMatchObject({ id: 'note_core', done: true, doneBy: 'A member' })
+		const [pathwayRow] = await d
+			.select()
+			.from(schema.sections)
+			.where(eq(schema.sections.id, P_SHARED))
+		const [coreRow] = await d.select().from(schema.sections).where(eq(schema.sections.id, S_SHARED))
+		expect(Object.keys(pathwayRow?.ticksJson ?? {})).toEqual(['note_core'])
+		expect(coreRow?.notesJson).toEqual(coreNotes)
+		// Read back, the section's notes are core's with this pathway's tick.
+		const resolved = await lc.resolveSections(lifecycle(), PATHWAY_ID)
+		expect(resolved.find((s) => s.row.id === P_SHARED)?.notes[0]?.done).toBe(true)
+		await d.update(schema.sections).set({ notesJson: null }).where(eq(schema.sections.id, S_SHARED))
+		await d
+			.update(schema.versionSections)
+			.set({ notesJson: null })
+			.where(eq(schema.versionSections.sectionId, S_SHARED))
+		await d.update(schema.sections).set({ ticksJson: null }).where(eq(schema.sections.id, P_SHARED))
 	})
 })
 

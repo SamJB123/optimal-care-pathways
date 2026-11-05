@@ -555,6 +555,8 @@ describe('the structure report', () => {
 				{ sectionId: P4, address: '4', title: 'Four' },
 			],
 			added: [{ sectionId: Q2, address: '3/later', title: 'Later' }],
+			// No section here is laid over core with layers of its own (L-4).
+			layers: [],
 		})
 	})
 

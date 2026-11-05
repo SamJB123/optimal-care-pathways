@@ -339,7 +339,7 @@ export const sectionBody = createServerFn({ method: 'GET' })
 		if (!document || !(await roleOn(userId, document.orgId)))
 			throw new Error('You are not a member of this document.')
 		const found = (await restingBodiesOf(d, [section]))[section.id]
-		return found ?? { body: null, notes: [], coreSource: null }
+		return found ?? { body: null, notes: [], coreSource: null, core: null, drift: [] }
 	})
 
 /** The resting bodies of every section in one part of a document, by section id — the

@@ -30,8 +30,16 @@ import {
 	timeframeRows,
 } from '#/content/derived.ts'
 import { type AnnotatedBody, annotateChanges, bodyHash } from '#/content/diff.ts'
+import {
+	acknowledged,
+	hasLayers,
+	type LayerReport,
+	layeredBody,
+	layerReportOf,
+	parseLayers,
+} from '#/content/layers.ts'
 import { bodyToMarkdown } from '#/content/markdown.ts'
-import { parseNotes, type SectionNote } from '#/content/notes.ts'
+import { parseNotes, parseTicks, type SectionNote, withTicks } from '#/content/notes.ts'
 import {
 	blockingPlaceholders,
 	publishAsFor,
@@ -289,16 +297,17 @@ export async function resolveSections(
 	return outlineOrder(rows).map((row) => {
 		const shared =
 			row.ownership === 'shared' && row.coreSectionId ? cores.get(row.coreSectionId) : undefined
+		// A shared section: core's body with this pathway's layers over it (decision 161).
 		const body =
 			row.ownership === 'shared' && row.coreSectionId
-				? (shared?.body ?? null)
+				? layeredBody(shared?.body ?? null, row.layersJson)
 				: (row.bodyJson ?? null)
 		return {
 			row,
 			body,
 			notes:
 				row.ownership === 'shared' && row.coreSectionId
-					? (shared?.notes ?? [])
+					? withTicks(shared?.notes ?? [], parseTicks(row.ticksJson))
 					: parseNotes(row.notesJson),
 			publishable: publishBody(body, document.subject, publishAsFor(document.kind)),
 			coreSource:
@@ -498,11 +507,19 @@ export async function requestReview(
 		text.length > 0
 			? ` (${text.length} changed section${text.length === 1 ? '' : 's'})`
 			: ' (sections removed only)'
+	// What the pathway did inside shared sections (L-4): counted, with the sections whose
+	// additions stand outside the template's places named, as likely template changes (163).
+	const count = (f: (l: LayerReport) => number) => structure.layers.reduce((n, l) => n + f(l), 0)
+	const outside = structure.layers.filter((l) => l.inserts.some((i) => !i.invited))
+	const layersLine =
+		structure.layers.length > 0
+			? `\n\nIn sections shared with core: ${count((l) => l.omitted.length)} core block(s) left out, ${count((l) => l.copies.filter((c) => c.kind === 'copy').length)} own copy(ies), ${count((l) => l.copies.filter((c) => c.kind === 'fill').length)} slot(s) filled, ${count((l) => l.inserts.length)} addition(s).${outside.length > 0 ? ` Additions outside the template's places: ${outside.map(structureLabel).join('; ')}.` : ''}`
+			: ''
 	await notify(
 		lc,
 		await recipients(lc, document, 'admin'),
 		`Review requested: ${document.title}`,
-		`A review of "${document.title}" has been requested${changedLine}.${listed('Sections removed', structure.hidden)}${listed('Subheadings added', structure.added)}${input.note ? `\n\n${input.note}` : ''}\n\n${documentLink(lc, document.id)}`,
+		`A review of "${document.title}" has been requested${changedLine}.${listed('Sections removed', structure.hidden)}${listed('Subheadings added', structure.added)}${layersLine}${input.note ? `\n\n${input.note}` : ''}\n\n${documentLink(lc, document.id)}`,
 	)
 	return {
 		reviewId,
@@ -525,6 +542,9 @@ export interface StructureItem {
 export interface StructureReport {
 	hidden: StructureItem[]
 	added: StructureItem[]
+	/** What this pathway did to the sections it shares with core, block by block (L-4,
+	 *  decisions 161–163), in reading order: only sections with layers. */
+	layers: (StructureItem & LayerReport)[]
 }
 
 /** A section as a report names it: its heading with its address, else its address. */
@@ -548,6 +568,9 @@ export async function structureChanges(
 			hidden: schema.sections.hidden,
 			added: schema.sections.added,
 			apparatus: schema.sections.apparatus,
+			ownership: schema.sections.ownership,
+			coreSectionId: schema.sections.coreSectionId,
+			layersJson: schema.sections.layersJson,
 		})
 		.from(schema.sections)
 		.where(eq(schema.sections.documentId, documentId))
@@ -559,9 +582,22 @@ export async function structureChanges(
 		title: r.title,
 	})
 	const ordered = outlineOrder(rows).filter((r) => !r.apparatus)
+	const layers: StructureReport['layers'] = []
+	for (const r of ordered) {
+		if (r.hidden || r.ownership !== 'shared' || !r.coreSectionId) continue
+		const own = parseLayers(r.layersJson)
+		if (!hasLayers(own)) continue
+		const core = await coreBodyOf(lc, r.coreSectionId)
+		if (!core) continue
+		layers.push({
+			...item(r),
+			...layerReportOf(core, own, await coreNotesOf(lc, r.coreSectionId)),
+		})
+	}
 	return {
 		hidden: ordered.filter((r) => topHidden(r, byId) && before.get(r.id) !== true).map(item),
 		added: ordered.filter((r) => r.added && !before.has(r.id)).map(item),
+		layers,
 	}
 }
 
@@ -1031,6 +1067,7 @@ async function refreshSharedHashes(
 			.select({
 				id: schema.sections.id,
 				coreSectionId: schema.sections.coreSectionId,
+				layersJson: schema.sections.layersJson,
 				draftHash: schema.sections.draftHash,
 				subject: schema.documents.subject,
 			})
@@ -1043,7 +1080,10 @@ async function refreshSharedHashes(
 	const updates = []
 	for (const s of shared) {
 		if (!s.coreSectionId) continue
-		const hash = await publishableHash(coreBodies.get(s.coreSectionId) ?? null, s.subject)
+		const hash = await publishableHash(
+			layeredBody(coreBodies.get(s.coreSectionId) ?? null, s.layersJson),
+			s.subject,
+		)
 		if (hash !== s.draftHash)
 			updates.push(
 				lc.d.update(schema.sections).set({ draftHash: hash }).where(eq(schema.sections.id, s.id)),
@@ -1558,12 +1598,13 @@ export async function divergeSection(lc: Lifecycle, input: { sectionId: string; 
 	await requireRole(lc, input.userId, document, 'member', 'diverge a section')
 	if (row.ownership !== 'shared' || !row.coreSectionId)
 		refuse('This section is already the pathway’s own.')
-	const body = row.coreSectionId ? await coreBodyOf(lc, row.coreSectionId) : null
-	// The core's notes come with its body, ticks cleared: this pathway's to work through.
+	// The whole section becomes the pathway's as it reads now: core's body with what this
+	// pathway already did to it (decision 161), and core's notes with its ticks.
+	const body = row.coreSectionId
+		? layeredBody(await coreBodyOf(lc, row.coreSectionId), row.layersJson)
+		: null
 	const notes = row.coreSectionId
-		? (await coreNotesOf(lc, row.coreSectionId)).map(
-				({ done: _done, doneBy: _by, doneAt: _at, ...n }) => n,
-			)
+		? withTicks(await coreNotesOf(lc, row.coreSectionId), parseTicks(row.ticksJson))
 		: []
 	const updated = await lc.d
 		.update(schema.sections)
@@ -1571,6 +1612,8 @@ export async function divergeSection(lc: Lifecycle, input: { sectionId: string; 
 			ownership: 'owned',
 			bodyJson: body,
 			notesJson: notes.length > 0 ? notes : null,
+			layersJson: null,
+			ticksJson: null,
 			draftHash: await publishableHash(body, document.subject, publishAsFor(document.kind)),
 			updatedAt: new Date(),
 			updatedBy: input.userId,
@@ -1585,7 +1628,8 @@ export async function divergeSection(lc: Lifecycle, input: { sectionId: string; 
 	return updated[0]
 }
 
-/** Back to the core's version: the pathway's own body is dropped. */
+/** Back to the core's version: the pathway's own body is dropped, and the section reads
+ *  core as it is, with no layers. */
 export async function revertSection(lc: Lifecycle, input: { sectionId: string; userId: string }) {
 	const row = (
 		await lc.d
@@ -1607,6 +1651,8 @@ export async function revertSection(lc: Lifecycle, input: { sectionId: string; u
 			ownership: 'shared',
 			bodyJson: null,
 			notesJson: null,
+			layersJson: null,
+			ticksJson: null,
 			draftHash: await publishableHash(core, document.subject),
 			updatedAt: new Date(),
 			updatedBy: input.userId,
@@ -1621,9 +1667,37 @@ export async function revertSection(lc: Lifecycle, input: { sectionId: string; u
 	return updated[0]
 }
 
+/** A drafter has seen what core changed under one of the pathway's blocks (decision 164,
+ *  L-7): the block's record of what core said becomes what core says now, and the mark
+ *  goes. The layers change, never the body; the room's next fold keeps the record. */
+export async function acknowledgeDrift(
+	lc: Lifecycle,
+	input: { sectionId: string; blockId: string; userId: string },
+): Promise<void> {
+	const row = (
+		await lc.d
+			.select()
+			.from(schema.sections)
+			.where(eq(schema.sections.id, input.sectionId))
+			.limit(1)
+	)[0]
+	if (!row) return refuse('Section not found.')
+	const document = await documentOf(lc, row.documentId)
+	await requireRole(lc, input.userId, document, 'member', 'mark a core change seen')
+	if (row.ownership !== 'shared' || !row.coreSectionId)
+		return refuse('Only a section shared with core has core changes to see.')
+	const core = await coreBodyOf(lc, row.coreSectionId)
+	if (!core) return refuse('Core’s section cannot be read.')
+	const layers = acknowledged(core, parseLayers(row.layersJson), input.blockId)
+	await lc.d
+		.update(schema.sections)
+		.set({ layersJson: hasLayers(layers) ? layers : null })
+		.where(eq(schema.sections.id, row.id))
+}
+
 /** A drafter ticks a note of the template done, or not (decision 177): the section's
- *  notes change, never its body. Only a section the document holds itself has its own
- *  notes to tick; a shared section's are the core's. */
+ *  notes change, never its body. A section the pathway holds itself keeps the ticks in its
+ *  own notes; a section it shares with core keeps them beside its layers, by note id. */
 export async function markNoteDone(
 	lc: Lifecycle,
 	input: { sectionId: string; noteId: string; done: boolean; userId: string; by: string },
@@ -1638,7 +1712,20 @@ export async function markNoteDone(
 	if (!row) return refuse('Section not found.')
 	const document = await documentOf(lc, row.documentId)
 	await requireRole(lc, input.userId, document, 'member', 'tick a note')
-	if (row.ownership !== 'owned') return refuse('This section’s notes are the template’s own.')
+	if (document.kind !== 'pathway') return refuse('A template’s notes are ticked in its pathways.')
+	if (row.ownership === 'shared' && row.coreSectionId) {
+		const core = await coreNotesOf(lc, row.coreSectionId)
+		if (!core.some((n) => n.id === input.noteId)) return refuse('That note is not in this section.')
+		const { [input.noteId]: _was, ...others } = parseTicks(row.ticksJson)
+		const ticks = input.done
+			? { ...others, [input.noteId]: { by: input.by, at: Date.now() } }
+			: others
+		await lc.d
+			.update(schema.sections)
+			.set({ ticksJson: Object.keys(ticks).length > 0 ? ticks : null })
+			.where(eq(schema.sections.id, row.id))
+		return withTicks(core, ticks)
+	}
 	const notes = parseNotes(row.notesJson)
 	if (!notes.some((n) => n.id === input.noteId)) return refuse('That note is not in this section.')
 	const next = notes.map((n) => {

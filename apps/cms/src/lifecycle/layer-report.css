@@ -1,0 +1,27 @@
+/* What a pathway did inside the sections it shares with core (L-4): one row per section,
+   opened to read the blocks left out (struck), its own copies against core, and its
+   additions, flagged where they stand outside the template's places. */
+@scope (.ocp-request-layers) {
+	:scope {
+		display: grid;
+		gap: 0.2rem;
+	}
+	details {
+		padding-block: 0.3rem;
+		border-block-start: 1px solid var(--hair);
+	}
+	summary {
+		cursor: pointer;
+	}
+	li {
+		margin-block: 0.25rem;
+	}
+	.ocp-request-omitted {
+		text-decoration: line-through;
+		color: var(--color-base-content-muted);
+	}
+	.ocp-request-flag {
+		color: var(--color-warning);
+		font-size: var(--t-xs);
+	}
+}

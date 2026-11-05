@@ -58,7 +58,7 @@ describe('jsonOf', () => {
 				if (k === 'attrs' && v && typeof v === 'object') {
 					const attrs = Object.fromEntries(
 						Object.entries(v).filter(
-							([a, x]) => !((a === 'blockId' || a === 'source') && x === null),
+							([a, x]) => !((a === 'blockId' || a === 'source' || a === 'layer') && x === null),
 						),
 					)
 					if (Object.keys(attrs).length > 0) out.attrs = attrs

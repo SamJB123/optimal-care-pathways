@@ -50,6 +50,7 @@ import {
 	guidanceAttrsOf,
 	type ResourceAttrs,
 } from '#/content/schema.ts'
+import { LAYERING_META } from './layering.ts'
 
 /** Every node view is its own Solid root (ProseMirror owns the mount), so the page's
  *  context does not reach it: the derived view is handed in and provided around each. */
@@ -93,7 +94,9 @@ function viewOf<Attrs extends object>(
 const none = () => ({})
 
 /** Keep one alternative of a `variants` group: its blocks take the place of the whole
- *  group, in one transaction (so one undo brings the others back). */
+ *  group, in one transaction (so one undo brings the others back). In a pathway's shared
+ *  section the group is core's: the other alternatives are left out instead (decision
+ *  161), each restorable, and the section reads as the one kept. */
 export function keepVariant(view: EditorView, getPos: () => number | undefined): void {
 	// A viewer's editor is read-only: the button is hidden (section.css), and a call that
 	// gets through does nothing.
@@ -103,6 +106,18 @@ export function keepVariant(view: EditorView, getPos: () => number | undefined):
 	const variant = view.state.doc.nodeAt(pos)
 	const $pos = view.state.doc.resolve(pos)
 	if (!variant || variant.type.name !== 'variant' || $pos.parent.type.name !== 'variants') return
+	if ($pos.parent.attrs.layer === 'core') {
+		const tr = view.state.tr.setMeta(LAYERING_META, true)
+		const start = $pos.start()
+		$pos.parent.forEach((sibling, offset) => {
+			const layer = start + offset === pos ? 'core' : 'omitted'
+			if (sibling.attrs.layer !== layer)
+				tr.setNodeMarkup(start + offset, undefined, { ...sibling.attrs, layer })
+		})
+		view.dispatch(tr.scrollIntoView())
+		view.focus()
+		return
+	}
 	view.dispatch(
 		view.state.tr.replaceWith($pos.before(), $pos.after(), variant.content).scrollIntoView(),
 	)
@@ -117,11 +132,20 @@ const asAttrs =
 const str = (value: unknown, fallback = ''): string =>
 	typeof value === 'string' ? value : fallback
 
+/** A block's id and layer on its view's element, as the schema writes them for every
+ *  other block: what the margin lights a block by, and how a pathway's own blocks are told
+ *  from core's while it edits a shared section (decision 161). */
+const blockDomAttrs = (node: { attrs: Record<string, unknown> }) => ({
+	'data-block-id': typeof node.attrs.blockId === 'string' ? node.attrs.blockId : null,
+	'data-layer': typeof node.attrs.layer === 'string' ? node.attrs.layer : null,
+})
+
 export function defineTemplateNodeViews(derived: () => DerivedView, guidance: GuidanceMode) {
 	const provide = providing(derived, guidance)
 	return union(
 		defineSolidNodeView<BoxAttrs>({
 			name: 'box',
+			domAttrs: blockDomAttrs,
 			hasContent: true,
 			readAttrs: asAttrs(boxAttrsOf),
 			component: provide(viewOf(BoxBlock)),
@@ -129,6 +153,7 @@ export function defineTemplateNodeViews(derived: () => DerivedView, guidance: Gu
 		}),
 		defineSolidNodeView<BannerAttrs>({
 			name: 'banner',
+			domAttrs: blockDomAttrs,
 			hasContent: true,
 			readAttrs: asAttrs((a) => ({ tone: a.tone === 'sub' ? 'sub' : 'band' })),
 			component: provide(viewOf(BannerBlock)),
@@ -136,6 +161,7 @@ export function defineTemplateNodeViews(derived: () => DerivedView, guidance: Gu
 		}),
 		defineSolidNodeView<GuidanceAttrs>({
 			name: 'guidance',
+			domAttrs: blockDomAttrs,
 			hasContent: true,
 			readAttrs: asAttrs(guidanceAttrsOf),
 			component: provide(viewOf(GuidanceBlock)),
@@ -143,6 +169,7 @@ export function defineTemplateNodeViews(derived: () => DerivedView, guidance: Gu
 		}),
 		defineSolidNodeView<Record<string, never>>({
 			name: 'timeframe',
+			domAttrs: blockDomAttrs,
 			hasContent: true,
 			readAttrs: none,
 			component: provide(viewOf(TimeframeBlock)),
@@ -150,6 +177,7 @@ export function defineTemplateNodeViews(derived: () => DerivedView, guidance: Gu
 		}),
 		defineSolidNodeView<{ textAlign: TextAlign | null }>({
 			name: 'carePoint',
+			domAttrs: blockDomAttrs,
 			hasContent: true,
 			readAttrs: asAttrs((a) => ({ textAlign: textAlignOf(a.textAlign) })),
 			component: provide(viewOf(CarePointBlock)),
@@ -157,6 +185,7 @@ export function defineTemplateNodeViews(derived: () => DerivedView, guidance: Gu
 		}),
 		defineSolidNodeView<Record<string, never>>({
 			name: 'variants',
+			domAttrs: blockDomAttrs,
 			hasContent: true,
 			readAttrs: none,
 			component: provide(viewOf(VariantsBlock)),
@@ -164,6 +193,7 @@ export function defineTemplateNodeViews(derived: () => DerivedView, guidance: Gu
 		}),
 		defineSolidNodeView<Record<string, never>>({
 			name: 'variant',
+			domAttrs: blockDomAttrs,
 			hasContent: true,
 			readAttrs: none,
 			component: provide((props) => (
@@ -181,6 +211,7 @@ export function defineTemplateNodeViews(derived: () => DerivedView, guidance: Gu
 		}),
 		defineSolidNodeView<Record<string, never>>({
 			name: 'columns',
+			domAttrs: blockDomAttrs,
 			hasContent: true,
 			readAttrs: none,
 			component: provide(viewOf(ColumnsBlock)),
@@ -188,6 +219,7 @@ export function defineTemplateNodeViews(derived: () => DerivedView, guidance: Gu
 		}),
 		defineSolidNodeView<Record<string, never>>({
 			name: 'column',
+			domAttrs: blockDomAttrs,
 			hasContent: true,
 			readAttrs: none,
 			component: provide(viewOf(ColumnBlock)),
@@ -195,6 +227,7 @@ export function defineTemplateNodeViews(derived: () => DerivedView, guidance: Gu
 		}),
 		defineSolidNodeView<Record<string, never>>({
 			name: 'resourceList',
+			domAttrs: blockDomAttrs,
 			hasContent: true,
 			readAttrs: none,
 			component: provide(viewOf(ResourceListBlock)),
@@ -202,6 +235,7 @@ export function defineTemplateNodeViews(derived: () => DerivedView, guidance: Gu
 		}),
 		defineSolidNodeView<ResourceAttrs>({
 			name: 'resource',
+			domAttrs: blockDomAttrs,
 			hasContent: true,
 			readAttrs: asAttrs((a) => ({
 				title: str(a.title),
@@ -220,12 +254,14 @@ export function defineTemplateNodeViews(derived: () => DerivedView, guidance: Gu
 		}),
 		defineSolidNodeView<Record<string, never>>({
 			name: 'timeframeSnapshot',
+			domAttrs: blockDomAttrs,
 			hasContent: false,
 			readAttrs: none,
 			component: provide(() => <TimeframeSnapshotBlock />),
 		}),
 		defineSolidNodeView<Record<string, never>>({
 			name: 'pathwayMap',
+			domAttrs: blockDomAttrs,
 			hasContent: false,
 			readAttrs: none,
 			component: provide(() => <PathwayMapBlock />),

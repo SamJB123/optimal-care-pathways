@@ -205,17 +205,28 @@ describe('resting bodies', () => {
 		const rows = await d.select().from(schema.sections)
 		const mine = rows.filter((r) => r.documentId === PATHWAY_ID)
 		const found = await restingBodiesOf(d, mine)
-		// Notes travel with the body they were read beside (decision 177).
-		expect(found[P_OWNED]).toEqual({ body: ownedBody, notes: ownNotes, coreSource: null })
+		// Notes travel with the body they were read beside (decision 177); a shared section
+		// carries core's body itself too, which its layers are laid over (decision 161).
+		expect(found[P_OWNED]).toEqual({
+			body: ownedBody,
+			notes: ownNotes,
+			coreSource: null,
+			core: null,
+			drift: [],
+		})
 		expect(found[P_SHARED_PUBLISHED]).toEqual({
 			body: corePublishedBody,
 			notes: publishedNotes,
 			coreSource: 'published',
+			core: corePublishedBody,
+			drift: [],
 		})
 		expect(found[P_SHARED_DRAFT]).toEqual({
 			body: coreNeverPublished,
 			notes: draftNotes,
 			coreSource: 'draft',
+			core: coreNeverPublished,
+			drift: [],
 		})
 		expect(Object.keys(found).sort()).toEqual(mine.map((r) => r.id).sort())
 	})
@@ -232,8 +243,40 @@ describe('resting bodies', () => {
 				body: corePublishedBody,
 				notes: publishedNotes,
 				coreSource: 'published',
+				core: corePublishedBody,
+				drift: [],
 			},
 		})
+	})
+
+	it('a shared section reads core with its layers over it, and its notes with its ticks', async () => {
+		const d = db(env.DB)
+		const [row] = await d
+			.select()
+			.from(schema.sections)
+			.where(eq(schema.sections.id, P_SHARED_DRAFT))
+		if (!row) throw new Error('fixture row missing')
+		const layered = {
+			...row,
+			layersJson: {
+				omitted: [],
+				copies: [],
+				inserts: [
+					{
+						parent: null,
+						after: null,
+						nodes: [{ type: 'paragraph' as const, content: [text('The pathway’s own.')] }],
+						base: { after: null, node: null },
+					},
+				],
+			},
+			ticksJson: { note_draft: { by: 'A member', at: 1 } },
+		}
+		const found = (await restingBodiesOf(d, [layered]))[P_SHARED_DRAFT]
+		expect(JSON.stringify(found?.body)).toContain('The pathway’s own.')
+		expect(JSON.stringify(found?.body)).toContain('Only a draft so far.')
+		expect(found?.core).toEqual(coreNeverPublished)
+		expect(found?.notes[0]).toMatchObject({ id: 'note_draft', done: true, doneBy: 'A member' })
 	})
 
 	it('a part is its top-level section and everything under it, hidden rows included', async () => {

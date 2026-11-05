@@ -9,6 +9,7 @@
 import { AdaptiveModalSheet, Button, Field, TextArea } from '@aicolab/ui-solid'
 import { createSignal, For, Show, useContext } from 'solid-js'
 import { requestReview } from '#/server/lifecycle-fns.ts'
+import { LayerReportList } from './LayerReport.tsx'
 import { DocumentContext, sectionLabel } from './workspace.ts'
 import './request-review.css'
 
@@ -109,6 +110,7 @@ export function RequestReviewSheet(props: { open: boolean; onDismiss: () => void
 							</ul>
 						</section>
 					</Show>
+					<LayerReportList layers={structure().layers} />
 					<Field label="A note for the reviewers (optional)">
 						<TextArea rows={3} value={note()} onInput={(e) => setNote(e.currentTarget.value)} />
 					</Field>

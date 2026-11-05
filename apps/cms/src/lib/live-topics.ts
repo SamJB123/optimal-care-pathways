@@ -22,6 +22,7 @@ import type { BellCapability, ScopedWriter, WriterScope } from '@aicolab/room-se
 import { D1TopicCapability } from '@aicolab/room-service/d1-sync'
 import type { RpcStub } from 'capnweb-experimental-hibernation'
 import { eq } from 'drizzle-orm'
+import { hasLayers, parseLayers } from '#/content/layers.ts'
 import { db, schema } from '#/db/index.ts'
 import { OCP_NAMESPACE } from '#/lib/roles.ts'
 
@@ -107,8 +108,25 @@ export type SectionWireRow = {
 	titleCitations: string[]
 	/** The legacy import's flag on a section whose place the template did not declare. */
 	migrationNote: string | null
+	/** A shared section's layers in counts (decision 161, L-5): the blocks the pathway wrote
+	 *  (inserts and fills), its own copies of core blocks, the core blocks it left out. Null
+	 *  when it reads core as it is. */
+	layers: { written: number; copies: number; omitted: number } | null
 	updatedAt: number | null
 	updatedBy: string | null
+}
+
+/** A section's layers as the spine counts them. */
+function layerSummary(stored: unknown): SectionWireRow['layers'] {
+	const layers = parseLayers(stored)
+	if (!hasLayers(layers)) return null
+	return {
+		written:
+			layers.inserts.reduce((n, i) => n + i.nodes.length, 0) +
+			layers.copies.filter((c) => c.kind === 'fill').length,
+		copies: layers.copies.filter((c) => c.kind === 'copy').length,
+		omitted: layers.omitted.length,
+	}
 }
 
 export function sectionWireRow(row: SectionRow): SectionWireRow {
@@ -136,6 +154,7 @@ export function sectionWireRow(row: SectionRow): SectionWireRow {
 		icon: row.icon,
 		titleCitations: row.titleCitations ?? [],
 		migrationNote: row.migrationNote,
+		layers: row.ownership === 'shared' ? layerSummary(row.layersJson) : null,
 		updatedAt: row.updatedAt?.getTime() ?? null,
 		updatedBy: row.updatedBy,
 	}

@@ -11,6 +11,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { deterministicId } from '../../scripts/ids.ts'
+import { layeredBody } from '../content/layers.ts'
 import { type JsonNode, parseBody } from '../content/schema.ts'
 import { mapTemplate } from '../template/extract/map-to-content.ts'
 import type { ExtractedDocument } from '../template/extract/model.ts'
@@ -43,9 +44,22 @@ describe.skipIf(!existsSync(join(appDir, modelPath)))(
 			orgId: 'pending:breast-cancer',
 			actorId: 'test',
 		})
+		/** What a section of the draft reads: its own body, or core's with the edition's text
+		 *  laid over it (decision 161). */
+		const reads = (address: string): JsonNode | null => {
+			const s = result.sections.find((r) => r.address === address)
+			if (!s) return null
+			if (s.ownership !== 'shared' || !s.coreSectionId) return s.bodyJson ?? null
+			const coreBody = core.sections.find((c) => c.id === s.coreSectionId)?.bodyJson ?? null
+			return layeredBody(coreBody, s.layersJson)
+		}
 
-		it('writes bodies the content schema accepts, everywhere', () => {
-			for (const s of result.sections) if (s.bodyJson) parseBody(s.bodyJson)
+		it('writes bodies the content schema accepts, everywhere, read through their layers', () => {
+			for (const s of result.sections) {
+				if (s.bodyJson) parseBody(s.bodyJson)
+				const body = reads(s.address)
+				if (body) parseBody(body)
+			}
 			for (const s of result.legacySections) parseBody(s.bodyJson)
 		})
 
@@ -170,7 +184,7 @@ describe.skipIf(!existsSync(join(appDir, modelPath)))(
 		})
 
 		it('turns timeframe subsections into timeframe boxes and checklists into point-of-care items', () => {
-			const body = (address: string) => result.sections.find((s) => s.address === address)?.bodyJson
+			const body = reads
 			const types = (node: JsonNode | null | undefined): string[] => {
 				const out: string[] = []
 				const walk = (n: JsonNode) => {
@@ -211,7 +225,7 @@ describe.skipIf(!existsSync(join(appDir, modelPath)))(
 			).toBe('Optimal care pathway for people with breast cancer')
 			const edition = result.sections.find((s) => s.address === 'x-edition')
 			expect(edition?.title).toBe('Second edition')
-			const text = JSON.stringify(edition?.bodyJson)
+			const text = JSON.stringify(reads('x-edition'))
 			expect(text).not.toContain('Second edition')
 			expect(text).toContain('Published June 2021')
 			expect(text).not.toMatch(/S E C O N D|SECOND EDITION/)

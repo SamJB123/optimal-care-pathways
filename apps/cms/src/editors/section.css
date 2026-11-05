@@ -348,3 +348,26 @@ sup[data-ocp="citation"]::before {
 	color: var(--color-base-content-muted);
 	margin-bottom: 0.4rem;
 }
+
+/* A pathway's shared section, edited as core with the pathway's layers (decision 161).
+   Core's blocks read in ink, as the template prints them, and are locked. The pathway's
+   own blocks, and its fills of the template's slots, read in the document's colour, as its
+   ● mark does. An own copy of core's words reads in the colour of a departure (◐). A core
+   block left out is struck through, faint, until it is restored (⊘). Low specificity, in
+   that order, so the colour of the block a word sits in wins. */
+.ocp-body[data-layered] :where([data-block-id]:not([data-layer])),
+.ocp-body[data-layered] :where([data-layer="fill"], [data-layer="fill"] [data-block-id]) {
+	color: var(--family-ink, var(--family, var(--color-primary)));
+}
+.ocp-body[data-layered] :where([data-layer="core"]) {
+	color: inherit;
+}
+.ocp-body[data-layered] :where([data-layer="copy"], [data-layer="copy"] [data-block-id]) {
+	color: var(--color-error);
+}
+.ocp-body[data-layered] :where([data-layer="omitted"]) {
+	color: var(--color-base-content-muted);
+	text-decoration: line-through;
+	text-decoration-color: color-mix(in oklab, currentColor 60%, transparent);
+	opacity: 0.7;
+}

@@ -40,13 +40,16 @@ import {
 	untrack,
 	useContext,
 } from 'solid-js'
+import type { Drift } from '#/content/layers.ts'
 import type { SectionNote } from '#/content/notes.ts'
 import { RenderedBody } from '#/content/render.tsx'
+import type { JsonNode } from '#/content/schema.ts'
 import { ago, shortDate } from '#/lib/labels.ts'
 import { legacyLink, sectionAnchor, workspaceLink } from '#/lib/links.ts'
 import { legacyOriginsOf } from '#/server/legacy-fns.ts'
 import type { SectionChange } from '#/server/lifecycle.ts'
 import {
+	acknowledgeDrift,
 	addComment,
 	decideSection,
 	divergeSection,
@@ -67,6 +70,7 @@ import { CommentThread, Composer, SuggestionCard } from './Thread.tsx'
 import {
 	atLeast,
 	DocumentContext,
+	layerWords,
 	MARK_GLYPH,
 	MARK_WORDS,
 	markOf,
@@ -75,6 +79,18 @@ import {
 import './margin.css'
 
 const LIT = 'ocp-lit-block'
+
+/** A block's words, as one line: what core said, or says, beside a pathway's copy. */
+const plainWords = (node: JsonNode): string => {
+	const out: string[] = []
+	const walk = (n: JsonNode) => {
+		if (n.type === 'text') out.push(n.text ?? '')
+		else for (const c of n.content ?? []) walk(c)
+		if (n.type === 'paragraph' || n.type === 'heading') out.push(' ')
+	}
+	walk(node)
+	return out.join('').replace(/\s+/g, ' ').trim()
+}
 
 /**
  * Lights one block of a section, by its `data-block-id`, or none (decision 177). It does this
@@ -179,7 +195,7 @@ function changeLine(c: SectionChange, added: boolean, published: boolean): strin
 function MarkKey() {
 	return (
 		<dl class="ocp-margin-marks">
-			<For each={['shared', 'scaffold', 'instructions'] as const}>
+			<For each={['shared', 'instructions'] as const}>
 				{(m) => (
 					<div>
 						<dt data-mark={m}>{MARK_GLYPH[m]}</dt>
@@ -219,9 +235,20 @@ function SectionMargin(props: { sectionId: string }) {
 	// They sit beside the body, so typing never moves them: read once per section, and
 	// again after a tick.
 	const [sectionNotes, setSectionNotes] = createSignal<SectionNote[]>([])
+	// ---- what core changed under this pathway (decision 164, L-7) ----------------------
+	const [drift, setDrift] = createSignal<Drift[]>([])
 	onSettled(() => {
-		void workspace.bodies.load(props.sectionId).then((r) => setSectionNotes(r.notes))
+		void workspace.bodies.load(props.sectionId).then((r) => {
+			setSectionNotes(r.notes)
+			setDrift(r.drift)
+		})
 	})
+	const seen = (blockId: string) =>
+		run(async () => {
+			await acknowledgeDrift({ data: { sectionId: props.sectionId, blockId } })
+			setDrift((list) => list.filter((d) => d.blockId !== blockId))
+			workspace.bodies.forget(props.sectionId)
+		})
 	const notes = createMemo(() => marginNotesOf(sectionNotes()))
 	/** The block a note governs, lit in the text while the note is pointed at. */
 	const light = (anchor: string | null) =>
@@ -260,6 +287,9 @@ function SectionMargin(props: { sectionId: string }) {
 							{row().added ? 'Added by this document’s team' : MARK_WORDS[markOf(row())]}
 							<Show when={row().hidden}> · hidden</Show>
 						</p>
+						<Show when={layerWords(row())}>
+							{(words) => <p class="ocp-margin-layers">{words()}</p>}
+						</Show>
 						<h2 class="ocp-margin-title">{sectionLabel(row())}</h2>
 						<p class="ocp-margin-pin">
 							<Show
@@ -306,6 +336,50 @@ function SectionMargin(props: { sectionId: string }) {
 						<ReviewDecision sectionId={row().id} />
 					</Show>
 
+					<Show when={drift().length > 0}>
+						<section class="ocp-margin-drift" aria-label="Core changed under this pathway">
+							<p class="ocp-margin-kicker">Core changed</p>
+							<For each={drift()}>
+								{(d) => (
+									<div
+										class="ocp-drift"
+										onPointerEnter={() => light(d.blockId)}
+										onPointerLeave={() => light(null)}
+									>
+										<p>
+											{d.kind === 'insert'
+												? d.now
+													? 'Core changed the block this pathway’s own text follows.'
+													: 'Core removed the block this pathway’s own text followed; it now stands at the end of its place.'
+												: d.now
+													? `Core changed the words this pathway has its own ${d.kind === 'fill' ? 'fill' : 'copy'} of.`
+													: `Core removed the block this pathway has its own ${d.kind === 'fill' ? 'fill' : 'copy'} of.`}
+										</p>
+										<Show when={d.was}>
+											{(was) => (
+												<p class="ocp-drift-text">
+													<span>Was</span> {plainWords(was())}
+												</p>
+											)}
+										</Show>
+										<Show when={d.now}>
+											{(now) => (
+												<p class="ocp-drift-text">
+													<span>Now</span> {plainWords(now())}
+												</p>
+											)}
+										</Show>
+										<Show when={canEdit()}>
+											<Button variant="outline" disabled={busy()} onClick={() => seen(d.blockId)}>
+												Seen
+											</Button>
+										</Show>
+									</div>
+								)}
+							</For>
+						</section>
+					</Show>
+
 					<Show when={notes().length > 0}>
 						<section class="ocp-margin-notes" aria-label="The template’s notes for this section">
 							<p class="ocp-margin-kicker">From the template</p>
@@ -313,13 +387,12 @@ function SectionMargin(props: { sectionId: string }) {
 								{(note) => (
 									<NoteView
 										note={note}
-										canTick={
-											canEdit() &&
-											row().ownership === 'owned' &&
-											workspace.document.kind === 'pathway'
-										}
+										// Every section of a pathway keeps its own ticks: an owned one in
+										// its notes, a shared one beside its layers (decision 161).
+										canTick={canEdit() && workspace.document.kind === 'pathway'}
 										onTick={tick}
 										onLight={light}
+										onFill={(anchor) => workspace.editors.get(props.sectionId)?.focusBlock(anchor)}
 									/>
 								)}
 							</For>
@@ -417,8 +490,10 @@ function SectionMargin(props: { sectionId: string }) {
 					<Show when={row().ownership === 'shared' && canEdit() && workspace.mode() === 'edit'}>
 						<ToolPanelSection title="Shared content">
 							<p class="ocp-muted">
-								Every pathway reads this section from the core template. Suggest a change to the
-								central team, or take your own copy to write it here.
+								Core’s words are locked here, and every pathway reads them as written. With the
+								caret in a block, the toolbar leaves it out, takes this pathway’s own copy of it, or
+								adds a block of your own after it; write in the template’s slots directly. Suggest a
+								change to core to the central team, or take your own copy of the whole section.
 							</p>
 							<Composer
 								label="Suggest a change"
@@ -568,6 +643,8 @@ function NoteView(props: {
 	canTick: boolean
 	onTick: (id: string, done: boolean) => void
 	onLight: (anchor: string | null) => void
+	/** Put the caret where the note asks the pathway to write (decision 179). */
+	onFill?: (anchor: string) => void
 }) {
 	const [open, setOpen] = createSignal(false)
 	return (
@@ -582,8 +659,8 @@ function NoteView(props: {
 				>
 					<p>{props.note.kind === 'instruction' ? props.note.text : ''}</p>
 					<p class="ocp-muted ocp-note-sub">
-						Written into the shared text: keep or leave out the words it names by taking your own
-						copy.
+						Written into core’s sentence: to keep or leave out the words it names, take this
+						pathway’s own copy of the sentence (Own copy, on the toolbar).
 					</p>
 				</div>
 			}
@@ -612,17 +689,31 @@ function NoteView(props: {
 						<For each={g().paragraphs}>{(p) => <p>{p}</p>}</For>
 					</Show>
 					<Show when={props.canTick}>
-						<label class="ocp-note-tick">
-							<input
-								type="checkbox"
-								checked={g().done}
-								onChange={(e) => {
-									props.onTick(g().id, e.currentTarget.checked)
-									setOpen(false)
-								}}
-							/>
-							Done
-						</label>
+						<div class="ocp-note-controls">
+							<Show when={!g().done && g().anchor && props.onFill ? g().anchor : null}>
+								{(anchor) => (
+									<button
+										type="button"
+										class="ocp-note-fill"
+										title="Go to where this note asks you to write"
+										onClick={() => props.onFill?.(anchor())}
+									>
+										Fill
+									</button>
+								)}
+							</Show>
+							<label class="ocp-note-tick" title="Done, or nothing to add">
+								<input
+									type="checkbox"
+									checked={g().done}
+									onChange={(e) => {
+										props.onTick(g().id, e.currentTarget.checked)
+										setOpen(false)
+									}}
+								/>
+								Done
+							</label>
+						</div>
 					</Show>
 				</div>
 			)}

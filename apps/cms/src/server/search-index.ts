@@ -3,7 +3,8 @@
  * section_search migration): one row per section that holds a body of its own, its title
  * and its body's words. Every writer of a body keeps it current through here — the room's
  * fold, the structure doors, the seeds (which write the same rows as SQL). A shared
- * section is found through its core section, so it has no row.
+ * section's core words are found through its core section: its row holds only the words
+ * the pathway wrote into it (its layers, decision 161), and it has none without them.
  *
  * The table is not in the drizzle schema (drizzle models no virtual tables), so these few
  * statements are written as SQL, once, here.
@@ -39,7 +40,8 @@ export interface IndexedSection {
 	documentId: string
 	title: string | null
 	printedNumber: string | null
-	/** The body the section holds itself; null for a shared section (not indexed). */
+	/** The words the section holds itself: an owned section's body; for a shared section,
+	 *  only what the pathway wrote into it (`ownWords`), null when nothing. */
 	body: JsonNode | null
 	/** Its notes (decision 177): drafters search the template's instructions too. */
 	notes?: readonly SectionNote[] | null
@@ -58,7 +60,7 @@ export const draftingText = (
 /** The statements that make the index hold `section` as it now stands. */
 export function indexStatements(d: Db, section: IndexedSection) {
 	const drop = d.run(sql`DELETE FROM section_search WHERE section_id = ${section.id}`)
-	if (section.ownership === 'shared') return [drop]
+	if (section.ownership === 'shared' && !section.body) return [drop]
 	const title = [section.printedNumber, section.title].filter(Boolean).join(' ')
 	return [
 		drop,
