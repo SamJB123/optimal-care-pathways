@@ -14,7 +14,8 @@ export interface TemplateRow {
 	label: string
 	sourceFile: string
 	issuedOn: string
-	pageCount: number
+	/** A PDF's page count; null for a Word file, which has no pages. */
+	pageCount: number | null
 }
 
 export interface DocumentRow {
@@ -53,8 +54,6 @@ export interface SectionRow {
 	bodyJson: JsonNode
 	/** The section's notes (decision 177), anchored to blocks of `bodyJson`. */
 	notes: SectionNote[]
-	/** The source PDF pages the section spans, as printed ("13" or "13-14"). */
-	sourcePages: string
 	/** The heading's icon as a served URL, or null. */
 	icon: string | null
 	/** Reference ids cited on the heading itself, in printed order. */

@@ -7,6 +7,7 @@
  */
 
 import { attr, DocxPackage, descendants, NS } from '#/template/extract/docx-package.ts'
+import type { DomElement } from '#/template/extract/xml-dom.ts'
 
 /** Word 2012's namespace: threads and done state. */
 const W15 = 'http://schemas.microsoft.com/office/word/2012/wordml'
@@ -37,7 +38,7 @@ export interface DocxComment {
 	done: boolean
 }
 
-const textOf = (el: Element): string =>
+const textOf = (el: DomElement): string =>
 	descendants(el, 't')
 		.map((t) => t.textContent ?? '')
 		.join('')
@@ -106,12 +107,12 @@ export function readDocxComments(bytes: Uint8Array): DocxComment[] {
 		const endAt = (id: string, here: string | null) => {
 			if (here && anchors.get(id) === here && !ends.has(id)) ends.set(id, said.get(here) ?? '')
 		}
-		const walk = (el: Element, paraId: string | null) => {
+		const walk = (el: DomElement, paraId: string | null) => {
 			const here =
 				el.localName === 'p' && el.namespaceURI === NS.w
 					? (attr(el, 'paraId', NS.w14) ?? paraId)
 					: paraId
-			for (const child of Array.from(el.children)) {
+			for (const child of el.children) {
 				if (child.namespaceURI === NS.w) {
 					const id = attr(child, 'id')
 					if (child.localName === 'commentRangeStart' && id) {

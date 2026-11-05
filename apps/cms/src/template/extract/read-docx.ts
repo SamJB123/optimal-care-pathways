@@ -61,6 +61,7 @@ import type {
 	Warning,
 } from './model.ts'
 import { plainText } from './model.ts'
+import type { DomElement } from './xml-dom.ts'
 
 /** The heading number patterns the PDF reader uses ("3.2.1 Germline…", "Step 4: …"). */
 const NUMBERED = /^(\d+(?:\.\d+)*)\s+\S/
@@ -251,8 +252,8 @@ class Reader {
 	readonly media = new Map<string, Uint8Array>()
 	private readonly footnoteIndex = new Map<string, number>()
 	private readonly endnoteNumber = new Map<string, number>()
-	private readonly footnoteEls = new Map<string, Element>()
-	private readonly endnoteEls = new Map<string, Element>()
+	private readonly footnoteEls = new Map<string, DomElement>()
+	private readonly endnoteEls = new Map<string, DomElement>()
 	private readonly counters = new Map<string, number[]>()
 	private readonly footnoteFormat: string
 	private paragraphSeq = 0
@@ -265,7 +266,7 @@ class Reader {
 
 	constructor(
 		readonly pkg: DocxPackage,
-		body: Element,
+		body: DomElement,
 		/** Heading paragraphs, by id, whose text after a line break is body text. */
 		private readonly headingTails: ReadonlySet<string> = new Set(),
 	) {
@@ -300,10 +301,10 @@ class Reader {
 
 	/** The block-level content of a container (body, cell, text box, note), list
 	 *  paragraphs grouped into lists. */
-	container(el: Element): Item[] {
+	container(el: DomElement): Item[] {
 		const raw: (Item | ListPara)[] = []
 		let pendingAnchors: string[] = []
-		const visit = (parent: Element) => {
+		const visit = (parent: DomElement) => {
 			for (const child of kids(parent)) {
 				if (is(child, 'p')) {
 					const items = this.paragraph(child, pendingAnchors)
@@ -326,7 +327,7 @@ class Reader {
 
 	// -- paragraphs ----------------------------------------------------------
 
-	paragraph(p: Element, inheritedAnchors: string[]): (Item | ListPara)[] {
+	paragraph(p: DomElement, inheritedAnchors: string[]): (Item | ListPara)[] {
 		const line = this.paragraphSeq++
 		const direct = paraProps(kid(p, 'pPr'))
 		const props: ParaProps = this.pkg.styles.para(direct)
@@ -455,7 +456,7 @@ class Reader {
 
 	// -- inline content --------------------------------------------------------
 
-	private inline(parent: Element, st: InlineState) {
+	private inline(parent: DomElement, st: InlineState) {
 		for (const el of kids(parent, undefined)) {
 			if (is(el, 'r')) this.run(el, st)
 			else if (is(el, 'hyperlink')) {
@@ -488,7 +489,7 @@ class Reader {
 		}
 	}
 
-	private run(r: Element, st: InlineState) {
+	private run(r: DomElement, st: InlineState) {
 		const props = this.pkg.styles.run(st.style, runProps(kid(r, 'rPr')))
 		const charStyle = this.pkg.styles.name(props.charStyle)
 		const makeRun = (text: string, p: RunProps, link: Link, notes: Notes = {}) =>
@@ -563,7 +564,7 @@ class Reader {
 		}
 	}
 
-	private drawing(d: Element, st: InlineState) {
+	private drawing(d: DomElement, st: InlineState) {
 		const holder = kid(d, 'inline', NS.wp) ?? kid(d, 'anchor', NS.wp)
 		if (!holder) return
 		const docPr = kid(holder, 'docPr', NS.wp)
@@ -673,7 +674,7 @@ class Reader {
 
 	// -- tables --------------------------------------------------------------
 
-	table(tbl: Element): RawTable {
+	table(tbl: DomElement): RawTable {
 		const tblPr = kid(tbl, 'tblPr')
 		const look = kid(tblPr, 'tblLook')
 		const lookBits = Number.parseInt(attr(look, 'val') ?? '0', 16) || 0
@@ -745,7 +746,7 @@ interface InlineState {
 	link: Link
 	runs: TextRun[]
 	figures: Figure[]
-	textBoxes: Element[]
+	textBoxes: DomElement[]
 	anchors: string[]
 	line: number
 }

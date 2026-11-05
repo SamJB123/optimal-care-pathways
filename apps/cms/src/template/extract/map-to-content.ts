@@ -114,7 +114,9 @@ interface Grammar {
 	 *  DEMONSTRATES the convention ("Instructions are provided in green text") rather than
 	 *  marking an instruction. */
 	demonstration: boolean
-	/** Where each section's heading sits, for resolving internal links to the nearest one. */
+	/** Where each section's heading sits on its page, for resolving a PDF's internal links to
+	 *  the nearest one (the legacy reader's). A Word source's links land by bookmark
+	 *  (`anchors`), so a template has none. */
 	headings: { page: number; y: number; address: string }[]
 	/** A Word source's bookmarks, each to the address of the section that holds it: where
 	 *  an internal link naming it lands. */
@@ -125,8 +127,6 @@ interface Grammar {
 	 *  page and per-page index. */
 	figureSrc: (figure: Figure) => string
 	stats: SeedResult['stats']
-	/** Each content figure's per-page index (see `contentFigures`). */
-	figureIndex: Map<Figure, number>
 	/** Resource entries whose only address was a "<hyperlink to be added>" note. */
 	notedResources: Set<JsonNode>
 }
@@ -2291,24 +2291,6 @@ function placeSections(model: ExtractedDocument): Placed[] {
 
 const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
-/** The PDF pages a section's own blocks span (children are sections of their own):
- *  "13" or "13-14". */
-function sourcePagesOf(section: Section): string {
-	// A Word source has no pages; its provenance is the paragraph id (T-10).
-	if (section.page === 0) return ''
-	let last = section.page
-	const visit = (blocks: Block[]) => {
-		for (const b of blocks) {
-			if ('page' in b) last = Math.max(last, b.page)
-			if (b.kind === 'list') for (const item of b.items) visit(item.blocks)
-			else if (b.kind === 'table')
-				for (const row of b.rows) for (const cell of row.cells) visit(cell.blocks)
-		}
-	}
-	visit(section.blocks)
-	return last > section.page ? `${section.page}-${last}` : `${section.page}`
-}
-
 /** The heading without its printed number ("1.1 Prevention" → "Prevention", "Step 1:
  *  Treatment" → "Treatment"); the number is kept on the row's own column. */
 function titleOf(headingText: string, number: string | null): string | null {
@@ -2372,7 +2354,6 @@ export function createBlockMapper(
 		footnotes: model.footnotes,
 		figureSrc: (figure) => options.figureUrl(figure.page, figureIndex.get(figure) ?? 0),
 		stats,
-		figureIndex,
 		notedResources: new Set(),
 	}
 	return {
@@ -2423,21 +2404,26 @@ function wordRuns(model: ExtractedDocument, leftovers: Leftovers): ExtractedDocu
 export function mapTemplate(input: MapInput): MappedTemplate {
 	const { template, orgId, id } = input
 	const leftovers = LEFTOVERS[template.key] ?? NO_LEFTOVERS
-	// A Word source has no pages; its roles are read from its metadata (decision 176).
-	const word = input.model.pages === 0
-	const model = word ? wordRuns(input.model, leftovers) : input.model
+	// A template is read from its Word file (decision 159), which has no pages, and its roles
+	// from Word's metadata (decision 176). The PDF template reader is gone (T-9): a model read
+	// from a PDF is not a template.
+	if (input.model.pages !== 0)
+		throw new Error(
+			`${template.key}: a template is read from its Word file; this model was read from a PDF`,
+		)
+	const model = wordRuns(input.model, leftovers)
 	// Ids are the kind's, not the issue's: the core document and a section that keeps its
 	// address are the same rows from one template issue to the next.
 	const documentId = id('document', `core:${template.kind}`)
 	const stats = emptyStats()
 	const placed = placeSections(model)
-	const figureIndex = new Map(contentFigures(model).map(({ figure, index }) => [figure, index]))
 	const g: Grammar = {
 		instruction: input.instruction ? new Set(input.instruction) : instructionColours(model),
-		word,
+		word: true,
 		leftovers,
 		demonstration: false,
-		headings: placed.map((p) => ({ page: p.section.page, y: p.section.y, address: p.address })),
+		// Word's internal links land by bookmark (`anchors`), never by page and height.
+		headings: [],
 		anchors: new Map(
 			placed.flatMap((p) => (p.section.anchors ?? []).map((a) => [a, p.address] as const)),
 		),
@@ -2447,7 +2433,6 @@ export function mapTemplate(input: MapInput): MappedTemplate {
 		// the reader warned of) has nothing to show.
 		figureSrc: (figure) => (figure.media ? mediaUrl(template.key, figure.media) : ''),
 		stats,
-		figureIndex,
 		notedResources: new Set(),
 	}
 	// A section's key (decision 174) is opaque: made once, from the template kind and the
@@ -2472,7 +2457,8 @@ export function mapTemplate(input: MapInput): MappedTemplate {
 		label: template.label ?? `Public consultation draft, ${template.issuedOn}`,
 		sourceFile: template.sourceFile,
 		issuedOn: template.issuedOn,
-		pageCount: model.pages,
+		// A Word file has no pages.
+		pageCount: null,
 	}
 	const document: DocumentRow = {
 		id: documentId,
@@ -2572,7 +2558,6 @@ export function mapTemplate(input: MapInput): MappedTemplate {
 			instructions: INSTRUCTIONS_SUBTREE.test(p.address),
 			bodyJson,
 			notes: extracted.notes,
-			sourcePages: sourcePagesOf(p.section),
 			icon: p.section.icon ? g.figureSrc(p.section.icon) : null,
 			titleCitations: p.section.heading.flatMap((r) => {
 				if (r.endnote === null) return []
@@ -2591,14 +2576,10 @@ export function mapTemplate(input: MapInput): MappedTemplate {
 			citation: plainText(e.runs).replace(/\s+/g, ' ').trim(),
 			url: url && 'url' in url ? url.url : (urlText ?? null),
 			printedNumber: e.number,
-			// From Word, its words as Word sets them (V-8): the link on the title words that
-			// carry it, italic journals, a raised "nd", spaces as typed.
-			...(g.word
-				? {
-						citationJson: inlineOf(e.runs, g, { instructionAsMark: false }),
-						source: e.paraIds?.join(' ') ?? null,
-					}
-				: {}),
+			// Its words as Word sets them (V-8): the link on the title words that carry it,
+			// italic journals, a raised "nd", spaces as typed; and its endnote's Word paragraphs.
+			citationJson: inlineOf(e.runs, g, { instructionAsMark: false }),
+			source: e.paraIds?.join(' ') ?? null,
 		}
 	})
 

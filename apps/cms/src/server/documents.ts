@@ -32,7 +32,8 @@ import {
 } from '#/lib/live-topics.ts'
 import { outlineOrder } from '#/lib/outline.ts'
 import { OCP_NAMESPACE, organisationNameOf, ROLE_LADDER, type Role, roles } from '#/lib/roles.ts'
-import { TEMPLATES } from '#/template/templates.ts'
+import type { WordSection } from '#/template/extract/word-source.ts'
+import { TEMPLATES, templateById } from '#/template/templates.ts'
 import * as access from './access.ts'
 import { CENTRAL_ORG_NAME, CENTRAL_ORG_SLUG } from './access.ts'
 import { partSections, type RestingBody, restingBodiesOf } from './bodies.ts'
@@ -40,6 +41,7 @@ import { envOf, requireUser } from './env.ts'
 import { reindex } from './search-index.ts'
 import { claimCentralLead } from './team.ts'
 import { teamOfEnv } from './team-env.ts'
+import { templateWordSource } from './word-source.ts'
 
 /** The central organisation's id in this request's environment (see access.ts). */
 async function centralOrgId(): Promise<string | null> {
@@ -368,12 +370,17 @@ export const partBodies = createServerFn({ method: 'GET' })
 		return restingBodiesOf(d, partSections(rows, data.part))
 	})
 
-/** A section as the review page shows it: the outline row with its resting body. */
-export type ReviewSectionRow = SectionWireRow & { body: JsonNode | null; notes: SectionNote[] }
+/** A section as the review page shows it: the outline row with its resting body, and the
+ *  Word paragraph its heading was read from (T-10). */
+export type ReviewSectionRow = SectionWireRow & {
+	body: JsonNode | null
+	notes: SectionNote[]
+	source: string | null
+}
 
 /**
  * Everything the review page needs in one call: a core document's sections with their
- * bodies, in outline order, and the template PDF they were extracted from. Central
+ * bodies, in outline order, and the template's Word file they were read from. Central
  * members only — the page compares core content with Cancer Australia's own templates.
  */
 export const reviewSnapshot = createServerFn({ method: 'GET' })
@@ -385,7 +392,6 @@ export const reviewSnapshot = createServerFn({ method: 'GET' })
 		}): Promise<{
 			document: DocumentWireRow
 			sourceFile: string
-			pageCount: number | null
 			sections: ReviewSectionRow[]
 			derived: DerivedView
 		}> => {
@@ -419,17 +425,58 @@ export const reviewSnapshot = createServerFn({ method: 'GET' })
 			return {
 				document: documentWireRow(document),
 				sourceFile: template.sourceFile,
-				pageCount: template.pageCount,
 				sections: outlineOrder(rows).map((row) => ({
 					...sectionWireRow(row),
 					body: row.bodyJson ?? null,
 					// The template as Word prints it: its notes where they stood (decision 177).
 					notes: parseNotes(row.notesJson),
+					source: row.source,
 				})),
 				derived: await derivedFor(document, rows),
 			}
 		},
 	)
+
+/** A core section's source in its template's Word file, as the review page shows it beside
+ *  the section (T-10): null when the section names no Word heading, or the file has none of
+ *  that id. */
+export type SectionWordSource = {
+	/** The template it was read from, by key (its figures are served under it). */
+	templateKey: string
+	sourceFile: string
+	section: WordSection | null
+}
+
+/** One core section's Word source, read from the template's Word file in the worker.
+ *  Central members only, as the review page is. */
+export const sectionWordSource = createServerFn({ method: 'GET' })
+	.inputValidator(z.object({ sectionId: z.string().min(1).max(64) }))
+	.handler(async ({ data, context }): Promise<SectionWordSource> => {
+		const userId = requireUser(context.userId)
+		await requireCentralMember(userId)
+		const { d } = await envOf()
+		const row = (
+			await d
+				.select({
+					source: schema.sections.source,
+					kind: schema.documents.kind,
+					templateId: schema.documents.templateId,
+				})
+				.from(schema.sections)
+				.innerJoin(schema.documents, eq(schema.documents.id, schema.sections.documentId))
+				.where(eq(schema.sections.id, data.sectionId))
+				.limit(1)
+		)[0]
+		if (!row) throw new Error('Section not found.')
+		if (row.kind !== 'core')
+			throw new Error('Only a core section is read from a template’s Word file.')
+		const template = templateById(row.templateId)
+		return {
+			templateKey: template.key,
+			sourceFile: template.sourceFile,
+			section: row.source ? templateWordSource(template, row.source) : null,
+		}
+	})
 
 /** What an event records beside its kind: plain JSON values. */
 export type EventDetail = Record<string, string | number | boolean | null>

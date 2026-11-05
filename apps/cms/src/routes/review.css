@@ -1,9 +1,9 @@
-/* ── The fidelity review: spine, text, template page ──────────────────────────
+/* ── The fidelity review: spine, text, Word source ────────────────────────────
    ui-solid's WorkspaceShell lays the three columns out (and on a phone hides the spine);
-   this sheet sets them on paper with hairlines between, keeps the spine and the template
-   page in view beside the scrolling text, and sets the text as the workspace does. At
-   900px and under: one column, the jump held under the masthead, each section's page(s)
-   behind its disclosure. */
+   this sheet sets them on paper with hairlines between, keeps the spine and the Word source
+   in view beside the scrolling text, and sets the text as the workspace does. At 900px and
+   under: one column, the jump held under the masthead, each section's Word source behind
+   its disclosure. (The Word page itself is editors/word-source.css.) */
 
 .ocp-review {
 	--ui-workspace-surface: var(--color-base-100);
@@ -177,7 +177,7 @@
 	opacity: 1;
 }
 
-/* ── The source: the template page(s) of the section being read ── */
+/* ── The source: the section being read, as its Word file sets it ── */
 .ocp-review-source {
 	flex: none;
 	box-sizing: border-box;
@@ -206,41 +206,9 @@
 	font-weight: 600;
 }
 
-.ocp-review-source-pages {
+.ocp-review-source-id {
 	flex: none;
-	font-variant-numeric: tabular-nums;
-}
-
-/* ── The pages (editors/PdfPages.tsx draws them; the column sizes them) ── */
-.ocp-pdf-pages {
-	display: grid;
-	gap: 0.75rem;
-}
-
-.ocp-pdf-page {
-	margin: 0;
-}
-
-.ocp-pdf-page canvas {
-	display: block;
-	inline-size: 100%;
-	block-size: auto;
-	border: 1px solid var(--hair-strong);
-	border-radius: 0.25rem;
-	box-sizing: border-box;
-}
-
-/* Until it is drawn, a page holds the shape of one. */
-.ocp-pdf-page canvas[data-rendered="false"] {
-	aspect-ratio: 210 / 297;
-	background: var(--color-base-100);
-}
-
-.ocp-pdf-page figcaption {
-	margin-block-start: 0.2rem;
-	font-size: var(--t-xs);
-	font-variant-numeric: tabular-nums;
-	color: var(--color-base-content-faint);
+	font-family: var(--font-data);
 }
 
 /* ── One column ── */

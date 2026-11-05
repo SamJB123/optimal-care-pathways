@@ -116,7 +116,9 @@ const emit = async (seeded: SeedResult) => {
 				instructions: s.instructions,
 				body_json: JSON.stringify(s.bodyJson),
 				notes_json: s.notes.length > 0 ? JSON.stringify(s.notes) : null,
-				source_pages: s.sourcePages,
+				// A template's provenance is its Word paragraphs (`source`, and each block's), not
+				// pages (T-10): an earlier seed's page numbers go.
+				source_pages: null,
 				icon: s.icon,
 				title_citations: s.titleCitations.length > 0 ? JSON.stringify(s.titleCitations) : null,
 				draft_hash: await publishableHash(s.bodyJson, d.subject, 'template'),

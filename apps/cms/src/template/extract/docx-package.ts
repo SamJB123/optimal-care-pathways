@@ -4,13 +4,14 @@
  * anything is drawn (decision 159). read-docx.ts builds the document model on top of it;
  * the importer for migrated pathways (decision 165) will too.
  *
- * Node only: the zip is read with node:zlib and the XML parsed with jsdom's DOMParser
- * (namespace-aware). Nothing here is bundled into the worker.
+ * Runs in Node and in the Workers runtime alike: the zip is read with node:zlib (which
+ * Workers provide under nodejs_compat) and the XML parsed by xml-dom.ts, a namespace-aware
+ * element interface over the export's own parser (jsdom, which this used before, cannot run
+ * in Workers).
  */
 
 import { inflateRawSync } from 'node:zlib'
-// biome-ignore lint/correctness/noUnresolvedImports: jsdom resolves through its package.json "main", which biome's resolver does not follow; jsdom.d.ts declares the part used
-import { JSDOM } from 'jsdom'
+import { type DomDocument, type DomElement, parseXmlDocument } from './xml-dom.ts'
 
 export const NS = {
 	w: 'http://schemas.openxmlformats.org/wordprocessingml/2006/main',
@@ -73,41 +74,44 @@ export function readZip(bytes: Uint8Array): Map<string, Uint8Array> {
 // XML
 // ---------------------------------------------------------------------------
 
-const parser = new new JSDOM('').window.DOMParser()
-
-export function parseXml(xml: string): Document {
-	const doc = parser.parseFromString(xml, 'application/xml')
-	const error = doc.getElementsByTagName('parsererror')[0]
-	if (error) throw new Error(`invalid XML: ${error.textContent?.slice(0, 200)}`)
-	return doc
+export function parseXml(xml: string): DomDocument {
+	try {
+		return parseXmlDocument(xml)
+	} catch (error) {
+		throw new Error(`invalid XML: ${error instanceof Error ? error.message : String(error)}`)
+	}
 }
 
 /** The element's child elements, optionally only those named `local` in `ns`. */
-export function kids(el: Element | null | undefined, local?: string, ns: string = NS.w): Element[] {
+export function kids(
+	el: DomElement | null | undefined,
+	local?: string,
+	ns: string = NS.w,
+): DomElement[] {
 	if (!el) return []
-	const out: Element[] = []
+	const out: DomElement[] = []
 	for (let c = el.firstElementChild; c; c = c.nextElementSibling)
 		if (!local || (c.localName === local && c.namespaceURI === ns)) out.push(c)
 	return out
 }
 
-export const kid = (el: Element | null | undefined, local: string, ns: string = NS.w) =>
+export const kid = (el: DomElement | null | undefined, local: string, ns: string = NS.w) =>
 	kids(el, local, ns)[0] ?? null
 
 /** Every descendant named `local` in `ns`, in document order. */
-export function descendants(el: Element, local: string, ns: string = NS.w): Element[] {
-	return Array.from(el.getElementsByTagNameNS(ns, local))
+export function descendants(el: DomElement, local: string, ns: string = NS.w): DomElement[] {
+	return el.getElementsByTagNameNS(ns, local)
 }
 
 /** A WordprocessingML attribute (`w:val` and friends). */
-export const attr = (el: Element | null | undefined, local: string, ns: string = NS.w) =>
+export const attr = (el: DomElement | null | undefined, local: string, ns: string = NS.w) =>
 	el ? el.getAttributeNS(ns, local) : null
 
-export const is = (el: Element, local: string, ns: string = NS.w) =>
+export const is = (el: DomElement, local: string, ns: string = NS.w) =>
 	el.localName === local && el.namespaceURI === ns
 
 /** An on/off property (`<w:b/>`, `<w:b w:val="0"/>`): absent is null. */
-export function onOff(el: Element | null): boolean | null {
+export function onOff(el: DomElement | null): boolean | null {
 	if (!el) return null
 	const v = attr(el, 'val')
 	return v === null ? true : !['0', 'false', 'off', 'none'].includes(v.toLowerCase())
@@ -154,7 +158,7 @@ const hexOf = (value: string | null): string | undefined =>
 			? `#${value.toLowerCase()}`
 			: value.toLowerCase()
 
-export function runProps(rPr: Element | null): RunProps {
+export function runProps(rPr: DomElement | null): RunProps {
 	const out: RunProps = {}
 	if (!rPr) return out
 	const set = <K extends keyof RunProps>(key: K, value: RunProps[K] | null | undefined) => {
@@ -178,7 +182,7 @@ export function runProps(rPr: Element | null): RunProps {
 	return out
 }
 
-export function paraProps(pPr: Element | null): ParaProps {
+export function paraProps(pPr: DomElement | null): ParaProps {
 	const out: ParaProps = {}
 	if (!pPr) return out
 	const style = attr(kid(pPr, 'pStyle'), 'val')
@@ -314,7 +318,7 @@ export class Numbering {
 	constructor(xml: string | null) {
 		if (!xml) return
 		const root = parseXml(xml).documentElement
-		const levelOf = (lvl: Element): NumberingLevel => ({
+		const levelOf = (lvl: DomElement): NumberingLevel => ({
 			format: attr(kid(lvl, 'numFmt'), 'val') ?? 'decimal',
 			text: attr(kid(lvl, 'lvlText'), 'val') ?? '',
 			font:
@@ -376,7 +380,7 @@ export class DocxPackage {
 		return bytes ? this.decoder.decode(bytes) : null
 	}
 
-	xml(part: string): Document | null {
+	xml(part: string): DomDocument | null {
 		const text = this.text(part)
 		return text === null ? null : parseXml(text)
 	}

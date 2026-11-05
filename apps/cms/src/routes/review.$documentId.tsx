@@ -1,20 +1,20 @@
 /**
- * The fidelity review page (decisions 39, 55, S17): a core document read against the
- * template PDF it was extracted from. Central members only. Three parts, on ui-solid's
+ * The fidelity review page (decisions 39, 55, S17; T-10): a core document read against the
+ * template's Word file it was read from. Central members only. Three parts, on ui-solid's
  * WorkspaceShell:
  *
  * - the SPINE: the document's sections in outline order, grouped as the template is
  *   (front matter, Steps 1–7, back matter), the one being read marked; a click takes
  *   the reader there;
  * - the TEXT: every section rendered from its stored body, in reading order;
- * - the SOURCE: the template page(s) of the section at the READING LINE — a third of
- *   the way down the screen, below the masthead — held in view, so text and source sit
- *   side by side as the page scrolls.
+ * - the SOURCE: the section at the READING LINE — a third of the way down the screen,
+ *   below the masthead — as the Word file sets it (editors/WordSource.tsx): its heading
+ *   and the paragraphs under it, each with its Word id, held in view, so text and source
+ *   sit side by side as the page scrolls.
  *
- * On a phone: one column, each section followed by its page(s) behind a disclosure, and
- * a jump select in place of the spine. Pages draw as they come into view (or open),
- * never all at once; `?eager` draws each the moment it mounts (for automated
- * screenshots), which with the source following the reading line is the pages it shows.
+ * On a phone: one column, each section followed by its Word source behind a disclosure,
+ * and a jump select in place of the spine. A section's source is read when it is first
+ * shown, never all at once.
  */
 
 import {
@@ -32,7 +32,7 @@ import { createEffect, createMemo, createSignal, For, onSettled, Show } from 'so
 import { Masthead } from '#/components/Masthead.tsx'
 import { CitationInline, DerivedContext } from '#/content/blocks.tsx'
 import { RenderedBody } from '#/content/render.tsx'
-import { PdfPages, pageRange } from '#/editors/PdfPages.tsx'
+import { WordSource } from '#/editors/WordSource.tsx'
 import { familyStyle } from '#/lib/family.ts'
 import { numberLabel } from '#/lib/labels.ts'
 import { homeLink, workspaceLink } from '#/lib/links.ts'
@@ -42,15 +42,8 @@ import './review.css'
 
 export const Route = createFileRoute('/review/$documentId')({
 	loader: async ({ params }) => reviewSnapshot({ data: { documentId: params.documentId } }),
-	validateSearch: (search: Record<string, unknown>): { eager?: boolean } => ({
-		eager:
-			search.eager === true || search.eager === 'true' || search.eager === '' || search.eager === 1,
-	}),
 	component: ReviewPage,
 })
-
-/** The resolution a page is drawn at, in CSS pixels across; the stylesheet sizes it. */
-const PAGE_WIDTH = 620
 
 const anchorOf = (address: string) => `s-${address.replace(/[^a-z0-9]+/gi, '-')}`
 
@@ -60,22 +53,13 @@ const sectionLabel = (row: ReviewSectionRow): string =>
 		.filter(Boolean)
 		.join(' ')
 
-/** "p.13", or "pp.13–14". */
-const pagesLabel = (pages: readonly number[]): string =>
-	pages.length === 0 ? '' : pages.length === 1 ? `p.${pages[0]}` : `pp.${pages[0]}–${pages.at(-1)}`
-
-const samePages = (a: readonly number[], b: readonly number[]) =>
-	a.length === b.length && a.every((p, i) => p === b[i])
+/** The Word paragraph a section's heading was read from: "Word ¶ 1A2B3C4D". */
+const sourceLabel = (row: ReviewSectionRow): string => (row.source ? `Word ¶ ${row.source}` : '')
 
 function ReviewPage() {
 	const data = Route.useLoaderData()
-	const search = Route.useSearch()
-	const eager = () => search().eager ?? false
-	const pdfUrl = () => `/template-sources/${data().sourceFile}`
-	// The October templates are read from Word (decision 159): no pages to show.
-	const isPdf = () => /\.pdf$/i.test(data().sourceFile)
-	// The contents list is the PDF's own furniture, not a section to check (at the top of
-	// a template, or inside its first part).
+	// The contents list is the template's own furniture, not a section to check (at the top
+	// of a template, or inside its first part).
 	const bands = createMemo(() =>
 		spineOf(data().sections, (s) => s.address.split('/').at(-1) !== 'contents').filter(
 			(band) => band.sections.length > 0,
@@ -100,7 +84,6 @@ function ReviewPage() {
 	/** The section at the reading line; before the first heading reaches it, the first. */
 	const [reading, setReading] = createSignal<string | null>(null)
 	const current = createMemo(() => rows().find((r) => r.id === reading()) ?? rows()[0] ?? null)
-	const pages = createMemo(() => pageRange(current()?.sourcePages ?? null), { equals: samePages })
 
 	let shell: HTMLDivElement | undefined
 	let source: HTMLElement | undefined
@@ -185,22 +168,21 @@ function ReviewPage() {
 		}
 	})
 
-	// The spine keeps the section being read in view; the source starts each new page at
+	// The spine keeps the section being read in view; the source starts each new section at
 	// its top.
 	createEffect(
 		() => current()?.id ?? null,
 		() => {
 			const nav = shell?.querySelector<HTMLElement>('.ocp-review-spine')
 			const item = nav?.querySelector<HTMLElement>('.ui-rich-list-item[data-selected]')
-			if (!nav || !item) return
-			const top = item.getBoundingClientRect().top - nav.getBoundingClientRect().top
-			if (top < 0 || top + item.offsetHeight > nav.clientHeight)
-				nav.scrollTop += top - nav.clientHeight / 3
+			if (nav && item) {
+				const top = item.getBoundingClientRect().top - nav.getBoundingClientRect().top
+				if (top < 0 || top + item.offsetHeight > nav.clientHeight)
+					nav.scrollTop += top - nav.clientHeight / 3
+			}
+			if (source) source.scrollTop = 0
 		},
 	)
-	createEffect(pages, () => {
-		if (source) source.scrollTop = 0
-	})
 
 	return (
 		<>
@@ -243,22 +225,11 @@ function ReviewPage() {
 							<div class="ocp-review-text">
 								<header class="ocp-review-header">
 									<h1>{data().document.title}</h1>
-									<Show
-										when={isPdf()}
-										fallback={
-											<p>
-												Each section as the CMS holds it, read from the Word file{' '}
-												<code>{data().sourceFile}</code>. Word has no pages: its own paragraphs are
-												to show beside each section.
-											</p>
-										}
-									>
-										<p>
-											Each section as the CMS holds it, beside the page it was extracted from in{' '}
-											<code>{data().sourceFile}</code>
-											{data().pageCount ? ` (${data().pageCount} pages)` : ''}.
-										</p>
-									</Show>
+									<p>
+										Each section as the CMS holds it, beside its source in the Word file{' '}
+										<code>{data().sourceFile}</code>: the heading it was read from and the
+										paragraphs Word sets under it, as Word sets them.
+									</p>
 								</header>
 								<SelectControl
 									class="ocp-review-jump"
@@ -289,8 +260,6 @@ function ReviewPage() {
 												row={row}
 												depth={depthOf().get(row.id) ?? 0}
 												reading={current()?.id === row.id}
-												pdfUrl={pdfUrl()}
-												eager={eager()}
 											/>
 										)}
 									</For>
@@ -299,25 +268,18 @@ function ReviewPage() {
 						</WorkspaceStage>
 					}
 					inspector={
-						<aside class="ocp-review-source" aria-label="Template pages" ref={source}>
+						<aside class="ocp-review-source" aria-label="Word source" ref={source}>
 							<p class="ocp-review-source-caption">
 								<Show when={current()}>
-									{(row) => <span class="ocp-review-source-of">{sectionLabel(row())}</span>}
+									{(row) => (
+										<>
+											<span class="ocp-review-source-of">{sectionLabel(row())}</span>
+											<span class="ocp-review-source-id">{sourceLabel(row())}</span>
+										</>
+									)}
 								</Show>
-								<span class="ocp-review-source-pages">{pagesLabel(pages())}</span>
 							</p>
-							<Show
-								when={pages().length > 0}
-								fallback={
-									<p class="ocp-muted">
-										{isPdf()
-											? 'No template page is recorded for this section.'
-											: 'Read from Word, which has no pages; the source paragraphs are to show here.'}
-									</p>
-								}
-							>
-								<PdfPages url={pdfUrl()} pages={pages()} width={PAGE_WIDTH} eager={eager()} />
-							</Show>
+							<Show when={current()}>{(row) => <WordSource sectionId={row().id} />}</Show>
 						</aside>
 					}
 				/>
@@ -327,18 +289,11 @@ function ReviewPage() {
 }
 
 /** One section as the CMS holds it: its heading (carrying the anchor), its rendered body,
- *  and — on a phone — its template page(s) behind a disclosure. */
-function ReviewSection(props: {
-	row: ReviewSectionRow
-	depth: number
-	reading: boolean
-	pdfUrl: string
-	eager: boolean
-}) {
+ *  and — on a phone — its Word source behind a disclosure. */
+function ReviewSection(props: { row: ReviewSectionRow; depth: number; reading: boolean }) {
 	const data = Route.useLoaderData()
-	const pages = () => pageRange(props.row.sourcePages)
 	const meta = () =>
-		[props.row.pathwayOwnership, props.row.apparatus ? 'apparatus' : null, pagesLabel(pages())]
+		[props.row.pathwayOwnership, props.row.apparatus ? 'apparatus' : null, sourceLabel(props.row)]
 			.filter(Boolean)
 			.join(' · ')
 	return (
@@ -346,7 +301,7 @@ function ReviewSection(props: {
 			class="ocp-review-section"
 			data-section-id={props.row.id}
 			data-address={props.row.address}
-			data-pages={props.row.sourcePages ?? ''}
+			data-source={props.row.source ?? ''}
 			data-depth={Math.min(props.depth, 3)}
 			data-reading={props.reading ? '' : undefined}
 		>
@@ -374,25 +329,23 @@ function ReviewSection(props: {
 			<Show when={props.row.body} fallback={<p class="ocp-section-empty">No body.</p>}>
 				{(body) => <RenderedBody body={body()} derived={data().derived} notes={props.row.notes} />}
 			</Show>
-			<Show when={pages().length > 0}>
-				<SourceDisclosure url={props.pdfUrl} pages={pages()} eager={props.eager} />
-			</Show>
+			<SourceDisclosure sectionId={props.row.id} />
 		</article>
 	)
 }
 
-/** A section's template page(s) behind a disclosure (the phone's one column). The pages
- *  mount only once it is opened, so a closed disclosure draws nothing. */
-function SourceDisclosure(props: { url: string; pages: number[]; eager: boolean }) {
+/** A section's Word source behind a disclosure (the phone's one column). It is read only
+ *  once the disclosure is opened, so a closed one reads nothing. */
+function SourceDisclosure(props: { sectionId: string }) {
 	const [open, setOpen] = createSignal(false)
 	return (
 		<AccordionItem
 			class="ocp-review-disclosure"
-			summary={`Show the template page${props.pages.length > 1 ? 's' : ''} (${pagesLabel(props.pages)})`}
+			summary="Show the Word source"
 			onToggle={(e) => setOpen(e.currentTarget.open)}
 		>
 			<Show when={open()}>
-				<PdfPages url={props.url} pages={props.pages} width={PAGE_WIDTH} eager={props.eager} />
+				<WordSource sectionId={props.sectionId} />
 			</Show>
 		</AccordionItem>
 	)

@@ -1,0 +1,141 @@
+/* ── A section's source as its Word file sets it (editors/WordSource.tsx) ───────────────
+   A picture of the Word page, not part of the CMS's own reading: white paper and Word's
+   own ink whatever the theme (the colours are the file's), Calibri where the reader has it
+   (Carlito, its metric twin, else the system's sans). Hairlines from the CMS. */
+
+.ocp-word-page {
+	color-scheme: light;
+	padding: 1rem 1.1rem 1.25rem;
+	background: #fff;
+	color: #000;
+	border: 1px solid var(--hair-strong);
+	border-radius: 0.25rem;
+	font-family: Calibri, Carlito, "Segoe UI", system-ui, sans-serif;
+	font-size: 0.875rem;
+	line-height: 1.4;
+	overflow-wrap: anywhere;
+}
+
+.ocp-word-heading {
+	margin: 0 0 0.6rem;
+	font-weight: 700;
+	line-height: 1.25;
+}
+
+.ocp-word-p {
+	margin: 0 0 0.45rem;
+	/* A soft return is a line break; spaces stand as Word typed them. */
+	white-space: pre-wrap;
+}
+
+.ocp-word-empty {
+	min-block-size: 1.4em;
+}
+
+.ocp-word-page a {
+	color: inherit;
+}
+
+.ocp-word-internal {
+	text-decoration: underline dotted;
+}
+
+.ocp-word-list {
+	margin: 0 0 0.45rem;
+	padding: 0;
+	list-style: none;
+}
+
+.ocp-word-item {
+	display: grid;
+	grid-template-columns: 1.4em minmax(0, 1fr);
+	column-gap: 0.25rem;
+}
+
+.ocp-word-marker {
+	text-align: end;
+	white-space: nowrap;
+}
+
+.ocp-word-item-body > :last-child {
+	margin-block-end: 0.15rem;
+}
+
+.ocp-word-table-wrap {
+	margin: 0 0 0.6rem;
+	overflow-x: auto;
+}
+
+.ocp-word-table {
+	--ocp-word-border: #bfbfbf;
+	border-collapse: collapse;
+	inline-size: 100%;
+}
+
+.ocp-word-table :is(td, th) {
+	padding: 0.25rem 0.4rem;
+	border: 1px solid var(--ocp-word-border);
+	vertical-align: top;
+	text-align: start;
+	font-weight: inherit;
+}
+
+.ocp-word-table :is(td, th) > :last-child {
+	margin-block-end: 0;
+}
+
+.ocp-word-figure {
+	display: inline-block;
+	max-inline-size: 100%;
+	block-size: auto;
+	vertical-align: top;
+	margin: 0 0.3rem 0.45rem 0;
+}
+
+/* A principle's icon stands above its heading's words. */
+.ocp-word-heading .ocp-word-figure {
+	display: block;
+	margin-block-end: 0.35rem;
+}
+
+.ocp-word-figure-missing {
+	display: inline-block;
+	margin: 0 0 0.45rem;
+	font-style: italic;
+	color: #595959;
+}
+
+.ocp-word-notes {
+	margin-block-start: 0.9rem;
+	padding-block-start: 0.5rem;
+	border-block-start: 1px solid #bfbfbf;
+	font-size: 0.85em;
+}
+
+.ocp-word-notes-title {
+	margin: 0 0 0.35rem;
+	font-weight: 700;
+}
+
+.ocp-word-note {
+	display: grid;
+	grid-template-columns: 2.2em minmax(0, 1fr);
+	column-gap: 0.25rem;
+}
+
+.ocp-word-note-label {
+	text-align: end;
+	font-variant-numeric: tabular-nums;
+}
+
+.ocp-word-missing {
+	margin: 0;
+	font-size: var(--t-sm);
+	color: var(--color-base-content-muted);
+}
+
+/* The Word id under the pointer, for naming the paragraph a doubt is about. */
+.ocp-word-page [data-para-id]:hover {
+	outline: 1px dashed #8eaadb;
+	outline-offset: 1px;
+}

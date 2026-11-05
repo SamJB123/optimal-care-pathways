@@ -167,14 +167,28 @@ describe('stage two from Word: the October drafts mapped to the content schema',
 		for (const s of icons) expect(s.icon).toMatch(/^\/template-figures\/principles\/image\d+\.svg$/)
 	})
 
-	it('leaves source pages blank (a Word section has no page) and records the issue named', () => {
-		expect(cancer.sections.every((s) => s.sourcePages === '')).toBe(true)
+	it('records the issue named, with no pages (a Word file has none; provenance is Word ids, T-10)', () => {
+		expect(cancer.sections.every((s) => !('sourcePages' in s))).toBe(true)
 		expect(cancer.template).toMatchObject({
 			id: 'cancer-2026-10',
 			label: 'Draft for NCEG review',
 			sourceFile: 'cancer-template.docx',
-			pageCount: 0,
+			pageCount: null,
 		})
+	})
+
+	it('refuses a model read from a PDF: a template is read from its Word file (T-9)', () => {
+		const template = templateByKey('cancer-template')
+		const bytes = new Uint8Array(readFileSync(join(sourceDir, template.sourceFile)))
+		const { model } = readDocx(bytes, template.sourceFile, readOptionsFor(template.key))
+		expect(() =>
+			mapTemplate({
+				model: { ...model, pages: 100 },
+				template,
+				orgId: 'test-org',
+				id: (kind, key) => `${kind}:${key}`,
+			}),
+		).toThrow(/read from its Word file/)
 	})
 
 	it('keys every section once per template, and records its heading’s Word id as its source', () => {
