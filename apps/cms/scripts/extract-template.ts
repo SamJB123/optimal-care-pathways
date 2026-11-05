@@ -7,16 +7,20 @@
  *   → public/template-figures/<key>/<media file>   (image30.png, image15.svg, …)
  *
  * Both outputs are committed: the model is the seed's input, the figures are what the
- * image nodes reference. A Windows metafile is not written: no browser shows one, and the
- * mapper leaves it out. Re-running on the same file reproduces both.
+ * image nodes reference. A Windows metafile, which no browser shows, is written as the SVG
+ * LibreOffice draws from it ("image2.emf.svg"); the export writes the metafile itself.
+ * Re-running on the same file reproduces both.
  */
 
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { readOptionsFor } from '../src/template/extract/leftovers.ts'
 import type { Block, ExtractedDocument, Section } from '../src/template/extract/model.ts'
 import { readDocx } from '../src/template/extract/read-docx.ts'
 import {
+	isMetafile,
 	TEMPLATE_ISSUE,
 	TEMPLATES,
 	type TemplateInfo,
@@ -94,11 +98,57 @@ const extract = (template: TemplateInfo) => {
 	mkdirSync(figuresDir, { recursive: true })
 	let written = 0
 	for (const [path, bytes] of media) {
-		if (/\.(emf|wmf)$/i.test(path)) continue
+		if (isMetafile(path)) {
+			metafileDisplay(bytes, join(figuresDir, `${basename(path)}.svg`))
+			written++
+			continue
+		}
 		writeFileSync(join(figuresDir, basename(path)), bytes)
 		written++
 	}
 	console.log(`${written} figures → ${figuresDir}`)
+}
+
+/**
+ * A Windows metafile's display copy (no browser shows a metafile): the SVG LibreOffice draws
+ * from it, cut to the drawing's own bounding box as LibreOffice records it (it places the
+ * drawing on a page). Without LibreOffice the copy already committed stands; there being
+ * none, extraction stops rather than leave a figure unshown.
+ */
+function metafileDisplay(bytes: Uint8Array, target: string) {
+	const work = mkdtempSync(join(tmpdir(), 'ocp-metafile-'))
+	try {
+		const source = join(work, `figure${/\.wmf\.svg$/i.test(target) ? '.wmf' : '.emf'}`)
+		writeFileSync(source, bytes)
+		try {
+			execFileSync('soffice', ['--headless', '--convert-to', 'svg', '--outdir', work, source], {
+				stdio: 'ignore',
+			})
+		} catch {
+			if (existsSync(target)) {
+				console.log(`  LibreOffice not found: kept the committed ${basename(target)}`)
+				return
+			}
+			throw new Error(`${basename(target)}: drawing a metafile needs LibreOffice (soffice)`)
+		}
+		const svg = readFileSync(join(work, 'figure.svg'), 'utf8')
+		const box =
+			/<rect class="BoundingBox"[^>]*\bx="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"/.exec(
+				svg,
+			)
+		if (!box) throw new Error(`${basename(target)}: LibreOffice recorded no bounding box`)
+		const [, x, y, w, h] = box
+		const cut = svg.replace(/<svg\b[^>]*?\bwidth="[^"]*" height="[^"]*" viewBox="[^"]*"/, (open) =>
+			open
+				.replace(/\bwidth="[^"]*"/, `width="${Number(w) / 100}mm"`)
+				.replace(/\bheight="[^"]*"/, `height="${Number(h) / 100}mm"`)
+				.replace(/\bviewBox="[^"]*"/, `viewBox="${x} ${y} ${w} ${h}"`),
+		)
+		if (cut === svg) throw new Error(`${basename(target)}: the SVG's frame was not where expected`)
+		writeFileSync(target, cut)
+	} finally {
+		rmSync(work, { recursive: true, force: true })
+	}
 }
 
 for (const template of arg === 'all' ? TEMPLATES : [templateByKey(arg)]) extract(template)

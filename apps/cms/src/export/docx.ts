@@ -53,6 +53,7 @@ import {
 	type JsonNode,
 } from '#/content/schema.ts'
 import { imprintDate, numberLabel } from '#/lib/labels.ts'
+import { metafileOf } from '#/template/templates.ts'
 import { align } from './align.ts'
 import {
 	listKey,
@@ -937,6 +938,21 @@ class Writer {
 
 	// -- drawings ------------------------------------------------------------
 
+	/** The template's front matter, as the template has it (decision 173): the cover's
+	 *  banner the export is written beneath. */
+	front(): string {
+		return this.t.front
+			.map((p) => {
+				if (p.drawings.length === 0) return this.paragraphXmlOf(p) ?? ''
+				if (p.worded)
+					throw new Error(
+						`the template's front paragraph ${p.id} holds words and a drawing: write it as the template has it`,
+					)
+				return `<w:p>${pPrOf(p.pPr)}${p.drawings.map((d) => this.copied(d)).join('')}</w:p>`
+			})
+			.join('')
+	}
+
 	/** A drawing the template embeds, copied into this file with the parts it shows. */
 	private copied(drawing: TemplateDrawing): string {
 		let xml = drawing.xml
@@ -985,7 +1001,9 @@ class Writer {
 	/** The template's own drawing of a file it embeds, when `src` is one of its figures. */
 	private templateDrawing(src: string): TemplateDrawing | null {
 		if (!src.startsWith(this.input.templateFigures)) return null
-		return this.t.drawingsByMedia.get(fileName(src)) ?? null
+		// A metafile is served as the SVG drawn from it: the template draws the metafile.
+		const name = fileName(src)
+		return this.t.drawingsByMedia.get(metafileOf(name) ?? name) ?? null
 	}
 
 	/** A figure: the template's as the template draws it; any other as the CMS sizes it;
@@ -2094,7 +2112,7 @@ export async function draftDocx(input: DraftDocxInput): Promise<Uint8Array<Array
 	for (const [src, picture] of loaded) if (picture) pictures.set(src, picture)
 
 	const writer = new Writer(input, pictures)
-	const body = writer.serialize(input.sections.flatMap((s) => writer.section(s)))
+	const body = writer.front() + writer.serialize(input.sections.flatMap((s) => writer.section(s)))
 	const date = imprintDate(input.exportedAt)
 	const encoder = new TextEncoder()
 	const decoder = new TextDecoder()

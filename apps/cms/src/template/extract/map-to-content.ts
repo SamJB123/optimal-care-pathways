@@ -32,6 +32,7 @@
  */
 
 import { extractNotes } from '#/content/notes.ts'
+import { isSubjectPlaceholder } from '#/content/publish.ts'
 import {
 	BLOCK_NODE_NAMES,
 	type ColorFamily,
@@ -337,7 +338,7 @@ const BRACKET_PAIRS: [string, string][] = [
  *     placeholder wrapped over a line break has no fill under the break);
  *   - a bracket immediately outside the highlighted span, whose pair closes it, joins it
  *     ("[|xx]|" and "|[xx]|" both occur in the source; the token is "[xx]" either way). */
-function normalisePlaceholders(runs: TextRun[]): TextRun[] {
+function normalisePlaceholders(runs: TextRun[]): SlotRun[] {
 	const out = runs.map((r) => ({ ...r }))
 	for (const [i, r] of out.entries()) {
 		if (r.background !== null || r.text.trim() !== '') continue
@@ -377,8 +378,11 @@ function normalisePlaceholders(runs: TextRun[]): TextRun[] {
 					before.text = before.text.slice(0, -1)
 					first.text = `${open}${first.text}`
 				}
+				// The closing bracket joins only where nothing stands between: after a note
+				// marker it stays where Word set it ("…(ECOG) scale³¹]").
 				if (
 					after &&
+					k === end + 1 &&
 					after.background === null &&
 					after.text.startsWith(close) &&
 					!last.text.trimEnd().endsWith(close) &&
@@ -391,38 +395,74 @@ function normalisePlaceholders(runs: TextRun[]): TextRun[] {
 		}
 		i = end + 1
 	}
-	// One token, one run: highlighted runs the drawing split (at a line break, at a glyph
-	// run boundary, where an underline or bold begins inside the token — "liquid biopsy/
-	// circulating tumour DNA (ctDNA)") are the same placeholder: its label is its text,
-	// and marks inside it mean nothing.
-	const merged: TextRun[] = []
+	// One token: highlighted runs the drawing split (at a line break, at a glyph run
+	// boundary) are the same placeholder, its label the whole token's text. Where the runs
+	// differ in look (an underline on part of it: "liquid biopsy / circulating tumour DNA
+	// (ctDNA)" underlined, its full stop not) each keeps its own, as Word set it; the
+	// subject's placeholder ("[cancer type]") stays one run, as it is filled whole.
+	const merged: SlotRun[] = []
 	for (const r of out) {
 		if (r.text === '' && r.footnote === null && r.endnote === null) continue
 		const last = merged.at(-1)
-		if (last && r.background !== null && samePlaceholder(last, r)) last.text += r.text
-		else merged.push(r)
+		if (last && r.background !== null && samePlaceholder(last, r)) {
+			const token = last.token ?? { text: last.text }
+			token.text += r.text
+			if (sameLook(last, r)) last.text += r.text
+			else {
+				last.token = token
+				merged.push({ ...r, token })
+			}
+		} else merged.push({ ...r })
+	}
+	// A subject placeholder set in two looks is still filled whole: one run.
+	const pieces: SlotRun[] = []
+	for (const r of merged) {
+		const last = pieces.at(-1)
+		if (last && r.token && last.token === r.token && isSubjectPlaceholder(r.token.text)) {
+			last.text += r.text
+			continue
+		}
+		pieces.push(r)
 	}
 	// The token is the highlighted WORDS: Word's highlight often runs on over the space
 	// after them (or begins on the space before), which would put a gap between the slot
-	// and its punctuation. Edge whitespace moves out to the plain run beside it.
-	const trimmed: TextRun[] = []
-	for (const r of merged) {
+	// and its punctuation. A token's edge whitespace moves out to the plain run beside it;
+	// the spaces between its pieces are its own.
+	const trimmed: SlotRun[] = []
+	for (const [index, r] of pieces.entries()) {
 		if (r.background === null || r.text.trim() === '') {
 			trimmed.push(r)
 			continue
 		}
-		const lead = /^\s+/.exec(r.text)?.[0] ?? ''
-		const trail = /\s+$/.exec(r.text)?.[0] ?? ''
+		const opens = !r.token || pieces[index - 1]?.token !== r.token
+		const closes = !r.token || pieces[index + 1]?.token !== r.token
+		const lead = opens ? (/^\s+/.exec(r.text)?.[0] ?? '') : ''
+		const trail = closes ? (/\s+$/.exec(r.text)?.[0] ?? '') : ''
 		if (lead) {
 			const previous = trimmed.at(-1)
 			if (previous && previous.background === null) previous.text += lead
-			else trimmed.push({ ...r, background: null, text: lead })
+			else trimmed.push({ ...r, background: null, token: undefined, text: lead })
 		}
-		trimmed.push({ ...r, text: r.text.trim() })
-		if (trail) trimmed.push({ ...r, background: null, text: trail })
+		trimmed.push({
+			...r,
+			text: r.text.slice(lead.length, r.text.length - trail.length),
+			...(r.token ? { token: { text: r.token.text.trim() } } : {}),
+		})
+		if (trail) trimmed.push({ ...r, background: null, token: undefined, text: trail })
 	}
 	return trimmed
 }
+
+/** A highlighted run that is one piece of a placeholder set in more than one look: the
+ *  whole token's text, its label. */
+type SlotRun = TextRun & { token?: { text: string } }
+
+/** Two runs set alike: what a mark records of a run. */
+const sameLook = (a: TextRun, b: TextRun): boolean =>
+	a.bold === b.bold &&
+	a.italic === b.italic &&
+	a.underline === b.underline &&
+	a.subscript === b.subscript
 
 const isNote = (r: TextRun | undefined): boolean =>
 	r !== undefined && (r.footnote !== null || r.endnote !== null)
@@ -515,7 +555,7 @@ function inlineOf(
 		const instructionRun: boolean = closing ? lastWordsInstruction : g.instruction.has(r.colour)
 		if (r.background !== null) {
 			placeholder = true
-			marks.push({ type: 'placeholder', attrs: { label: trimmed } })
+			marks.push({ type: 'placeholder', attrs: { label: r.token?.text ?? trimmed } })
 		} else if (
 			options.instructionAsMark &&
 			!g.demonstration &&
@@ -869,11 +909,10 @@ function blockNodes(
 					row.push(next)
 					i++
 				}
-				// A Windows metafile (the cover's logo placeholder) is one no browser shows: the
-				// reader has warned of it, and the page shows nothing rather than a broken image.
+				// A Windows metafile (the endorsers' logo) is kept: the page shows the SVG
+				// extraction drew from it, the export the metafile itself (templates.ts).
 				const images = row
 					.filter((figure) => options.keepIcons || !isIcon(figure))
-					.filter((figure) => !/\.(emf|wmf)$/i.test(figure.media ?? ''))
 					.flatMap((figure): JsonNode[] => {
 						const src = g.figureSrc(figure)
 						if (!src) return []

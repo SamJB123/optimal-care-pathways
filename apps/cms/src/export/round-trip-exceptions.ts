@@ -150,10 +150,14 @@ export const ROUND_TRIP_EXCEPTIONS: readonly RoundTripException[] = [
 		'50',
 		SNAPSHOT,
 		['extra'],
-		'export +220, export +225, export +226, export +227, export +228, export +229, export +230, export +231, export +232, export +233, export +234, export +235, export +236, export +237, export +238, export +239, export +240, export +241, export +242, export +243, export +244, export +245, export +246, export +247, export +248, export +249, export +250, export +251, export +252, export +253, export +254, export +255',
+		// The derived snapshot the export prints after "Steps in the pathway may overlap …"
+		// (3316D69D): its caption, then its rows, each by its place after that paragraph.
+		[1, ...Array.from({ length: 31 }, (_, k) => k + 6)]
+			.map((n) => `export 3316D69D+${n}`)
+			.join(', '),
 	),
 	...each('cancer-template', '63', STEPS, ['missing'], '712F3247+1'),
-	...each('cancer-template', '63', STEPS, ['extra'], 'export +153'),
+	...each('cancer-template', '63', STEPS, ['extra'], 'export 76334124+1'),
 	...each(
 		'cancer-template',
 		'177',
@@ -241,7 +245,7 @@ export const ROUND_TRIP_EXCEPTIONS: readonly RoundTripException[] = [
 		'63E057B1, 4815D368, 773D4E0D, 05E83DB1, 3993513E, 63A09C3A, 23963BB5, 557D520A, 43C127D1, 64216320, 6FE4B989, 34AEA0BA, 2A58BF09, 29A59057, 4F9F2BCD, 28603B47, 0ECEEA8A, 33085825, 622A5D21, 0E43A517, 54211E9F, 15A0AD9B, 5030BFBE, 7938AAD8, 0DFF23F9, 1013B28B, 5EB542FB, 6AD771C5, 6634838E, 07A7DB7F, 4D9C42BF, 7EB96848, 29E29CA0, 759F7360, 011A0E22, 5F9CE353, 20C9D11B, 7967B19A, 1A155503, 3F6B1581, 0A24BF4C, 3ECB7A63, 1F22EF26, 1A3D4DB6, 3CDB0ED7, 3AD53223, 1FF12F00, 02A4D504, 088CAEE8, 181EB375, 6CD74A50, 1A4AC036, 40BC8B18, 1C30E965, 1B767AB8, 2B4EB312, 0538854C, 645E5A39, 12B81D98, 3C53FE60, 7D527E84, 60CC7F65, 20401FD5, 5711F58F, 67065E37, 7A595A10, 50E12234, 67EA119C, 19B27D05, 6F72D925, 2401405A, 5F0E835A, 4AD1F88C, 7438FF6D, 49AC005E, 6696F515, 484505CA, 1AFBE416, 4C69E154, 14F63C58, 4575B3DE, 4F821274',
 	),
 	...each('population-template', '63', STEPS, ['missing'], '45AC6E8D+1'),
-	...each('population-template', '63', STEPS, ['extra'], 'export +323'),
+	...each('population-template', '63', STEPS, ['extra'], 'export 45AC6E8D+1'),
 	...each(
 		'population-template',
 		'177',
@@ -353,7 +357,7 @@ export const ROUND_TRIP_EXCEPTIONS: readonly RoundTripException[] = [
 		'58',
 		DIAGRAMS,
 		['extra'],
-		'export +7, export +12, export +27, export +36, export +38, export +40, export +45, export +914, export +917, export +919, export +934, export +937, export +939, export +943, export +946',
+		'export 5E417BF1+1, export 730E27BC+1, export 58B0A49E+1, export 64194587+1, export 08D041F2+1, export 1E992B3C+1, export 7AE74E35+1, export 282C8B41+1, export 4FE6F2F0+1, export 53E63A22+1, export 2B2D516B+1, export 1EBD3727+1, export 6899C83F+1, export 09CBCB47+1, export 78B5A873+1',
 	),
 	// The SharePoint self-link's corrected address is a link to this site, which carries no
 	// underline of its own (its link is in corrections below).

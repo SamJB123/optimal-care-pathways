@@ -66,6 +66,8 @@ interface StyleDef {
 	ilvl: number | null
 	/** The alignment the style sets (`w:jc`), when it sets one. */
 	jc: string | null
+	/** The outline level the style sets (`w:outlineLvl`), when it sets one. */
+	outline: number | null
 	toggles: Partial<Toggles>
 }
 
@@ -119,6 +121,7 @@ export class StyleSheet {
 				numId: childOf(numPr, 'w:numId')?.attrs['w:val'] ?? null,
 				ilvl: ilvl !== undefined ? Number(ilvl) : null,
 				jc: childOf(pPr, 'w:jc')?.attrs['w:val'] ?? null,
+				outline: outlineOf(pPr),
 				toggles: togglesOf(childOf(st, 'w:rPr')),
 			}
 			this.defs.set(id, def)
@@ -183,6 +186,20 @@ export class StyleSheet {
 			if (def.jc !== null) jc = def.jc
 		return jc
 	}
+
+	/** The outline level a paragraph style gives, down its chain (body text has none). */
+	outline(paragraphStyle: string | null): number | null {
+		let outline: number | null = null
+		for (const def of this.chain(paragraphStyle ?? this.defaultParagraph))
+			if (def.outline !== null) outline = def.outline
+		return outline
+	}
+}
+
+/** A paragraph properties' outline level: 0–8 a heading's level, 9 body text. */
+function outlineOf(pPr: XmlElement | null | undefined): number | null {
+	const value = childOf(pPr, 'w:outlineLvl')?.attrs['w:val']
+	return value === undefined ? null : Number(value)
 }
 
 // ---------------------------------------------------------------------------
@@ -393,6 +410,8 @@ export interface TemplateBase {
 	styles: StyleSheet
 	numbering: NumberingSheet
 	paragraphs: Map<string, TemplateParagraph>
+	/** The paragraphs before its first heading: its cover's front matter (the banner). */
+	front: TemplateParagraph[]
 	rows: Map<string, TemplateRow>
 	/** Drawings by the package part they show (its file name), and by name. */
 	drawingsByMedia: Map<string, TemplateDrawing>
@@ -670,6 +689,23 @@ export async function openTemplate(bytes: Uint8Array): Promise<TemplateBase> {
 		}
 	}
 	visit(body)
+	// The front matter: the body's paragraphs before its first heading (the cover's banner),
+	// a heading being, as the reader reads one, a paragraph with words at an outline level
+	// 0–5 that is not a contents entry (decision 176).
+	const front: TemplateParagraph[] = []
+	for (const c of childrenOf(body)) {
+		if (c.name !== 'w:p') break
+		const info = paragraphs.get(c.attrs['w14:paraId'] ?? '') ?? paragraph(c, null)
+		const pPr = childOf(c, 'w:pPr')
+		const outline = outlineOf(pPr) ?? styles.outline(info.style)
+		const heading =
+			info.worded &&
+			outline !== null &&
+			outline <= 5 &&
+			!/^toc/i.test(styles.name(info.style) ?? '')
+		if (heading) break
+		front.push(info)
+	}
 	// The notes' paragraphs, by id: each reference and footnote read from Word is written
 	// with its own note's formatting (V-8, 181).
 	for (const [part, name] of [
@@ -699,6 +735,7 @@ export async function openTemplate(bytes: Uint8Array): Promise<TemplateBase> {
 		styles,
 		numbering,
 		paragraphs,
+		front,
 		rows,
 		drawingsByMedia,
 		drawingsByName,

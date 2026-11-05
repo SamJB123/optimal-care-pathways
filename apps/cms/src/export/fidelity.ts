@@ -469,9 +469,21 @@ export function compareModels(
 		}
 	}
 
+	// An export item without its id: by the Word id before it and how far after it, as an
+	// unpaired source item is named; never by its place in the whole export, which moves
+	// whenever anything before it is added.
+	const labelB = (b: Item): string => {
+		if (b.id) return b.id
+		const before = itemsB
+			.slice(0, b.index)
+			.reverse()
+			.find((x) => x.id)
+		const offset = before ? b.index - before.index : b.index + 1
+		return `${before?.id ?? 'start'}+${offset}`
+	}
 	const report = (a: Item | null, b: Item | null, kind: DifferenceKind, detail: string) =>
 		out.push({
-			id: a ? label(a) : `export ${b?.id ?? `+${b?.index ?? '?'}`}`,
+			id: a ? label(a) : `export ${b ? labelB(b) : '?'}`,
 			kind,
 			detail,
 			section: a?.sectionTitle ?? b?.sectionTitle ?? '',

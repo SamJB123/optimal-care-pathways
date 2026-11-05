@@ -145,7 +145,7 @@ describe('stage two from Word: the October drafts mapped to the content schema',
 		).toEqual([expect.objectContaining({ href: '/p/principles' })])
 	})
 
-	it('serves each figure as its own file, and drops the metafile no browser shows', () => {
+	it('serves each figure as its own file, a metafile as the SVG drawn from it', () => {
 		for (const [m, key] of [
 			[cancer, 'cancer-template'],
 			[population, 'population-template'],
@@ -156,7 +156,11 @@ describe('stage two from Word: the October drafts mapped to the content schema',
 				.map((n) => String(n.attrs?.src))
 			expect(srcs.length).toBeGreaterThan(5)
 			for (const src of srcs)
-				expect(src).toMatch(new RegExp(`^/template-figures/${key}/image\\d+\\.(svg|png)$`))
+				expect(src).toMatch(
+					new RegExp(`^/template-figures/${key}/image\\d+\\.(svg|png|emf\\.svg)$`),
+				)
+			// The endorsers' logo, a Windows metafile: shown as its SVG, exported as itself.
+			expect(srcs).toContain(`/template-figures/${key}/image2.emf.svg`)
 		}
 		const icons = principles.sections.filter((s) => s.icon)
 		expect(icons.length).toBe(8)
@@ -229,6 +233,16 @@ describe('the grammar of the October cancer template', () => {
 		find(list, 'text')
 			.filter((n) => n.marks?.some((m) => m.type === mark))
 			.map((n) => n.text ?? '')
+	/** Each slot's label once: a slot Word set in two looks is two text nodes, one label. */
+	const slots = (list: JsonNode[]): string[] => [
+		...new Set(
+			find(list, 'text').flatMap((n) =>
+				(n.marks ?? []).flatMap((m) =>
+					m.type === 'placeholder' && typeof m.attrs?.label === 'string' ? [m.attrs.label] : [],
+				),
+			),
+		),
+	]
 
 	it('reads a pen box as a developer box, its prompt as guidance, its key table kept', () => {
 		const epidemiology = printed('about-this-cancer/epidemiology-and-burden-of-disease')
@@ -299,12 +313,17 @@ describe('the grammar of the October cancer template', () => {
 		)
 		// The prompt is the section's note, not its content (decision 177).
 		expect(textOf(find(summary, 'guidance'))).toBe('')
-		expect(marked(body('3.2.2'), 'placeholder')).toContain(
-			'liquid biopsy / circulating tumour DNA (ctDNA).',
+		// One slot, its words set in two looks as Word sets them: the underline on the words,
+		// not on the full stop.
+		expect(slots(body('3.2.2'))).toContain('liquid biopsy / circulating tumour DNA (ctDNA).')
+		expect(marked(body('3.2.2'), 'underline')).toContain(
+			'liquid biopsy / circulating tumour DNA (ctDNA)',
 		)
-		expect(marked(body('3.4'), 'placeholder')).toEqual([
-			'[Insert scale/s relevant to [cancer type] such as the Eastern Cooperative Oncology Group (ECOG) scale]',
+		// The highlight ends before the citation; the bracket after it stays where Word set it.
+		expect(slots(body('3.4'))).toEqual([
+			'[Insert scale/s relevant to [cancer type] such as the Eastern Cooperative Oncology Group (ECOG) scale',
 		])
+		expect(textOf(body('3.4'))).toContain('(ECOG) scale]')
 	})
 
 	it('reads the stopwatch rows as timeframes, one per care point, in their developer box', () => {

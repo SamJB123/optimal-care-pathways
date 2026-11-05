@@ -148,6 +148,19 @@ export function templateByKey(key: string): TemplateInfo {
 }
 
 /** Where a Word template's embedded figure is served: its own file, under the template's
- *  figure folder ("word/media/image30.png" → "/template-figures/<key>/image30.png"). */
-export const mediaUrl = (key: string, media: string): string =>
-	`/template-figures/${key}/${media.split('/').pop()}`
+ *  figure folder ("word/media/image30.png" → "/template-figures/<key>/image30.png"). A
+ *  Windows metafile, which no browser shows, is served as the SVG drawn from it, named
+ *  after it ("image2.emf" → "image2.emf.svg"); the export writes the metafile itself. */
+export const mediaUrl = (key: string, media: string): string => {
+	const name = media.split('/').pop() ?? ''
+	return `/template-figures/${key}/${isMetafile(name) ? `${name}.svg` : name}`
+}
+
+/** A Windows metafile (EMF, WMF). */
+export const isMetafile = (name: string): boolean => /\.(emf|wmf)$/i.test(name)
+
+/** The metafile a served display copy stands for, if it is one. */
+export const metafileOf = (served: string): string | null => {
+	const m = /^(.*\.(?:emf|wmf))\.svg$/i.exec(served)
+	return m?.[1] ?? null
+}
