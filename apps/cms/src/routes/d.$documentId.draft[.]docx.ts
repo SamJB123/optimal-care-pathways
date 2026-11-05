@@ -8,9 +8,9 @@
  * The file is written onto the document's template (decision 173): its template's Word
  * file, or its kind's when the document's template is not one of the current issue's (a
  * pathway migrated from a legacy edition), built into the worker and never served
- * (decision 180, export/template-files.ts). Images are read where the page reads them: an uploaded one
- * (/files/…) from the FILES bucket, the template's own figures from the site's static
- * files (the ASSETS binding).
+ * (decision 180, export/template-files.ts). Images are read where the page reads them: an
+ * uploaded one (/files/…) from the FILES bucket, the template's own figures from the
+ * site's static files (the ASSETS binding).
  */
 
 import { createFileRoute } from '@tanstack/solid-router'
