@@ -311,7 +311,9 @@ export const references = sqliteTable(
 // Versions — draft, published, archived (decisions 115–117)
 // ---------------------------------------------------------------------------
 
-export const VERSION_STATUSES = ['draft', 'published', 'archived'] as const
+/** 'baseline': an update's migration as it stood when the update started (decision 192),
+ *  frozen; what "changed since the migration" is read against. Never published. */
+export const VERSION_STATUSES = ['draft', 'published', 'archived', 'baseline'] as const
 export type VersionStatus = (typeof VERSION_STATUSES)[number]
 
 /**
@@ -628,6 +630,9 @@ export const legacyDocuments = sqliteTable(
 		publicationDate: text('publication_date'),
 		/** The source PDF's key in the files bucket. */
 		pdfKey: text('pdf_key'),
+		/** The edition as the layout reader read it (its extracted model), by its key in the
+		 *  files bucket: what "Start an update" migrates into the current template (U-6). */
+		modelKey: text('model_key'),
 		createdAt: createdAt(),
 	},
 	(t) => [uniqueIndex('legacy_documents_slug').on(t.slug)],
@@ -671,6 +676,145 @@ export const sectionOrigins = sqliteTable(
 		primaryKey({ columns: [t.sectionId, t.legacySectionId] }),
 		index('section_origins_legacy').on(t.legacySectionId),
 	],
+)
+
+// ---------------------------------------------------------------------------
+// Updates from the published editions — milestone 2 (decisions 188–194)
+// ---------------------------------------------------------------------------
+
+/** Where a passage of the printed edition ended up in an update (decision 188). */
+export const PASSAGE_STATES = ['placed', 'to-place', 'covered', 'rule', 'moved', 'dropped'] as const
+export type PassageState = (typeof PASSAGE_STATES)[number]
+
+/**
+ * Every passage of a pathway's printed edition (a block of a section as printed), in one
+ * state: placed, to place, covered by core, not migrated under a rule, or moved or dropped by
+ * the team. Written by the migration when an update starts (U-1, U-6); worked in the
+ * reconciliation view (U-2).
+ */
+export const migrationPassages = sqliteTable(
+	'migration_passages',
+	{
+		id: text('id').primaryKey(),
+		documentId: text('document_id')
+			.notNull()
+			.references(() => documents.id, { onDelete: 'cascade' }),
+		legacySectionId: text('legacy_section_id').notNull(),
+		/** Its place in the edition's reading order. */
+		orderIndex: integer('order_index').notNull(),
+		/** The page the edition printed it on. */
+		page: integer('page'),
+		/** The heading it is printed under, as printed. */
+		heading: text('heading'),
+		text: text('text').notNull(),
+		state: text('state').$type<PassageState>().notNull(),
+		/** Its section in the draft (placed, to place, moved), and its block there. */
+		sectionId: text('section_id'),
+		blockId: text('block_id'),
+		/** The core block whose words are its, where it is covered by core. */
+		coreBlockId: text('core_block_id'),
+		/** The central rule that leaves it out (migration_rules). */
+		ruleId: text('rule_id'),
+		/** Why the team moved, covered or dropped it; the migration's note otherwise. */
+		reason: text('reason'),
+		decidedBy: text('decided_by'),
+		decidedAt: timestampMs('decided_at'),
+	},
+	(t) => [index('migration_passages_document').on(t.documentId, t.orderIndex)],
+)
+
+/**
+ * A decision taken once for every pathway's migration (U-4, decision 194): a passage the
+ * editions print under `heading`, named by its opening words or by the exact sentences left
+ * out, not migrated, with who decided, when and why. The central team keeps them.
+ */
+export const migrationRules = sqliteTable('migration_rules', {
+	id: text('id').primaryKey(),
+	/** The heading as the editions print it, without its number. */
+	heading: text('heading').notNull(),
+	/** The passage's opening words, where the whole passage is left out. */
+	opens: text('opens'),
+	/** The sentences left out, where only they are. */
+	sentences: text('sentences', { mode: 'json' }).$type<string[]>(),
+	why: text('why').notNull(),
+	/** Who decided it, as recorded ('Cancer Australia, on advice from the CEO'). */
+	decidedBy: text('decided_by').notNull(),
+	decidedOn: text('decided_on'),
+	/** Where the decision is recorded (a marked-up edition's note). */
+	recordedIn: text('recorded_in'),
+	createdBy: text('created_by').notNull(),
+	createdAt: createdAt(),
+	retiredAt: timestampMs('retired_at'),
+})
+
+export const BLOCK_REVIEW_NEEDS = ['developer', 'clinical', 'data', 'unsourced'] as const
+export type BlockReviewNeed = (typeof BLOCK_REVIEW_NEEDS)[number]
+
+/**
+ * What a block still needs before it publishes (V-1, U-5; decisions 190, 191): developer,
+ * clinical or data-team review, set by the import from the comment that asks for it or by a
+ * person; or review of text with no source in the edition or the template, cleared for the
+ * words it had (`contentHash`), so a changed block is flagged again.
+ */
+export const blockReviews = sqliteTable(
+	'block_reviews',
+	{
+		id: text('id').primaryKey(),
+		documentId: text('document_id')
+			.notNull()
+			.references(() => documents.id, { onDelete: 'cascade' }),
+		sectionId: text('section_id').notNull(),
+		blockId: text('block_id').notNull(),
+		need: text('need').$type<BlockReviewNeed>().notNull(),
+		/** The comment, or the person's words, that asked for it. */
+		note: text('note'),
+		source: text('source').$type<'import' | 'person'>().notNull(),
+		/** The block's words as cleared (an unsourced block's). */
+		contentHash: text('content_hash'),
+		raisedBy: text('raised_by').notNull(),
+		raisedAt: createdAt(),
+		clearedBy: text('cleared_by'),
+		clearedAt: timestampMs('cleared_at'),
+	},
+	(t) => [index('block_reviews_document').on(t.documentId)],
+)
+
+export const CAPACITIES = ['clinical', 'data', 'developer'] as const
+export type Capacity = (typeof CAPACITIES)[number]
+
+/** A person's review capacity on a team, besides their role (decision 191). */
+export const teamCapacities = sqliteTable(
+	'team_capacities',
+	{
+		orgId: text('org_id').notNull(),
+		userId: text('user_id').notNull(),
+		capacity: text('capacity').$type<Capacity>().notNull(),
+		grantedBy: text('granted_by').notNull(),
+		grantedAt: createdAt(),
+	},
+	(t) => [primaryKey({ columns: [t.orgId, t.userId, t.capacity] })],
+)
+
+/**
+ * A slot's decision (V-2, decision 193): "Nothing to add", recorded with who and when, or
+ * deferred to the next review with a reason. Neither publishes the slot's block; a deferral
+ * is listed on the proof sheet. A slot with neither, still unfilled, is an open item.
+ */
+export const slotDecisions = sqliteTable(
+	'slot_decisions',
+	{
+		id: text('id').primaryKey(),
+		documentId: text('document_id')
+			.notNull()
+			.references(() => documents.id, { onDelete: 'cascade' }),
+		sectionId: text('section_id').notNull(),
+		blockId: text('block_id').notNull(),
+		kind: text('kind').$type<'nothing' | 'deferred'>().notNull(),
+		reason: text('reason'),
+		decidedBy: text('decided_by').notNull(),
+		decidedAt: createdAt(),
+	},
+	(t) => [uniqueIndex('slot_decisions_block').on(t.sectionId, t.blockId)],
 )
 
 // ---------------------------------------------------------------------------

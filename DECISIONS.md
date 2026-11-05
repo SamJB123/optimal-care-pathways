@@ -810,6 +810,46 @@ PDFs. Where a decision below changes an earlier one, the earlier entry says so.
      - Found and fixed on the way: 1.1, 2.3 and 3.2 of colorectal hidden as dropped (the
        QRG part's sections of the same Word ids stood for them); the redraft's own heading
        words and Word ids not taken; a redraft endnote taken for core's by its words alone.
+
+## Decisions 188–194: milestone 2, updates from the published editions (owner, 2026-11-06)
+
+188. THE EDITION'S TEXT IS FED INTO THE TEMPLATED SECTIONS AS AMENDMENTS OVER CORE (U-1;
+     owner: "the entire bloody point is … that the cancer-specific stuff gets fed through into
+     the templated sections as amendments to what the core content is"). Every passage of the
+     printed edition (a block of a section as printed) ends in exactly one state: PLACED (in a
+     section the template hands the pathway), TO PLACE (in a shared section: the pathway's own
+     blocks after core's, the section ◐, for the team to keep, move, mark covered or drop),
+     COVERED BY CORE, NOT MIGRATED under a rule, MOVED or DROPPED by the team (with a reason).
+     Nothing of an edition is left out of its draft unseen.
+189. COVERED BY CORE ONLY WORD FOR WORD. The migration marks a passage covered only when every
+     sentence of it is core's, word for word, the subject filled in; every other call ("This is
+     now core content") is the team's, in the reconciliation view.
+190. PROVENANCE BY THE SENTENCE (V-1, U-5). A block is from the published edition, or from the
+     template, only where every sentence of it is found there word for word (case, spacing and
+     quotation marks aside); one changed or new sentence flags it "unsourced, needs review",
+     counted at publish until someone clears it, and flagged again if it changes.
+191. REVIEW CAPACITIES ON THE TEAM PAGE (V-1). Besides its role, a person can be marked
+     Clinical reviewer, Data team or OCP developer on a pathway's Team page, by its lead or the
+     central team. A block's review state (needs developer, clinical or data-team review) is
+     set by the import from the comments that ask for it, or by a person; only someone with
+     that capacity clears a clinical or data-team state, any Reviewer a developer state.
+     Publishing is blocked while a clinical review is open.
+192. NO DRAFT UNTIL AN UPDATE STARTS (U-6; amends 166). A pathway with no update under way is
+     its published edition, read in /legacy, with no draft. "Start an update" (its lead or the
+     central team) runs the migration in the CMS against the template revision current then,
+     freezes the result as the update's baseline and opens the draft from it. Colorectal and
+     older people, already under way in Word, keep their drafts.
+193. DEFERRED, THE DRAFTERS' SENTENCE AS ITS REASON (V-2; within 187). A slot is filled,
+     "Nothing to add" (recorded, with who and when), deferred to the next review (with a
+     reason; it does not publish and the proof sheet lists it), or open. Colorectal's 13
+     "No content available – to be included at future review and update" are deferrals whose
+     reason is that sentence, word for word, by paragraph id in its correction list.
+194. CENTRAL MIGRATION RULES ARE KEPT IN THE CMS, BY PRINTED HEADING (U-4). The central team
+     records a rule once, with who decided, when and why, in its admin view; a rule names a
+     passage by the heading the editions print it under and applies to every edition that
+     prints it, the migration marking it "not migrated: rule". Seeded with the three the
+     marked-up PDFs record: "removed from all OCPs on advice from the CEO", "not to include as
+     this is population-based content", "covered by RRR OCP".
 - Process (owner, 2026-11-05): Cancer Australia responds to the implementation, not to a
   list of proposals.
 

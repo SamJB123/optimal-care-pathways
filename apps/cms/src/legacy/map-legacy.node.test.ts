@@ -83,9 +83,36 @@ describe.skipIf(!existsSync(join(appDir, modelPath)))(
 				expect(c).toBeDefined()
 				expect(s.pathwayOwnership).toBe(c?.pathwayOwnership)
 			}
-			// The edition's text is placed only where the template hands the section over.
-			for (const s of overCore)
-				if (s.layersJson?.inserts.length) expect(s.pathwayOwnership).toBe('owned')
+			// The edition's text is fed into the templated sections as amendments over core
+			// (decision 188): where the template hands a section over, it is the pathway's text
+			// in core's place; in shared core content every core block stands and the
+			// edition's follows, to place.
+			for (const s of overCore) {
+				if (!s.layersJson?.inserts.length) continue
+				if (s.pathwayOwnership === 'shared') {
+					expect(s.layersJson.omitted, s.address).toEqual([])
+					expect(s.layersJson.inserts[0]?.after, s.address).not.toBeNull()
+				}
+			}
+			// Every passage of the edition is in one state; what stands in the draft has its block,
+			// to place only in shared sections.
+			const byId = new Map(result.sections.map((s) => [s.id, s]))
+			expect(result.passages.length).toBeGreaterThan(1000)
+			for (const p of result.passages) {
+				expect(['placed', 'to-place', 'covered', 'rule']).toContain(p.state)
+				if (p.state === 'placed' || p.state === 'to-place') {
+					expect(p.blockId, p.text).toBeTruthy()
+					const at = byId.get(p.sectionId ?? '')
+					expect(at, p.text).toBeDefined()
+					if (p.state === 'to-place') expect(at?.pathwayOwnership).toBe('shared')
+				} else expect(p.sectionId).toBeNull()
+			}
+			// Breast's printed prevention list stands beside core's 1.1 Prevention.
+			const prevention = result.passages.find((p) =>
+				p.text.startsWith('avoiding or limiting alcohol'),
+			)
+			expect(prevention?.state).toBe('to-place')
+			expect(byId.get(prevention?.sectionId ?? '')?.address).toBe('1.1')
 			expect(new Set(result.sections.map((s) => s.address)).size).toBe(result.sections.length)
 			expect(new Set(result.sections.map((s) => s.id)).size).toBe(result.sections.length)
 			for (const s of result.sections)

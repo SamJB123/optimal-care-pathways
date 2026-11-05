@@ -512,13 +512,17 @@ export const listVersions = define({
 			.orderBy(desc(schema.versions.versionNo))
 		return {
 			document: summaryOf(ctx, v),
-			versions: rows.map((r) => ({
-				version: r.versionNo,
-				status: r.status,
-				label: r.label,
-				releaseNotes: r.releaseNotes,
-				publishedAt: iso(r.publishedAt),
-			})),
+			// An update's baseline (decision 192) is the team's working record, never a version
+			// readers are offered.
+			versions: rows
+				.flatMap((r) => (r.status === 'baseline' ? [] : [{ ...r, status: r.status }]))
+				.map((r) => ({
+					version: r.versionNo,
+					status: r.status,
+					label: r.label,
+					releaseNotes: r.releaseNotes,
+					publishedAt: iso(r.publishedAt),
+				})),
 		}
 	},
 })

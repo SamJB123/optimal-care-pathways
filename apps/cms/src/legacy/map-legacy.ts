@@ -31,9 +31,12 @@
 
 import { withAuthorYears } from '#/content/author-year.ts'
 import type { Layers } from '#/content/layers.ts'
+import { publishBody } from '#/content/publish.ts'
 import type { JsonNode } from '#/content/schema.ts'
 import type * as schema from '#/db/schema.ts'
 import type { SectionRow as CoreSectionRow, SeedResult } from '#/template/rows.ts'
+import { type MigrationRule, ruleFor, SEEDED_RULES, withoutSentences } from '#/update/rules.ts'
+import { blockSentences, Corpus, corpusEntries, textsOf } from '#/update/sentences.ts'
 import { addressSegment } from '../lib/outline.ts'
 import {
 	createBlockMapper,
@@ -61,6 +64,7 @@ export type ReferenceInsert = typeof schema.references.$inferInsert
 export type LegacyDocumentInsert = typeof schema.legacyDocuments.$inferInsert
 export type LegacySectionInsert = typeof schema.legacySections.$inferInsert
 export type OriginInsert = typeof schema.sectionOrigins.$inferInsert
+export type PassageInsert = typeof schema.migrationPassages.$inferInsert
 
 export interface LegacyImportInput {
 	model: ExtractedDocument
@@ -77,6 +81,9 @@ export interface LegacyImportInput {
 	/** The PDF's key in the files bucket, by its bytes (scripts/legacy-files.ts); its file
 	 *  name where none is given (a test that writes nothing). */
 	pdfKey?: string
+	/** The central migration rules (U-4): the central team's, where the CMS runs the
+	 *  migration; the recorded ones (update/rules.ts) otherwise. */
+	rules?: readonly MigrationRule[]
 }
 
 export type PlacementHow =
@@ -142,6 +149,8 @@ export interface LegacyImport {
 	legacyDocument: LegacyDocumentInsert
 	legacySections: LegacySectionInsert[]
 	origins: OriginInsert[]
+	/** Every passage of the printed edition, each in one state (decision 188). */
+	passages: PassageInsert[]
 	ledger: Ledger
 }
 
@@ -510,10 +519,8 @@ const CITED_NAME = String.raw`(?:\p{Lu}[\p{L}’'-]*|de|del|den|der|da|di|la|le|
 const CITATION_COMMA = new RegExp(String.raw`,\s*(?=${CITED_NAME}\s(?:19|20)\d\d)`, 'u')
 /** Two citations the print ran together with no separator ("Jaenke et al. 2021 Whop et al.
  *  2022"): a year, then a capitalised name and its year. */
-const CITATION_RUN_ON = new RegExp(
-	String.raw`(?<=(?:19|20)\d\d[a-z]?)\s+(?=\p{Lu}[\p{L}’'-]+(?:\s(?:\p{Lu}[\p{L}’'-]*|&|and|et al\.?))*\s(?:19|20)\d\d)`,
-	'u',
-)
+const CITATION_RUN_ON =
+	/(?<=(?:19|20)\d\d[a-z]?)\s+(?=\p{Lu}[\p{L}’'-]+(?:\s(?:\p{Lu}[\p{L}’'-]*|&|and|et al\.?))*\s(?:19|20)\d\d)/u
 /** Words a citation may open with that name no author: "adapted from Fizazi et al. 2015". */
 const CITATION_PREFIX =
 	/^(?:adapted\s+from|summarised\s+in|reviewed\s+in|see\s+table\s+\d+\s+in|from|see|e\.g\.|cf\.|source|in)\s*:?\s+/i
@@ -979,11 +986,14 @@ interface DraftSection {
 	pages: string[]
 }
 
-const headingNode = (text: string, level: number): JsonNode => ({
-	type: 'heading',
-	attrs: { level },
-	content: [{ type: 'text', text }],
-})
+/** Headings the migration writes over the passages it places under them (a printed
+ *  subsection merged into its parent's destination): the passages' heading, not one. */
+const SYNTHETIC = new WeakSet<JsonNode>()
+const headingNode = (text: string, level: number): JsonNode => {
+	const node: JsonNode = { type: 'heading', attrs: { level }, content: [{ type: 'text', text }] }
+	SYNTHETIC.add(node)
+	return node
+}
 
 /** The text of content nodes, blocks joined by newlines. */
 function textOfNodes(nodes: JsonNode[]): string {
@@ -1445,6 +1455,81 @@ export function mapLegacy(input: LegacyImportInput): LegacyImport {
 		return draft
 	}
 
+	// ---- the edition's passages, each in one state (decisions 188, 189, 194) ---------------
+	// A passage is a block of a printed section. Covered by core only where every sentence of
+	// it is core's word for word, the subject filled; left out where a central rule names it;
+	// else placed where the template hands the section to the pathway, or to place beside
+	// core's blocks in a shared section.
+	const rules = input.rules ?? SEEDED_RULES
+	const coreCorpus = new Corpus(
+		core.sections.flatMap((s) =>
+			corpusEntries(publishBody(s.bodyJson, pathway.subject, 'pathway')),
+		),
+	)
+	const printOrder = new Map(all.map((n, i) => [n.id, i]))
+	interface Passage {
+		node: JsonNode
+		legacy: LegacyNode
+		state: 'placed' | 'to-place' | 'covered' | 'rule'
+		draft: DraftSection | null
+		coreBlockId?: string | null
+		ruleId?: string
+		reason?: string
+	}
+	const passages: Passage[] = []
+	/** The nodes of a legacy section that go into `draft`: each passage sifted (its state
+	 *  recorded), a heading the migration wrote kept only over passages that stand. */
+	const sift = (draft: DraftSection, node: LegacyNode, nodes: JsonNode[]): JsonNode[] => {
+		const heading = titleOf(node.heading, node.number)
+		const out: JsonNode[] = []
+		for (const n of nodes) {
+			if (SYNTHETIC.has(n)) {
+				out.push(n)
+				continue
+			}
+			const text = textsOf(n).join(' ')
+			const effect = text ? ruleFor(rules, heading, text) : null
+			if (effect?.whole) {
+				passages.push({
+					node: n,
+					legacy: node,
+					state: 'rule',
+					draft: null,
+					ruleId: effect.rule.id,
+					reason: effect.rule.why,
+				})
+				continue
+			}
+			const kept = effect ? withoutSentences(n, effect.sentences) : n
+			const sentences = blockSentences(kept)
+			if (coreCorpus.holdsAll(sentences)) {
+				passages.push({
+					node: kept,
+					legacy: node,
+					state: 'covered',
+					draft: null,
+					coreBlockId: coreCorpus.blockOf(sentences[0] ?? ''),
+					reason: 'Every sentence of it is core’s, word for word (decision 189).',
+				})
+				continue
+			}
+			passages.push({
+				node: kept,
+				legacy: node,
+				state: draft.writable ? 'placed' : 'to-place',
+				draft,
+				...(effect
+					? {
+							ruleId: effect.rule.id,
+							reason: `Sentences left out under a central rule: ${effect.rule.why}`,
+						}
+					: {}),
+			})
+			out.push(kept)
+		}
+		return out.some((n) => !SYNTHETIC.has(n)) ? out : []
+	}
+
 	const origins: OriginInsert[] = []
 	const originsSeen = new Set<string>()
 	const recordOrigin = (draft: DraftSection, node: LegacyNode) => {
@@ -1484,8 +1569,8 @@ export function mapLegacy(input: LegacyImportInput): LegacyImport {
 	) => {
 		if (!draft.writable)
 			throw new Error(`cannot place text where the template's text stands: '${draft.row.address}'`)
-		const nodes = options.heading ? placed : titleEcho(draft, placed)
-		draft.contributions.push({ heading: options.heading ?? null, nodes })
+		const nodes = sift(draft, node, options.heading ? placed : titleEcho(draft, placed))
+		if (nodes.length > 0) draft.contributions.push({ heading: options.heading ?? null, nodes })
 		draft.pages.push(node.pages)
 		recordOrigin(draft, node)
 		ledger.placements.push({
@@ -1512,18 +1597,22 @@ export function mapLegacy(input: LegacyImportInput): LegacyImport {
 		})
 	}
 	/** Legacy text that belongs to a template section the template does not ask the pathway
-	 *  to write in: the draft carries the core text; the legacy text stays in the printed
-	 *  edition, joined to the section by its origin and listed in the ledger, for placing as
-	 *  the pathway's own beside the core text when its update reconciles the edition
-	 *  (decision 166). */
+	 *  to write in (shared core content): the draft carries the core text and the edition's
+	 *  after it, as the pathway's own blocks, to place (decision 188): the team keeps each,
+	 *  moves it, marks it covered by core or drops it in the reconciliation view (U-2). */
 	const diverge = (
 		draft: DraftSection,
 		node: LegacyNode,
-		_nodes: JsonNode[],
+		placed: JsonNode[],
 		options: { heading?: string | null; note?: string } = {},
 	) => {
 		if (draft.writable)
 			throw new Error(`cannot set aside text for '${draft.row.address}', which takes it`)
+		const nodes = sift(draft, node, placed)
+		if (nodes.length > 0) {
+			draft.contributions.push({ heading: options.heading ?? null, nodes })
+			draft.pages.push(node.pages)
+		}
 		recordOrigin(draft, node)
 		ledger.placements.push({
 			legacyKey: node.key,
@@ -1734,7 +1823,7 @@ export function mapLegacy(input: LegacyImportInput): LegacyImport {
 				return target
 			}
 			diverge(draft, node, own, {
-				note: `legacy text of the shared ${matched.printedNumber ?? matched.title}: the draft carries the core text; the legacy text stays in the printed edition, to place beside it`,
+				note: `legacy text of the shared ${matched.printedNumber ?? matched.title}: the draft carries the core text and the edition's after it, to place (decision 188)`,
 			})
 			return draft
 		}
@@ -2413,6 +2502,8 @@ export function mapLegacy(input: LegacyImportInput): LegacyImport {
 	// drafter sees and can restore, until the update reconciles the edition with core (U-2).
 	// A section the migration added holds the text itself. Placed blocks get ids made
 	// repeatably from where they land.
+	const passageOf = new Map(passages.map((p) => [p.node, p]))
+	const blockIdOf = new Map<Passage, string>()
 	const sections: SectionInsert[] = [...drafts.values()].map((d) => {
 		if (d.contributions.length === 0) return d.row
 		const placed = d.contributions.flatMap((c) =>
@@ -2421,8 +2512,29 @@ export function mapLegacy(input: LegacyImportInput): LegacyImport {
 		const mint = (place: number) =>
 			`blk_${id('block', `legacy:${pathway.pathwaySlug}:${d.row.address}:${place}`).replaceAll('-', '')}`
 		const body = mintBlockIds(bodyOf(placed), mint)
+		// Each passage's block, as minted where it landed.
+		placed.forEach((n, i) => {
+			const p = passageOf.get(n)
+			const minted = body.content?.[i]?.attrs?.blockId
+			if (p && typeof minted === 'string') blockIdOf.set(p, minted)
+		})
 		const sourcePages = [...new Set(d.pages)].join(', ')
 		if (!d.core) return { ...d.row, bodyJson: body, sourcePages }
+		// Shared core content (decision 188): core's blocks all stand, the edition's after
+		// them as the pathway's own, to place.
+		if (!d.writable) {
+			const coreTop = d.core.bodyJson?.content ?? []
+			const last = [...coreTop].reverse().find((n) => typeof n.attrs?.blockId === 'string')
+			const after = typeof last?.attrs?.blockId === 'string' ? last.attrs.blockId : null
+			const layers: Layers = {
+				omitted: [],
+				copies: [],
+				inserts: [
+					{ parent: null, after, nodes: body.content ?? [], base: { after, node: last ?? null } },
+				],
+			}
+			return { ...d.row, layersJson: layers, sourcePages }
+		}
 		const layers: Layers = {
 			omitted: (d.core.bodyJson?.content ?? []).flatMap((n) =>
 				n.type === 'box' && n.attrs?.kind === 'developer'
@@ -2438,6 +2550,28 @@ export function mapLegacy(input: LegacyImportInput): LegacyImport {
 		}
 		return { ...d.row, layersJson: layers, sourcePages }
 	})
+	// The passages as rows, in the edition's reading order (decision 188).
+	const passageRows: PassageInsert[] = passages
+		.map((p, k) => ({ p, k }))
+		.sort(
+			(a, b) =>
+				(printOrder.get(a.p.legacy.id) ?? 0) - (printOrder.get(b.p.legacy.id) ?? 0) || a.k - b.k,
+		)
+		.map(({ p }, i) => ({
+			id: id('passage', `legacy:${pathway.pathwaySlug}:${i}`),
+			documentId,
+			legacySectionId: p.legacy.id,
+			orderIndex: i,
+			page: p.legacy.page,
+			heading: p.legacy.heading,
+			text: textsOf(p.node).join(' ') || (p.node.type === 'image' ? 'A figure' : p.node.type),
+			state: p.state,
+			sectionId: p.draft?.row.id ?? null,
+			blockId: blockIdOf.get(p) ?? null,
+			coreBlockId: p.coreBlockId ?? null,
+			ruleId: p.ruleId ?? null,
+			reason: p.reason ?? null,
+		}))
 
 	// ---- versions ---------------------------------------------------------------------------
 	// One version: the draft, the migration of the edition into the current template. It is
@@ -2499,6 +2633,7 @@ export function mapLegacy(input: LegacyImportInput): LegacyImport {
 		legacyDocument,
 		legacySections,
 		origins,
+		passages: passageRows,
 		ledger,
 	}
 }
