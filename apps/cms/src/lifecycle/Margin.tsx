@@ -34,7 +34,6 @@ import {
 	createSignal,
 	For,
 	Loading,
-	onCleanup,
 	onSettled,
 	Show,
 	untrack,
@@ -242,6 +241,8 @@ function SectionMargin(props: { sectionId: string }) {
 			setSectionNotes(r.notes)
 			setDrift(r.drift)
 		})
+		// Leaving, the margin puts out any block it lit.
+		return () => lightBlock('', null)
 	})
 	const seen = (blockId: string) =>
 		run(async () => {
@@ -253,7 +254,6 @@ function SectionMargin(props: { sectionId: string }) {
 	/** The block a note governs, lit in the text while the note is pointed at. */
 	const light = (anchor: string | null) =>
 		lightBlock(sectionAnchor(untrack(() => s()?.address ?? '')), anchor)
-	onCleanup(() => lightBlock('', null))
 	const tick = (id: string, done: boolean) =>
 		run(async () => {
 			const next = await markNoteDone({

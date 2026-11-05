@@ -225,6 +225,14 @@
 	border-block-end: 1px solid var(--hair-strong);
 }
 
+/* Core changed under the pathway's copy, fill or insert here (decision 164). */
+.ocp-section-drift {
+	all: unset;
+	cursor: pointer;
+	color: var(--color-warning);
+	border-block-end: 1px solid color-mix(in oklab, var(--color-warning) 50%, transparent);
+}
+
 /* The section the margin is about: its mark lifts and a family rule runs under its heading. */
 .ocp-section[data-focused="true"] > .ocp-section-heading .ocp-section-mark {
 	scale: 1.35;

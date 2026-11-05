@@ -113,6 +113,17 @@ export function SectionView(props: { section: SectionWireRow; depth: number }) {
 							</span>
 						)}
 					</Show>
+					{/* Core changed under what this pathway did here (decision 164): the margin
+					    shows what core said and says now. */}
+					<Show when={(workspace.bodies.get(props.section.id)?.drift.length ?? 0) > 0}>
+						<button
+							type="button"
+							class="ocp-section-drift"
+							onClick={() => workspace.focus(props.section.id)}
+						>
+							Core changed
+						</button>
+					</Show>
 					<Show when={openComments() > 0}>
 						<button
 							type="button"

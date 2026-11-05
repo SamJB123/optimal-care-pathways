@@ -11,6 +11,7 @@
  * `forget`s the section, so the next view reads it afresh.
  */
 
+import { createSignal } from 'solid-js'
 import type { RestingBody } from '#/server/bodies.ts'
 import { sectionBody } from '#/server/documents.ts'
 
@@ -30,8 +31,18 @@ export interface RestingBodies {
 export function createRestingBodies(): RestingBodies {
 	const known = new Map<string, RestingBody>()
 	const pending = new Map<string, Promise<RestingBody>>()
+	// What is known moves (a part's bodies primed, one loaded or forgotten): a tracked read
+	// of `get` follows it, so a heading reading a section's drift (decision 164) shows it
+	// once the part's bodies arrive and drops it once it is seen. Reads that must not
+	// follow it (a first paint) read it untracked. The part page primes it as it renders,
+	// which is intended: hence `ownedWrite`.
+	const [revision, setRevision] = createSignal(0, { ownedWrite: true })
+	const moved = () => setRevision((n) => n + 1)
 	return {
-		get: (sectionId) => known.get(sectionId),
+		get: (sectionId) => {
+			revision()
+			return known.get(sectionId)
+		},
 		load(sectionId) {
 			const found = known.get(sectionId)
 			if (found) return Promise.resolve(found)
@@ -40,6 +51,7 @@ export function createRestingBodies(): RestingBodies {
 				loading = sectionBody({ data: { sectionId } }).then((body) => {
 					known.set(sectionId, body)
 					pending.delete(sectionId)
+					moved()
 					return body
 				})
 				pending.set(sectionId, loading)
@@ -52,10 +64,12 @@ export function createRestingBodies(): RestingBodies {
 				known.set(sectionId, body)
 				pending.delete(sectionId)
 			}
+			moved()
 		},
 		forget(sectionId) {
 			known.delete(sectionId)
 			pending.delete(sectionId)
+			moved()
 		},
 	}
 }
