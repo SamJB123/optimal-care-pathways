@@ -6,6 +6,7 @@
 
 import { createServerFn } from '@tanstack/solid-start'
 import { z } from 'zod'
+import { AUDIENCES } from '#/ingest/legends.ts'
 import { requireUser } from './env.ts'
 import * as lifecycle from './lifecycle.ts'
 import { lifecycleOf } from './lifecycle-env.ts'
@@ -109,6 +110,10 @@ export const addComment = createServerFn({ method: 'POST' })
 			body: z.string().trim().min(1).max(5000),
 			replyTo: z.string().min(1).max(64).nullable().optional(),
 			mentions: z.array(z.string().min(1).max(64)).max(20).optional(),
+			// The block it is about, the words selected there, and who it is for (V-6).
+			anchor: z.string().min(1).max(120).nullable().optional(),
+			quote: z.string().max(2000).nullable().optional(),
+			audiences: z.array(z.enum(AUDIENCES)).max(AUDIENCES.length).optional(),
 		}),
 	)
 	.handler(async ({ data, context }) =>

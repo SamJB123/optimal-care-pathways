@@ -273,6 +273,7 @@ function OwnedBody(props: { sectionId: string; scaffold: boolean }) {
 					register={workspace.editors.register}
 					onActive={() => workspace.editors.activate(id)}
 					onSlash={(caret) => openSlash(id, caret)}
+					onComment={(anchor) => workspace.setCommentOn({ sectionId: id, ...anchor })}
 				/>
 			)}
 		</Show>

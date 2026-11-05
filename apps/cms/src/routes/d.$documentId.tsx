@@ -59,6 +59,7 @@ import { Spine } from '#/lifecycle/Spine.tsx'
 import {
 	atLeast,
 	type ChangeEntry,
+	type CommentAnchor,
 	type DiffView,
 	DocumentContext,
 	type DocumentWorkspace,
@@ -123,6 +124,7 @@ function DocumentShell() {
 	const [contents, setContents] = createSignal(false)
 	const [raise, setRaise] = createSignal(0)
 	const [reviewScope, setReviewScope] = createSignal<ReviewScope>('changed')
+	const [commentOn, setCommentOn] = createSignal<CommentAnchor | null>(null)
 	const navigate = useNavigate()
 	// The child route's params: which part, if any, the stage is showing.
 	const childParams = useParams({ strict: false })
@@ -362,6 +364,16 @@ function DocumentShell() {
 		},
 		presence,
 		selfName: () => session().user?.name ?? 'You',
+		commentOn,
+		// Asked for from the text: the margin binds to the section (on a phone its drawer
+		// rises) and its composer takes the block.
+		setCommentOn: (anchor) => {
+			setCommentOn(anchor)
+			if (anchor) {
+				setPinned(anchor.sectionId)
+				setRaise((n) => n + 1)
+			}
+		},
 	}
 
 	// ---- the jump: this document's sections, its actions, and its words ----------------

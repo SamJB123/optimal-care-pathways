@@ -187,6 +187,49 @@ describe('shared core content and the pathway’s own (decision 186)', () => {
 		expect(forCore.find((s) => s.id === suggestion.id)?.pathway.diverged).toBe(true)
 	})
 
+	it('anchors a comment and a suggestion to a block, with the words and who it is for (V-6, L-2)', async () => {
+		const comment = await lc.addComment(lifecycle(), {
+			documentId: PATHWAY_ID,
+			sectionId: P_SHARED,
+			kind: 'comment',
+			body: 'Is two weeks right for bowel?',
+			anchor: 'blk_s1',
+			quote: 'two weeks',
+			audiences: ['cancer-australia'],
+			userId: `member@${PATHWAY_ORG}`,
+		})
+		expect(comment).toMatchObject({
+			anchor: 'blk_s1',
+			quote: 'two weeks',
+			audiences: ['cancer-australia'],
+		})
+		const suggestion = await lc.addComment(lifecycle(), {
+			documentId: PATHWAY_ID,
+			sectionId: P_SHARED,
+			kind: 'suggestion',
+			body: 'Name the referral pathway.',
+			anchor: 'blk_s2',
+			quote: 'family history',
+			userId: `member@${PATHWAY_ORG}`,
+		})
+		const forCore = await lc.suggestionsForCore(lifecycle(), CORE_ID, `admin@${CENTRAL}`)
+		expect(forCore.find((s) => s.id === suggestion.id)).toMatchObject({
+			anchor: 'blk_s2',
+			quote: 'family history',
+		})
+		// A block the section does not hold is refused, never stored as if it were.
+		await expect(
+			lc.addComment(lifecycle(), {
+				documentId: PATHWAY_ID,
+				sectionId: P_SHARED,
+				kind: 'comment',
+				body: 'x',
+				anchor: 'blk_k1',
+				userId: `member@${PATHWAY_ORG}`,
+			}),
+		).rejects.toThrow(/not in this section/)
+	})
+
 	it('returns to the shared version, dropping the pathway’s changes', async () => {
 		const reverted = await lc.revertSection(lifecycle(), {
 			sectionId: P_SHARED,

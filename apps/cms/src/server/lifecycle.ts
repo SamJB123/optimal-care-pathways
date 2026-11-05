@@ -29,6 +29,7 @@ import {
 	openItemsIn,
 	sectionLabels,
 	timeframeRows,
+	walkNodes,
 } from '#/content/derived.ts'
 import { type AnnotatedBody, annotateChanges, bodyHash } from '#/content/diff.ts'
 import {
@@ -52,12 +53,14 @@ import { type JsonNode, withoutIdentity } from '#/content/schema.ts'
 import type { Db } from '#/db/index.ts'
 import { inGroups, schema } from '#/db/index.ts'
 import type { ReviewChange } from '#/db/schema.ts'
+import type { Audience } from '#/ingest/legends.ts'
 import { publishDocumentRows, publishSectionRows } from '#/lib/live-publish.ts'
 import { outlineOrder } from '#/lib/outline.ts'
 import type { PrintedEdition } from '#/lib/printed-edition.ts'
 import { OCP_NAMESPACE, ROLE_LADDER, type Role } from '#/lib/roles.ts'
 import { documentRoomName } from '#/rooms/document-room.ts'
 import { documentRole, type MembershipAuth } from './access.ts'
+import { restingBodiesOf } from './bodies.ts'
 import { printedEditionOf } from './printed-editions.ts'
 import { indexPublishedVersion } from './search-index.ts'
 
@@ -1380,19 +1383,19 @@ export async function addComment(
 		replyTo?: string | null
 		/** People the comment names with @: each is emailed, if they may read the document. */
 		mentions?: string[]
+		/** The block it is about, by id (V-6); null or absent for the whole section. */
+		anchor?: string | null
+		/** The words the writer selected in that block. */
+		quote?: string | null
+		/** Who it is for (V-6), in the legends' own terms (decision 182). */
+		audiences?: Audience[]
 	},
 ): Promise<CommentRow> {
 	const document = await documentOf(lc, input.documentId)
 	await requireRole(lc, input.userId, document, 'member', 'comment')
 	const section = (
 		await lc.d
-			.select({
-				ownership: schema.sections.ownership,
-				documentId: schema.sections.documentId,
-				address: schema.sections.address,
-				printedNumber: schema.sections.printedNumber,
-				title: schema.sections.title,
-			})
+			.select()
 			.from(schema.sections)
 			.where(eq(schema.sections.id, input.sectionId))
 			.limit(1)
@@ -1400,6 +1403,19 @@ export async function addComment(
 	if (!section || section.documentId !== document.id) return refuse('Section not found.')
 	if (input.kind === 'suggestion' && section.ownership !== 'shared')
 		refuse('A suggestion is for a shared section; comment on an owned one instead.')
+	// The block it names must be one of the section's as it reads now (its own, or core's with
+	// this pathway's layers over it).
+	const anchor = input.replyTo ? null : (input.anchor ?? null)
+	if (anchor) {
+		const resting = (await restingBodiesOf(lc.d, [section]))[section.id]
+		const ids = new Set<string>()
+		for (const body of [resting?.body, resting?.core])
+			if (body)
+				walkNodes(body, (n) => {
+					if (typeof n.attrs?.blockId === 'string') ids.add(n.attrs.blockId)
+				})
+		if (!ids.has(anchor)) refuse('That block is not in this section any more.')
+	}
 	if (input.replyTo) {
 		const parent = (
 			await lc.d
@@ -1425,6 +1441,9 @@ export async function addComment(
 			body,
 			authorId: input.userId,
 			authorName: actor?.name ?? input.userId,
+			anchor,
+			quote: anchor ? input.quote?.trim() || null : null,
+			audiences: input.audiences && input.audiences.length > 0 ? input.audiences : null,
 		})
 		.returning()
 	const row = inserted[0]
@@ -1581,6 +1600,9 @@ export async function replyToSuggestion(
 export interface SuggestionWire {
 	id: string
 	body: string
+	/** The words of core's it is about, when it was made on a block (L-2). */
+	quote: string | null
+	anchor: string | null
 	authorName: string
 	createdAt: number
 	resolvedAt: number | null
@@ -1633,6 +1655,8 @@ export async function suggestionsForCore(
 	return rows.map((r) => ({
 		id: r.comment.id,
 		body: r.comment.body,
+		quote: r.comment.quote,
+		anchor: r.comment.anchor,
 		authorName: r.comment.authorName,
 		createdAt: r.comment.createdAt.getTime(),
 		resolvedAt: r.comment.resolvedAt?.getTime() ?? null,

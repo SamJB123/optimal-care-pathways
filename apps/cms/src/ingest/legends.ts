@@ -7,15 +7,11 @@
 
 import type { DocxComment } from './docx-comments.ts'
 
-/** Who a comment is for, in the legends' own terms. */
-export type Audience = 'digitisation' | 'cancer-australia' | 'developer' | 'template'
+/** Who a comment is for, in the legends' own terms: what an imported comment's colour says,
+ *  and what a comment written in the CMS names (V-6). */
+export const AUDIENCES = ['digitisation', 'cancer-australia', 'developer', 'template'] as const
 
-export const AUDIENCES: readonly Audience[] = [
-	'digitisation',
-	'cancer-australia',
-	'developer',
-	'template',
-]
+export type Audience = (typeof AUDIENCES)[number]
 
 export interface Legend {
 	/** Lines the legend comment must contain, as written (whitespace aside). */

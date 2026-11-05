@@ -9,8 +9,17 @@
 
 import { Button, Field, TextArea, ToolPanelActions } from '@aicolab/ui-solid'
 import { Link } from '@tanstack/solid-router'
-import { createMemo, createSignal, createUniqueId, For, onSettled, Show, untrack } from 'solid-js'
-import type { Audience } from '#/ingest/legends.ts'
+import {
+	createEffect,
+	createMemo,
+	createSignal,
+	createUniqueId,
+	For,
+	onSettled,
+	Show,
+	untrack,
+} from 'solid-js'
+import { AUDIENCES, type Audience } from '#/ingest/legends.ts'
 import { shortDate } from '#/lib/labels.ts'
 import { workspaceLink } from '#/lib/links.ts'
 import type { SuggestionWire } from '#/server/lifecycle.ts'
@@ -21,6 +30,7 @@ import {
 	resolveComment,
 } from '#/server/lifecycle-fns.ts'
 import { mentionable } from '#/server/workspace-fns.ts'
+import type { CommentAnchor } from './workspace.ts'
 import './thread.css'
 
 interface Person {
@@ -50,21 +60,35 @@ export function Composer(props: {
 	busy: boolean
 	/** The document whose people "@" offers; none, no mentions. */
 	documentId?: string
-	onSubmit: (body: string, mentions: string[]) => void
+	onSubmit: (body: string, mentions: string[], audiences: Audience[]) => void
 	/** A second way to send, beside the first ("Reply and resolve"). */
 	also?: { action: string; onSubmit: (body: string, mentions: string[]) => void }
+	/** The block it is about (V-6): its words, or the words selected in it, with the way back
+	 *  to the whole section. Null: the section. */
+	about?: { words: string; quote: string | null } | null
+	onClearAbout?: () => void
+	/** Offer who it is for (V-6). */
+	audiences?: boolean
 }) {
 	let area: HTMLTextAreaElement | undefined
 	const listId = `ocp-mentions-${createUniqueId()}`
 	const [everyone, setEveryone] = createSignal<Person[]>([])
 	const [query, setQuery] = createSignal<string | null>(null)
 	const [active, setActive] = createSignal(0)
+	const [forWhom, setForWhom] = createSignal<ReadonlySet<Audience>>(new Set())
 	// Name → person, for everyone picked from the list; sent only if the name is still there.
 	const [named, setNamed] = createSignal<ReadonlyMap<string, string>>(new Map())
 	onSettled(() => {
 		const documentId = untrack(() => props.documentId)
 		if (documentId) void peopleOf(documentId).then(setEveryone, () => setEveryone([]))
 	})
+	// Asked for from the text (Comment, Suggest): the writer's caret goes here.
+	createEffect(
+		() => props.about,
+		(about) => {
+			if (about) area?.focus()
+		},
+	)
 	const matches = createMemo(() => {
 		const q = query()
 		if (q === null) return []
@@ -89,15 +113,20 @@ export function Composer(props: {
 		setNamed((m) => new Map(m).set(person.name, person.userId))
 		setQuery(null)
 	}
-	const send = (submit: (body: string, mentions: string[]) => void) => {
+	const send = (submit: (body: string, mentions: string[], audiences: Audience[]) => void) => {
 		const text = area?.value.trim() ?? ''
 		if (!text) return
 		const mentions = [...named()]
 			.filter(([name]) => text.includes(`@${name}`))
 			.map(([, userId]) => userId)
-		submit(text, mentions)
+		submit(
+			text,
+			mentions,
+			AUDIENCES.filter((a) => forWhom().has(a)),
+		)
 		if (area) area.value = ''
 		setNamed(new Map())
+		setForWhom(new Set<Audience>())
 		setQuery(null)
 	}
 	const option = (i: number) => `${listId}-${i}`
@@ -109,6 +138,19 @@ export function Composer(props: {
 				send(props.onSubmit)
 			}}
 		>
+			<Show when={props.about}>
+				{(about) => (
+					<p class="ocp-composer-about">
+						<span class="ocp-muted">On </span>“{about().quote ?? about().words}”
+						<Show when={props.onClearAbout}>
+							{' '}
+							<button type="button" class="ocp-link-button" onClick={() => props.onClearAbout?.()}>
+								The whole section instead
+							</button>
+						</Show>
+					</p>
+				)}
+			</Show>
 			<Field
 				label={props.label}
 				hint={
@@ -172,6 +214,31 @@ export function Composer(props: {
 					</For>
 				</div>
 			</Show>
+			<Show when={props.audiences}>
+				<fieldset class="ocp-composer-audiences">
+					<legend>For (optional)</legend>
+					<For each={AUDIENCES}>
+						{(audience) => (
+							<label>
+								<input
+									type="checkbox"
+									checked={forWhom().has(audience)}
+									onChange={(e) => {
+										const on = e.currentTarget.checked
+										setForWhom((was) => {
+											const next = new Set(was)
+											if (on) next.add(audience)
+											else next.delete(audience)
+											return next
+										})
+									}}
+								/>
+								<span>{AUDIENCE_WORDS[audience]}</span>
+							</label>
+						)}
+					</For>
+				</fieldset>
+			</Show>
 			<ToolPanelActions>
 				<Button type="submit" variant="solid" disabled={props.busy}>
 					{props.action}
@@ -211,6 +278,10 @@ export function CommentThread(props: {
 	onChanged: () => Promise<void>
 	/** Light the block a comment is anchored to while it is pointed at (V-6). */
 	onLight?: (blockId: string | null) => void
+	/** The block a new comment is about, asked for from the text (V-6); null for the section. */
+	about?: CommentAnchor | null
+	/** The comment about it was sent, or the writer chose the whole section instead. */
+	onAboutDone?: () => void
 }) {
 	const [replying, setReplying] = createSignal<string | null>(null)
 	const [busy, setBusy] = createSignal(false)
@@ -347,18 +418,26 @@ export function CommentThread(props: {
 					action="Add the comment"
 					busy={busy()}
 					documentId={props.documentId}
-					onSubmit={(body, mentions) =>
-						run(() =>
-							addComment({
+					about={props.about ?? null}
+					onClearAbout={props.onAboutDone}
+					audiences
+					onSubmit={(body, mentions, audiences) =>
+						run(async () => {
+							const about = untrack(() => props.about ?? null)
+							await addComment({
 								data: {
 									documentId: props.documentId,
 									sectionId: props.sectionId,
 									kind: 'comment',
 									body,
 									mentions,
+									anchor: about?.blockId ?? null,
+									quote: about?.quote ?? null,
+									audiences,
 								},
-							}),
-						)
+							})
+							props.onAboutDone?.()
+						})
 					}
 				/>
 			</Show>
@@ -399,9 +478,10 @@ export function SuggestionCard(props: {
 					<span class="ocp-comment-kind">Resolved</span>
 				</Show>
 			</header>
+			<Show when={s().quote}>{(quote) => <p class="ocp-comment-quote">“{quote()}”</p>}</Show>
 			<p>{s().body}</p>
 			<Show when={s().pathway.diverged}>
-				<p class="ocp-muted">The pathway has since taken its own copy of this section.</p>
+				<p class="ocp-muted">The pathway holds its own copy of some or all of this section.</p>
 			</Show>
 			<Show when={s().replies.length > 0}>
 				<div class="ocp-replies">

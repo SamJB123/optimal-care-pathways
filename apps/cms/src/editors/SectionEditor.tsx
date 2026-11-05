@@ -97,6 +97,14 @@ export default function SectionEditor(props: {
 	/** '/' on an empty line: open the Insert menu at the caret, whose box is read afresh
 	 *  whenever it is asked for (the page can scroll while the menu is open). */
 	onSlash: (caret: () => DOMRect) => void
+	/** Comment, or suggest a change to core, on the block at the caret (V-6, L-2): the margin
+	 *  takes the block and the selected words. */
+	onComment: (anchor: {
+		kind: 'comment' | 'suggestion'
+		blockId: string | null
+		quote: string | null
+		words: string
+	}) => void
 }) {
 	// The slot upstream is keyed by (section, handle, room): a different section is a
 	// different mount, so these are constants of this instance, read once and untracked
@@ -164,9 +172,45 @@ export default function SectionEditor(props: {
 					props.onSlash(caretRect)
 					return true
 				},
+				// Comment on the block at the caret, or suggest a change to core on it (L-2: from
+				// the keyboard as from the toolbar).
+				'Mod-Alt-m': () => {
+					commentHere('comment')
+					return true
+				},
+				'Mod-Alt-s': () => {
+					if (!core || !suggestable()) return false
+					commentHere('suggestion')
+					return true
+				},
 			}),
 		),
 	})
+
+	/** The block at the caret, by id, its words, and the words selected (V-6). */
+	const caretAnchor = (): { blockId: string | null; quote: string | null; words: string } => {
+		const { $from, from, to, empty } = editor.view.state.selection
+		let blockId: string | null = null
+		let words = ''
+		for (let depth = $from.depth; depth > 0; depth--) {
+			const node = $from.node(depth)
+			if (typeof node.attrs.blockId !== 'string') continue
+			blockId = node.attrs.blockId
+			words = node.textContent.replace(/\s+/g, ' ').trim().slice(0, 160)
+			break
+		}
+		const selected = empty
+			? ''
+			: editor.view.state.doc.textBetween(from, to, ' ').replace(/\s+/g, ' ').trim()
+		return { blockId, quote: selected ? selected.slice(0, 500) : null, words }
+	}
+	const commentHere = (kind: 'comment' | 'suggestion') =>
+		props.onComment({ kind, ...caretAnchor() })
+	/** A block of core's (shared, copied or filled) is one a suggestion to core can be about. */
+	const suggestable = (): boolean => {
+		const t = moveTarget(editor.view.state)
+		return t !== null && t.layer !== null
+	}
 
 	const caretRect = (): DOMRect => {
 		const at = editor.view.coordsAtPos(editor.view.state.selection.from)
@@ -307,7 +351,14 @@ export default function SectionEditor(props: {
 			const t = isLayered(editor.view.state.doc) ? target() : null
 			return { active: false, disabled: !t || !applies(t) }
 		})
-	const LAYER_MOVES = new Set(['leave-out', 'restore', 'own-copy', 'back-to-core', 'add-after'])
+	const LAYER_MOVES = new Set([
+		'leave-out',
+		'restore',
+		'own-copy',
+		'back-to-core',
+		'add-after',
+		'suggest',
+	])
 	const layerMoves: readonly ToolbarContribution[] = [
 		layerMove(
 			'leave-out',
@@ -346,9 +397,32 @@ export default function SectionEditor(props: {
 		),
 	]
 
+	// Comment on a block, and suggest a change to core on one of core's (L-2, V-6): what the
+	// margin's composer is about. Suggest stays on an own copy, as decision 162 asks.
+	const talk: readonly ToolbarContribution[] = [
+		defineToolbarContribution(
+			{
+				id: 'comment',
+				label: 'Comment',
+				title: 'Comment on this block, or on the words selected (⌘⌥M)',
+				run: () => commentHere('comment'),
+			},
+			() => ({ active: false, disabled: false }),
+		),
+		defineToolbarContribution(
+			{
+				id: 'suggest',
+				label: 'Suggest',
+				title: 'Suggest a change to core’s words here, to the central team (⌘⌥S)',
+				run: () => commentHere('suggestion'),
+			},
+			() => ({ active: false, disabled: !core || !suggestable() }),
+		),
+	]
+
 	const ui = createEditorUi({
 		updates,
-		toolbar: [...toolbar, ...layerMoves],
+		toolbar: [...toolbar, ...layerMoves, ...talk],
 		isMounted: () => editorMounted,
 		canUndo: () => undoManager.canUndo(),
 		canRedo: () => undoManager.canRedo(),

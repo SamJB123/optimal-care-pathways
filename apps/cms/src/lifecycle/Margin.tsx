@@ -71,6 +71,7 @@ import { type MarginNote, marginNotesOf } from './guidance.ts'
 import { CommentThread, Composer, SuggestionCard } from './Thread.tsx'
 import {
 	atLeast,
+	type CommentAnchor,
 	DocumentContext,
 	layerWords,
 	MARK_GLYPH,
@@ -245,6 +246,28 @@ function SectionMargin(props: { sectionId: string }) {
 			workspace.bodies.forget(props.sectionId)
 		})
 	const notes = createMemo(() => marginNotesOf(sectionNotes()))
+	/** The block a comment or suggestion asked for from the text is about, when it is in this
+	 *  section (V-6, L-2). */
+	const aboutHere = (kind: CommentAnchor['kind']): CommentAnchor | null => {
+		const on = workspace.commentOn()
+		return on && on.sectionId === props.sectionId && on.kind === kind ? on : null
+	}
+	const suggest = (body: string) =>
+		run(async () => {
+			const about = untrack(() => aboutHere('suggestion'))
+			await addComment({
+				data: {
+					documentId: workspace.documentId,
+					sectionId: props.sectionId,
+					kind: 'suggestion',
+					body,
+					anchor: about?.blockId ?? null,
+					quote: about?.quote ?? null,
+				},
+			})
+			workspace.setCommentOn(null)
+			await workspace.refreshComments()
+		})
 	/** The block a note governs, lit in the text while the note is pointed at. */
 	const light = (anchor: string | null) =>
 		lightBlock(sectionAnchor(untrack(() => s()?.address ?? '')), anchor)
@@ -502,6 +525,17 @@ function SectionMargin(props: { sectionId: string }) {
 								template wrote here is a starting point, and every word you change is this pathway’s
 								own. Its notes are above; the toolbar leaves a block out or adds one after it.
 							</p>
+							{/* A change to the template's own words here, suggested from the text (L-2). */}
+							<Show when={aboutHere('suggestion')}>
+								<Composer
+									label="Suggest a change to the template"
+									action="Send the suggestion"
+									busy={busy()}
+									about={aboutHere('suggestion')}
+									onClearAbout={() => workspace.setCommentOn(null)}
+									onSubmit={(text) => suggest(text)}
+								/>
+							</Show>
 							<Show when={row().layers}>
 								<Confirming
 									label="Start again from the template’s words"
@@ -542,19 +576,9 @@ function SectionMargin(props: { sectionId: string }) {
 								label="Suggest a change"
 								action="Send the suggestion"
 								busy={busy()}
-								onSubmit={(text) =>
-									run(async () => {
-										await addComment({
-											data: {
-												documentId: workspace.documentId,
-												sectionId: row().id,
-												kind: 'suggestion',
-												body: text,
-											},
-										})
-										await workspace.refreshComments()
-									})
-								}
+								about={aboutHere('suggestion')}
+								onClearAbout={() => workspace.setCommentOn(null)}
+								onSubmit={(text) => suggest(text)}
 								// A suggestion goes to the central team as a whole: it names no one.
 							/>
 							<Confirming
@@ -646,6 +670,8 @@ function SectionMargin(props: { sectionId: string }) {
 							canWrite={canEdit()}
 							onChanged={workspace.refreshComments}
 							onLight={light}
+							about={aboutHere('comment')}
+							onAboutDone={() => workspace.setCommentOn(null)}
 						/>
 					</ToolPanelSection>
 

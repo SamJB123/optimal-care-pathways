@@ -64,6 +64,20 @@ export interface EditorControl {
 	tableAction(action: TableAction): void
 }
 
+/** What a comment or suggestion being written is about (V-6, L-2): one block of a section,
+ *  by id, with the words selected when it was asked for (or the block's own words, shown),
+ *  or the whole section when `blockId` is null. The margin's composer takes it. */
+export interface CommentAnchor {
+	sectionId: string
+	kind: 'comment' | 'suggestion'
+	blockId: string | null
+	/** The words the writer had selected: kept with the comment, as an imported one keeps
+	 *  the words its Word range covered. */
+	quote: string | null
+	/** The block's words, to say in the margin what the comment is on. */
+	words: string
+}
+
 /** One change since the published version, placed in the document. */
 export interface ChangeEntry {
 	change: SectionChange
@@ -149,6 +163,10 @@ export interface DocumentWorkspace {
 	presence: () => PresenceEntry[]
 	/** The reader's own name, for "Done · name · date". */
 	selfName: () => string
+	/** A comment or suggestion asked for from the text (the toolbar's Comment and Suggest):
+	 *  the margin opens on its section with the composer on that block. */
+	commentOn: () => CommentAnchor | null
+	setCommentOn: (anchor: CommentAnchor | null) => void
 }
 
 /** Default-less: the context IS the provider, and reading it outside one throws. */
