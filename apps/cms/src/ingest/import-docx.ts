@@ -4,11 +4,13 @@
  * work in it, and it keeps the template's Word paragraph ids. So:
  *
  *   - IDENTITY BY PROVENANCE (175). The redraft is read and mapped exactly as a template is,
- *     its blocks minted in a namespace of their own; then every block whose Word source is
- *     a core block's source takes that core block's id. Whatever kept no template id is the
- *     pathway's own.
- *   - SECTIONS. A redraft section is core's section with the same heading paragraph (else
- *     the same address). Each becomes core's section with the pathway's layers over it
+ *     with the template's corrections (leftovers.ts) and its own (corrections.ts), its
+ *     blocks minted in a namespace of their own; then every block whose Word source is a
+ *     core block's source (a container: the Word id it begins with) takes that core block's
+ *     id. Whatever kept no template id is the pathway's own. Nothing is matched by position
+ *     or by its words.
+ *   - SECTIONS. A redraft section is core's section with the same heading paragraph, or the
+ *     one its corrections name. Each becomes core's section with the pathway's layers over it
  *     (`layersFromFull`): the same words (the subject filled) are references, changed words
  *     a copy or a fill, new blocks inserts, core blocks the redraft dropped omissions. A
  *     template section the redraft dropped is hidden, flagged to confirm; a section the
@@ -35,6 +37,7 @@ import { type MappedTemplate, mapTemplate } from '#/template/extract/map-to-cont
 import type { ExtractedDocument } from '#/template/extract/model.ts'
 import type { SectionRow as CoreSectionRow } from '#/template/rows.ts'
 import type { TemplateInfo } from '#/template/templates.ts'
+import { redraftCorrections } from './corrections.ts'
 import type { DocxComment } from './docx-comments.ts'
 import { type Audience, audiencesOf, LEGENDS, legendComment } from './legends.ts'
 
@@ -77,7 +80,23 @@ export interface DocxImportReport {
 		anchoredToBlock: number
 		anchoredToSection: number
 	}
-	commentReferences: { matched: number; cited: number; onCoreText: number; unmatched: number }
+	commentReferences: {
+		/** Uncoloured comments whose words are a published reference's. */
+		matched: number
+		/** Uncoloured comments decided in corrections.ts, notes among them. */
+		listed: number
+		notes: number
+		/** References the comments give that the published edition does not have. */
+		added: number
+		/** Citations placed, and those placed in a block whose other words are core's. */
+		cited: number
+		citedOnCoreText: number
+		/** Comments whose citation stands at its block's end: the block's words before the
+		 *  range end are not the Word paragraph's. */
+		atBlockEnd: string[]
+		/** Reference comments anchored in a paragraph that became no block. */
+		unplaced: string[]
+	}
 }
 
 export interface DocxImport {
@@ -86,6 +105,9 @@ export interface DocxImport {
 	comments: CommentInsert[]
 	origins: LegacyImport['origins']
 	report: DocxImportReport
+	/** Each imported section's whole body as the redraft has it, by section id, before it
+	 *  is layered over core: what its reading must hold, word for word. */
+	full: Map<string, JsonNode>
 }
 
 const idOf = (node: JsonNode): string | null =>
@@ -101,6 +123,32 @@ const citationKey = (text: string): string =>
 		.replace(/[“”]/g, '"')
 		.replace(/\s+/g, ' ')
 		.trim()
+
+/** Inline content with a node inserted after the first `offset` characters of its text
+ *  (a text node split there, its marks on both halves). */
+function insertedAt(content: JsonNode[], offset: number, node: JsonNode): JsonNode[] {
+	const out: JsonNode[] = []
+	let seen = 0
+	let done = false
+	for (const n of content) {
+		const length = n.type === 'text' ? (n.text ?? '').length : 0
+		if (!done && seen + length > offset && n.type === 'text') {
+			const cut = offset - seen
+			const text = n.text ?? ''
+			if (cut > 0) out.push({ ...n, text: text.slice(0, cut) })
+			out.push(node)
+			out.push({ ...n, text: text.slice(cut) })
+			done = true
+		} else if (!done && seen + length === offset && length > 0) {
+			out.push(n)
+			out.push(node)
+			done = true
+		} else out.push(n)
+		seen += length
+	}
+	if (!done) out.push(node)
+	return out
+}
 
 /** A node with every citation's reference renamed. */
 function renamedCitations(node: JsonNode, rename: ReadonlyMap<string, string>): JsonNode {
@@ -146,19 +194,34 @@ interface CoreBlock {
  *  the same one. */
 const firstOf = (source: string | null): string | null => source?.split(' ')[0] ?? null
 
+/** The Word id a container begins with: its own source's first, or, for a container Word
+ *  gives no paragraph of its own (a list, an item), the first id its first child begins
+ *  with. Keyed with the container's type, so a list and the box it opens are told apart. */
+function leadKey(node: JsonNode): string | null {
+	if (!node.content || contentSchema.nodes[node.type]?.isTextblock) return null
+	const lead = (n: JsonNode): string | null => {
+		const own = firstOf(sourceOf(n))
+		if (own) return own
+		const first = n.content?.[0]
+		return first && first.type !== 'text' ? lead(first) : null
+	}
+	const id = lead(node)
+	return id ? `first:${node.type}:${id}` : null
+}
+
 /** A node whose blocks take core's ids where their Word source is a core block's (for a
- *  container, the Word id it begins with). A row that takes a core row's id gives its cells
- *  that row's cells' ids, in order: a row's cells are fixed structure, and Word gives them no
- *  ids of their own. */
+ *  container, the Word id it begins with: decision 175, never its position). A row that
+ *  takes a core row's id gives its cells that row's cells' ids, in order: a row's cells are
+ *  fixed structure, and Word gives them no ids of their own. */
 function reidentified(
 	node: JsonNode,
 	coreBySource: ReadonlyMap<string, CoreBlock>,
 	used: Set<string>,
 ): JsonNode {
 	const source = sourceOf(node)
-	const core = source
-		? (coreBySource.get(source) ?? coreBySource.get(`first:${firstOf(source)}`))
-		: undefined
+	const key = leadKey(node)
+	const core =
+		(source ? coreBySource.get(source) : undefined) ?? (key ? coreBySource.get(key) : undefined)
 	const take = core && core.type === node.type && !used.has(core.id)
 	if (take) used.add(core.id)
 	const out = take ? { ...node, attrs: { ...node.attrs, blockId: core.id } } : node
@@ -172,68 +235,28 @@ function reidentified(
 			used.add(cellId)
 			placed = { ...child, attrs: { ...child.attrs, blockId: cellId } }
 		}
+		// A timeframe has one care point, its first child (the schema's `carePoint block+`):
+		// the care point of a timeframe that is core's by provenance stands in core's care
+		// point's place, whatever paragraph Word wrote it in ("Timeframe for surgery" in the
+		// "Timeframe for [treatment modality]" slot).
+		const coreCarePoint =
+			take && node.type === 'timeframe' && i === 0 ? core.node.content?.[0] : undefined
+		const carePointId = coreCarePoint?.type === 'carePoint' ? idOf(coreCarePoint) : null
+		if (
+			carePointId &&
+			child.type === 'carePoint' &&
+			!used.has(carePointId) &&
+			coreBySource.get(sourceOf(child) ?? '')?.id !== carePointId
+		) {
+			const own = coreBySource.get(sourceOf(child) ?? '')
+			if (own?.type !== 'carePoint') {
+				used.add(carePointId)
+				placed = { ...placed, attrs: { ...placed.attrs, blockId: carePointId } }
+			}
+		}
 		return reidentified(placed, coreBySource, used)
 	})
 	return { ...out, content }
-}
-
-/**
- * Where an id was lost, the diff decides (decision 165). Inside a container the redraft
- * kept, each run of its blocks that hold no core id is aligned with the run of core's blocks
- * the redraft no longer has between the same two kept neighbours. They pair in order while
- * their kinds agree, the redraft block taking the core block's id; its words then read as
- * core's or as the pathway's copy. A care point Word gave no id is paired this way with its
- * timeframe's.
- */
-function paired(
-	node: JsonNode,
-	coreById: ReadonlyMap<string, JsonNode>,
-	used: Set<string>,
-	/** The core node this one stands for, when its id cannot say (a section's top level). */
-	counterpart?: JsonNode,
-): JsonNode {
-	if (!node.content) return node
-	const id = idOf(node)
-	const core = counterpart ?? (id ? coreById.get(id) : undefined)
-	let content = node.content
-	if (core?.content && !contentSchema.nodes[node.type]?.isTextblock) {
-		const kept = new Set(content.flatMap((c) => (idOf(c) ? [idOf(c) as string] : [])))
-		const coreChildren = core.content
-		const out: JsonNode[] = []
-		let coreAt = 0
-		let run: JsonNode[] = []
-		const flush = (until: number) => {
-			const missing = coreChildren.slice(coreAt, until).filter((c) => {
-				const cid = idOf(c)
-				return cid && !kept.has(cid) && !used.has(cid)
-			})
-			let m = 0
-			for (const r of run) {
-				const target = missing[m]
-				const tid = target ? idOf(target) : null
-				if (target && tid && target.type === r.type && !coreById.has(idOf(r) ?? '')) {
-					used.add(tid)
-					out.push({ ...r, attrs: { ...r.attrs, blockId: tid } })
-					m++
-				} else out.push(r)
-			}
-			run = []
-		}
-		for (const child of content) {
-			const cid = idOf(child)
-			const coreIndex = cid ? coreChildren.findIndex((c) => idOf(c) === cid) : -1
-			if (coreIndex < 0) {
-				run.push(child)
-				continue
-			}
-			flush(coreIndex)
-			out.push(child)
-			coreAt = coreIndex + 1
-		}
-		flush(coreChildren.length)
-		content = out
-	}
-	return { ...node, content: content.map((c) => paired(c, coreById, used)) }
 }
 
 const slugify = (text: string): string =>
@@ -257,6 +280,8 @@ export function importDocx(input: DocxImportInput): DocxImport {
 		template: input.template,
 		orgId: draft.document.orgId,
 		id: importId,
+		// Its instructions are the template's, in the template's colour (176 addendum).
+		instruction: core.instruction,
 		...(input.hyperlinks ? { hyperlinks: input.hyperlinks } : {}),
 	})
 
@@ -278,47 +303,43 @@ export function importDocx(input: DocxImportInput): DocxImport {
 			const source = sourceOf(n)
 			const blockId = idOf(n)
 			if (blockId) coreById.set(blockId, n)
-			if (!source || !blockId) return
+			if (!blockId) return
 			const block = { id: blockId, type: n.type, node: n }
-			if (!coreBySource.has(source)) coreBySource.set(source, block)
+			if (source && !coreBySource.has(source)) coreBySource.set(source, block)
 			// A container is also found by the Word id it begins with.
-			if (n.content && !contentSchema.nodes[n.type]?.isTextblock) {
-				const key = `first:${firstOf(source)}`
-				if (!coreBySource.has(key)) coreBySource.set(key, block)
-			}
+			const key = leadKey(n)
+			if (key && !coreBySource.has(key)) coreBySource.set(key, block)
 		})
 	// ---- sections: the redraft's matched to core's --------------------------------------
 	const coreBySectionSource = new Map(
 		core.sections.flatMap((s) => (s.source ? [[s.source, s] as const] : [])),
 	)
-	const coreByAddress = new Map(core.sections.map((s) => [s.address, s]))
+	// By the heading's Word id only, or by the redraft's corrections where it replaced the
+	// heading paragraph; never by a name or a number.
+	const corrections = redraftCorrections(slug)
 	const matchOf = new Map<string, CoreSectionRow>()
 	for (const r of mapped.sections) {
-		const m =
-			(r.source ? coreBySectionSource.get(r.source) : undefined) ?? coreByAddress.get(r.address)
+		const heading = r.source ? (corrections.sections[r.source]?.core ?? r.source) : null
+		const m = heading ? coreBySectionSource.get(heading) : undefined
 		if (m && ![...matchOf.values()].includes(m)) matchOf.set(r.id, m)
 	}
+	for (const [redraftHeading, { core: coreHeading }] of Object.entries(corrections.sections))
+		if (![...matchOf.values()].some((m) => m.source === coreHeading))
+			throw new Error(
+				`corrections.ts: ${redraftHeading} should stand for core's section ${coreHeading}, which it does not join; read the file again`,
+			)
 	const redraftOf = new Map([...matchOf].map(([redraftId, c]) => [c.id, redraftId]))
 
-	// ---- identity: by provenance, then by the diff where an id was lost ----------------
+	// ---- identity: by provenance only (175) ---------------------------------------------
+	// A block is core's when its Word source is a core block's; whatever kept no template
+	// paragraph id is the pathway's own, where Word has it. Nothing is matched by position.
 	const used = new Set<string>()
-	const matched = new Map(
-		mapped.sections.map((s) => [
-			s.id,
-			reidentified(rowSourced(renamedCitations(s.bodyJson, rename)), coreBySource, used),
-		]),
-	)
 	const bodies = new Map<string, JsonNode>()
 	let coreIds = 0
 	let pathwayOwn = 0
 	const coreIdSet = new Set(coreById.keys())
 	for (const s of mapped.sections) {
-		const body = paired(
-			matched.get(s.id) ?? s.bodyJson,
-			coreById,
-			used,
-			matchOf.get(s.id)?.bodyJson,
-		)
+		const body = reidentified(rowSourced(renamedCitations(s.bodyJson, rename)), coreBySource, used)
 		walkNodes(body, (n) => {
 			const blockId = idOf(n)
 			if (!blockId) return
@@ -330,6 +351,7 @@ export function importDocx(input: DocxImportInput): DocxImport {
 
 	// ---- comments: anchors, audiences, references matched ------------------------------
 	// Where a Word paragraph landed: the block holding it and the redraft section it is in.
+	// The innermost block: a box names every paragraph inside it, the paragraph only itself.
 	const landing = new Map<string, { redraftSection: string; blockId: string }>()
 	for (const [sectionId, body] of bodies)
 		walkNodes(body, (n) => {
@@ -337,7 +359,7 @@ export function importDocx(input: DocxImportInput): DocxImport {
 			const blockId = idOf(n)
 			if (!source || !blockId) return
 			for (const paraId of source.split(' '))
-				if (!landing.has(paraId)) landing.set(paraId, { redraftSection: sectionId, blockId })
+				landing.set(paraId, { redraftSection: sectionId, blockId })
 		})
 	// A paragraph that became no block (a prompt, a heading): the section it was read in.
 	const paragraphSection = new Map<string, string>()
@@ -366,41 +388,120 @@ export function importDocx(input: DocxImportInput): DocxImport {
 		walkSections(input.redraft.sections)
 	}
 
-	// The published edition's references, by their words (183).
+	// ---- references in comments (183 as amended) ----------------------------------------
+	// The legends: "References in comments: references for added / changed text". An
+	// uncoloured comment is a published reference where its words are one's (exactly, or the
+	// same letters and digits in order: the comments were copied from the PDF, its line
+	// breaks and lost hyphens in them); any other is decided in corrections.ts, and one that
+	// is not stops the import. A reply is a reference only where its words are one's. Each
+	// cites where Word's range ends; each stays a comment too.
+	const letters = (text: string) =>
+		citationKey(text)
+			.toLowerCase()
+			.replace(/[^a-z0-9]+/g, '')
 	const publishedByWords = new Map(draft.references.map((r) => [citationKey(r.citation), r.id]))
-	const commentReferences = { matched: 0, cited: 0, onCoreText: 0, unmatched: 0 }
-	const citeAt = new Map<string, string[]>() // block id → references to cite there
-	for (const c of input.comments) {
-		if (c.parent || c.id === legendId || audiencesOf(c, legend, legendId).length > 0) continue
-		if (c.highlights.length > 0 || c.colours.length > 0) continue
-		const refId = publishedByWords.get(citationKey(c.text))
-		if (!refId) {
-			commentReferences.unmatched++
-			continue
-		}
-		commentReferences.matched++
-		const at = c.anchor ? landing.get(c.anchor) : undefined
-		if (!at) continue
-		if (coreIdSet.has(at.blockId)) {
-			commentReferences.onCoreText++
-			continue
-		}
-		citeAt.set(at.blockId, [...(citeAt.get(at.blockId) ?? []), refId])
-		commentReferences.cited++
+	const publishedByLetters = new Map(draft.references.map((r) => [letters(r.citation), r.id]))
+	const publishedOf = (text: string): string | undefined =>
+		publishedByWords.get(citationKey(text)) ?? publishedByLetters.get(letters(text))
+	const commentReferences: DocxImportReport['commentReferences'] = {
+		matched: 0,
+		listed: 0,
+		notes: 0,
+		added: 0,
+		cited: 0,
+		citedOnCoreText: 0,
+		atBlockEnd: [],
+		unplaced: [],
 	}
-	// The matched references cited at the end of the pathway's own blocks they annotate.
+	const addedRefs = new Map<string, ReferenceInsert>()
+	const citeAt = new Map<
+		string,
+		{ referenceId: string; before: string | null; comment: string }[]
+	>()
+	for (const c of input.comments) {
+		if (c.id === legendId || audiencesOf(c, legend, legendId).length > 0) continue
+		if (c.highlights.length > 0 || c.colours.length > 0) continue
+		const listed = c.parent ? undefined : corrections.comments[c.id]
+		const matched = publishedOf(c.text)
+		if (listed && matched)
+			throw new Error(
+				`corrections.ts: comment ${c.id} of ${slug} is listed, but its words are a published reference's; take it off the list`,
+			)
+		let refs: string[]
+		if (matched) {
+			refs = [matched]
+			commentReferences.matched++
+		} else if (listed) {
+			commentReferences.listed++
+			if ('note' in listed) {
+				commentReferences.notes++
+				continue
+			}
+			if ('cites' in listed)
+				refs = listed.cites.map((citation) => {
+					const ref = publishedOf(citation)
+					if (!ref)
+						throw new Error(
+							`corrections.ts: comment ${c.id} of ${slug} cites a reference the published edition does not have: "${citation.slice(0, 60)}"`,
+						)
+					return ref
+				})
+			else {
+				const key = citationKey(listed.adds.citation)
+				let ref = addedRefs.get(key)
+				if (!ref) {
+					ref = {
+						id: id('reference', `import:${slug}:comment:${key}`),
+						documentId: draft.document.id,
+						citation: listed.adds.citation,
+						url: listed.adds.url,
+						printedNumber: null,
+					}
+					addedRefs.set(key, ref)
+					pathwayRefs.push(ref)
+				}
+				refs = [ref.id]
+			}
+		} else if (c.parent) continue
+		else
+			throw new Error(
+				`corrections.ts: comment ${c.id} of ${slug} is neither a published reference nor listed: "${c.text.slice(0, 80)}"`,
+			)
+		const at = c.anchor ? landing.get(c.anchor) : undefined
+		if (!at) {
+			commentReferences.unplaced.push(c.id)
+			continue
+		}
+		for (const referenceId of refs) {
+			citeAt.set(at.blockId, [
+				...(citeAt.get(at.blockId) ?? []),
+				{ referenceId, before: c.before, comment: c.id },
+			])
+			commentReferences.cited++
+			if (coreIdSet.has(at.blockId)) commentReferences.citedOnCoreText++
+		}
+	}
+	commentReferences.added = addedRefs.size
+	// Each citation where its comment's range ends: the block's words before it are the Word
+	// paragraph's words before the range end. Where they are not, at the block's end, and
+	// reported.
 	const citing = (node: JsonNode): JsonNode => {
 		const blockId = idOf(node)
-		const refs = blockId ? citeAt.get(blockId) : undefined
-		const content = node.content?.map(citing)
-		const withRefs =
-			refs && node.type === 'paragraph'
-				? [
-						...(content ?? []),
-						...refs.map((referenceId) => ({ type: 'citation' as const, attrs: { referenceId } })),
-					]
-				: content
-		return withRefs ? { ...node, content: withRefs } : node
+		const cites = blockId ? citeAt.get(blockId) : undefined
+		let content = node.content?.map(citing)
+		if (cites && content && contentSchema.nodes[node.type]?.isTextblock) {
+			for (const cite of cites) {
+				const citation: JsonNode = { type: 'citation', attrs: { referenceId: cite.referenceId } }
+				const text = content.map((n) => (n.type === 'text' ? (n.text ?? '') : '')).join('')
+				if (cite.before !== null && text.startsWith(cite.before))
+					content = insertedAt(content, cite.before.length, citation)
+				else {
+					commentReferences.atBlockEnd.push(cite.comment)
+					content = [...content, citation]
+				}
+			}
+		}
+		return content ? { ...node, content } : node
 	}
 	for (const [sectionId, body] of bodies) bodies.set(sectionId, citing(body))
 
@@ -411,6 +512,8 @@ export function importDocx(input: DocxImportInput): DocxImport {
 		draft.sections.flatMap((r) => (r.coreSectionId ? [[r.coreSectionId, r] as const] : [])),
 	)
 	const sections: SectionInsert[] = []
+	const full = new Map<string, JsonNode>()
+	const movedTo = new Map<string, string>()
 	for (const row of draft.sections) {
 		// Sections the migration added from the printed edition give way to the redraft.
 		if (!row.coreSectionId) continue
@@ -428,6 +531,17 @@ export function importDocx(input: DocxImportInput): DocxImport {
 			continue
 		}
 		const { layers } = layersFromFull(body, coreRow.bodyJson, subject)
+		full.set(row.id, body)
+		// A core block found out of core's place is the pathway's own under a new id: what
+		// was anchored to it follows it.
+		for (const n of [
+			...layers.copies.map((c) => c.node),
+			...layers.inserts.flatMap((i) => i.nodes),
+		])
+			walkNodes(n, (inner) => {
+				const blockId = idOf(inner)
+				if (blockId?.endsWith('_moved')) movedTo.set(blockId.slice(0, -'_moved'.length), blockId)
+			})
 		if (hasLayers(layers)) report.layered++
 		else report.asCore++
 		// Every section must open in the editor and read: its layers laid over core either
@@ -537,7 +651,7 @@ export function importDocx(input: DocxImportInput): DocxImport {
 			...(c.date ? { createdAt: new Date(c.date) } : {}),
 			resolvedAt: c.done ? new Date(c.date ?? Date.now()) : null,
 			resolvedBy: c.done ? `word:${c.author}` : null,
-			anchor: at?.blockId ?? null,
+			anchor: at ? (movedTo.get(at.blockId) ?? at.blockId) : null,
 			quote: c.quote || null,
 			audiences: audiences.length > 0 ? audiences : null,
 			importKey: `docx:${slug}:${c.id}`,
@@ -549,6 +663,7 @@ export function importDocx(input: DocxImportInput): DocxImport {
 		sections,
 		references: pathwayRefs,
 		comments,
+		full,
 		origins: draft.origins.filter((o) => kept.has(o.sectionId)),
 		report: {
 			sections: { ...report, invalid },

@@ -27,13 +27,13 @@ import { layeredBody, ownWords } from '../src/content/layers.ts'
 import { publishableHash } from '../src/content/publish.ts'
 import { type JsonNode, normalBody, normalNode, parseBody } from '../src/content/schema.ts'
 import * as schema from '../src/db/schema.ts'
+import { redraftReadOptions } from '../src/ingest/corrections.ts'
 import { readDocxComments } from '../src/ingest/docx-comments.ts'
 import { type CommentInsert, importDocx } from '../src/ingest/import-docx.ts'
 import { LEGACY_PATHWAYS, type LegacyFamily, type LegacyPathway } from '../src/legacy/catalogue.ts'
 import { type LegacyImport, mapLegacy } from '../src/legacy/map-legacy.ts'
 import { searchText } from '../src/server/search-index.ts'
 import { hyperlinkTargets } from '../src/template/extract/hyperlinks.ts'
-import { readOptionsFor } from '../src/template/extract/leftovers.ts'
 import { mapTemplate } from '../src/template/extract/map-to-content.ts'
 import type { ExtractedDocument } from '../src/template/extract/model.ts'
 import { readDocx } from '../src/template/extract/read-docx.ts'
@@ -282,7 +282,8 @@ for (const pathway of targets) {
 		const imported = importDocx({
 			slug: pathway.pathwaySlug,
 			subject: pathway.subject,
-			redraft: readDocx(bytes, redraftPath, readOptionsFor(template.key)).model,
+			redraft: readDocx(bytes, redraftPath, redraftReadOptions(template.key, pathway.pathwaySlug))
+				.model,
 			comments: readDocxComments(bytes),
 			template,
 			core,

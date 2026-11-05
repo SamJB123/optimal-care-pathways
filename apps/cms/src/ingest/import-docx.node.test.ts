@@ -8,100 +8,230 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { deterministicId } from '../../scripts/ids.ts'
+import { walkNodes } from '../content/derived.ts'
+import { layeredBody, sameWords, wordsOf } from '../content/layers.ts'
+import type { JsonNode } from '../content/schema.ts'
 import { legacyBySlug } from '../legacy/catalogue.ts'
 import { mapLegacy } from '../legacy/map-legacy.ts'
-import { readOptionsFor } from '../template/extract/leftovers.ts'
-import { mapTemplate } from '../template/extract/map-to-content.ts'
+import { type MappedTemplate, mapTemplate } from '../template/extract/map-to-content.ts'
 import type { ExtractedDocument } from '../template/extract/model.ts'
 import { readDocx } from '../template/extract/read-docx.ts'
 import { TEMPLATE_ISSUE, templateByKey } from '../template/templates.ts'
+import { redraftReadOptions } from './corrections.ts'
 import { type DocxComment, readDocxComments } from './docx-comments.ts'
 import { type DocxImport, importDocx } from './import-docx.ts'
 import { audiencesOf, LEGENDS, legendComment } from './legends.ts'
 
 const appDir = join(import.meta.dirname, '..', '..')
 const repoDir = join(appDir, '..', '..')
-const redraft = join(
-	repoDir,
-	'background_material/20261105/colorectal_cancer_update/DRAFT Optimal care pathway for people with colorectal cancer v3 201026.docx',
-)
-const legacyModel = join(appDir, 'legacy/extracted/colorectal-cancer-2nd-edition.model.json')
 const read = (path: string): ExtractedDocument => JSON.parse(readFileSync(path, 'utf8'))
 
-describe.skipIf(!existsSync(redraft) || !existsSync(legacyModel))(
-	'the colorectal redraft, imported from Word',
-	() => {
-		let comments: DocxComment[]
-		let imported: DocxImport
-		beforeAll(() => {
-			const template = templateByKey('cancer-template')
-			const core = mapTemplate({
-				model: read(
-					join(appDir, `template/${TEMPLATE_ISSUE}/extracted/cancer-template.model.json`),
-				),
-				template,
-				orgId: 'central',
-				id: deterministicId,
-			})
-			const pathway = legacyBySlug('colorectal-cancer-2nd-edition')
-			if (!pathway) throw new Error('catalogue entry missing')
-			const draft = mapLegacy({
-				model: read(legacyModel),
-				pathway,
-				core,
-				id: deterministicId,
-				orgId: 'pending:colorectal-cancer',
-				actorId: 'test',
-			})
-			const bytes = new Uint8Array(readFileSync(redraft))
-			comments = readDocxComments(bytes)
-			imported = importDocx({
-				slug: 'colorectal-cancer',
-				subject: 'colorectal cancer',
-				redraft: readDocx(bytes, redraft, readOptionsFor('cancer-template')).model,
-				comments,
-				template,
-				core,
-				draft,
-				id: deterministicId,
-			})
-		}, 120_000)
+interface Redraft {
+	slug: string
+	subject: string
+	templateKey: string
+	legacy: string
+	file: string
+}
 
-		it('opens and reads every section: its layers over core are valid bodies', () => {
-			expect(imported.report.sections.invalid).toEqual([])
-			expect(imported.report.sections.layered).toBeGreaterThan(0)
-			expect(imported.report.sections.asCore).toBeGreaterThan(0)
-		})
+const COLORECTAL: Redraft = {
+	slug: 'colorectal-cancer',
+	subject: 'colorectal cancer',
+	templateKey: 'cancer-template',
+	legacy: 'colorectal-cancer-2nd-edition',
+	file: join(
+		repoDir,
+		'background_material/20261105/colorectal_cancer_update/DRAFT Optimal care pathway for people with colorectal cancer v3 201026.docx',
+	),
+}
 
-		it('gives core’s blocks core’s ids by provenance, so most of the redraft reads as core', () => {
-			expect(imported.report.blocks.coreIds).toBeGreaterThan(imported.report.blocks.pathwayOwn)
-		})
+const OLDER_PEOPLE: Redraft = {
+	slug: 'older-people-with-cancer',
+	subject: 'older people with cancer',
+	templateKey: 'population-template',
+	legacy: 'optimal-care-pathway-for-older-people-with-cancer',
+	file: join(
+		repoDir,
+		'background_material/20261105/older_people_update/DRAFT Optimal care pathway for older people with cancer 04 Nov 2026.docx',
+	),
+}
 
-		it('reads every comment, with its thread, anchor and words', () => {
-			expect(comments).toHaveLength(71)
-			expect(comments.filter((c) => c.parent)).toHaveLength(7)
-			expect(comments.every((c) => c.anchor !== null && c.quote !== '')).toBe(true)
-			expect(imported.comments).toHaveLength(71)
-			expect(imported.comments.filter((c) => c.replyTo)).toHaveLength(7)
-		})
+const legacyModelOf = (r: Redraft) => join(appDir, `legacy/extracted/${r.legacy}.model.json`)
+const present = (r: Redraft) => existsSync(r.file) && existsSync(legacyModelOf(r))
 
-		it('takes each comment’s audience from the document’s own legend (decision 182)', () => {
-			expect(imported.report.comments.byAudience).toEqual({
-				digitisation: 9,
-				'cancer-australia': 3,
-				developer: 0,
-				template: 27,
-				none: 32,
-			})
-		})
+function importRedraft(r: Redraft): {
+	comments: DocxComment[]
+	imported: DocxImport
+	core: MappedTemplate
+} {
+	const template = templateByKey(r.templateKey)
+	const core = mapTemplate({
+		model: read(join(appDir, `template/${TEMPLATE_ISSUE}/extracted/${r.templateKey}.model.json`)),
+		template,
+		orgId: 'central',
+		id: deterministicId,
+	})
+	const pathway = legacyBySlug(r.legacy)
+	if (!pathway) throw new Error('catalogue entry missing')
+	const draft = mapLegacy({
+		model: read(legacyModelOf(r)),
+		pathway,
+		core,
+		id: deterministicId,
+		orgId: `pending:${r.slug}`,
+		actorId: 'test',
+	})
+	const bytes = new Uint8Array(readFileSync(r.file))
+	const comments = readDocxComments(bytes)
+	const imported = importDocx({
+		slug: r.slug,
+		subject: r.subject,
+		redraft: readDocx(bytes, r.file, redraftReadOptions(r.templateKey, r.slug)).model,
+		comments,
+		template,
+		core,
+		draft,
+		id: deterministicId,
+	})
+	return { comments, imported, core }
+}
 
-		it('cites a published reference only where a comment’s words match it (decision 183)', () => {
-			const r = imported.report.commentReferences
-			expect(r.cited + r.onCoreText).toBe(r.matched)
-			expect(imported.report.references.pathway).toBe(0)
+/** Every block of Word's text that does not read in the CMS with its words (the subject
+ *  filled, as core's "[cancer type]" reads): under its own id, as the pathway's own
+ *  (`_moved`), or inside a block that reads word for word under the same id. */
+function lostWords(imported: DocxImport, core: MappedTemplate, subject: string): string[] {
+	const lost: string[] = []
+	const coreBodies = new Map(core.sections.map((s) => [s.id, s.bodyJson]))
+	for (const s of imported.sections) {
+		const whole = imported.full.get(s.id)
+		if (!whole || s.hidden) continue
+		const reading =
+			s.ownership === 'shared' && s.coreSectionId
+				? layeredBody(coreBodies.get(s.coreSectionId) ?? null, s.layersJson)
+				: s.bodyJson
+		const read = new Map<string, JsonNode>()
+		walkNodes(reading as JsonNode, (n) => {
+			const blockId = n.attrs?.blockId
+			if (typeof blockId === 'string') read.set(blockId, n)
 		})
-	},
-)
+		const check = (n: JsonNode) => {
+			const blockId = n.attrs?.blockId
+			const shown =
+				typeof blockId === 'string'
+					? (read.get(blockId) ?? read.get(`${blockId}_moved`) ?? null)
+					: null
+			if (shown && sameWords(shown, n, subject)) return
+			if (n.content?.some((c) => c.type === 'text')) {
+				lost.push(`${s.address}: ${wordsOf(n).slice(0, 80)} ≠ ${wordsOf(shown).slice(0, 80)}`)
+				return
+			}
+			for (const c of n.content ?? []) check(c)
+		}
+		check(whole)
+	}
+	return lost
+}
+
+describe.skipIf(!present(OLDER_PEOPLE))('the older people redraft, imported from Word', () => {
+	let imported: DocxImport
+	let core: MappedTemplate
+	beforeAll(() => {
+		;({ imported, core } = importRedraft(OLDER_PEOPLE))
+	}, 120_000)
+
+	it('opens and reads every section: its layers over core are valid bodies', () => {
+		expect(imported.report.sections.invalid).toEqual([])
+	})
+
+	it('is lossless: every drafted word of every section reads in the CMS as Word has it', () => {
+		expect(lostWords(imported, core, OLDER_PEOPLE.subject)).toEqual([])
+	})
+
+	it('acts on every reference in a comment, each where Word’s range ends (183 as amended)', () => {
+		const r = imported.report.commentReferences
+		expect(r.unplaced).toEqual([])
+		expect(r.atBlockEnd).toEqual([])
+		expect(r.listed).toBe(16)
+		expect(r.notes).toBe(15)
+		expect(r.added).toBe(0)
+	})
+
+	it('joins the retyped Pharmacogenetics heading to core’s section by its correction', () => {
+		const section = imported.sections.find((s) => s.address === '3.2.3')
+		expect(section?.hidden).toBe(false)
+		expect(section?.title).toBe('Pharmacogenetics')
+	})
+})
+
+describe.skipIf(!present(COLORECTAL))('the colorectal redraft, imported from Word', () => {
+	let comments: DocxComment[]
+	let imported: DocxImport
+	let core: MappedTemplate
+	beforeAll(() => {
+		;({ comments, imported, core } = importRedraft(COLORECTAL))
+	}, 120_000)
+
+	it('opens and reads every section: its layers over core are valid bodies', () => {
+		expect(imported.report.sections.invalid).toEqual([])
+		expect(imported.report.sections.layered).toBeGreaterThan(0)
+		expect(imported.report.sections.asCore).toBeGreaterThan(0)
+	})
+
+	it('gives core’s blocks core’s ids by provenance, so most of the redraft reads as core', () => {
+		expect(imported.report.blocks.coreIds).toBeGreaterThan(imported.report.blocks.pathwayOwn)
+	})
+
+	it('reads every comment, with its thread, anchor and words', () => {
+		expect(comments).toHaveLength(71)
+		expect(comments.filter((c) => c.parent)).toHaveLength(7)
+		expect(comments.every((c) => c.anchor !== null && c.quote !== '')).toBe(true)
+		expect(imported.comments).toHaveLength(71)
+		expect(imported.comments.filter((c) => c.replyTo)).toHaveLength(7)
+	})
+
+	it('takes each comment’s audience from the document’s own legend (decision 182)', () => {
+		expect(imported.report.comments.byAudience).toEqual({
+			digitisation: 9,
+			'cancer-australia': 3,
+			developer: 0,
+			template: 27,
+			none: 32,
+		})
+	})
+
+	it('reads drafted text as drafted, in the template’s instruction colour only (176 addendum)', () => {
+		// The redraft keeps one resource entry in an instruction style, its title in link
+		// blue: read from the redraft itself, link blue was taken for the instruction colour
+		// and every linked word left its sentence.
+		const about = imported.sections.find((s) => s.address === 'about-optimal-care-pathways')
+		const coreAbout = core.sections.find((s) => s.id === about?.coreSectionId)
+		const reading = layeredBody(coreAbout?.bodyJson ?? null, about?.layersJson)
+		expect(wordsOf(reading)).toContain(
+			'OCPs are embedded within the Australian Cancer Plan as national standards for delivery of high-quality, consistent cancer care. Their development is guided by the National Optimal Care Pathways Framework, which',
+		)
+	})
+
+	it('is lossless: every drafted word of every section reads in the CMS as Word has it', () => {
+		expect(lostWords(imported, core, COLORECTAL.subject)).toEqual([])
+	})
+
+	it('acts on every reference in a comment, each where Word’s range ends (183 as amended)', () => {
+		const r = imported.report.commentReferences
+		// Every uncoloured comment is a published reference or listed in corrections.ts (the
+		// import refuses otherwise); each citation stands where its range ends.
+		expect(r.unplaced).toEqual([])
+		expect(r.atBlockEnd).toEqual([])
+		expect(r.listed).toBe(12)
+		expect(r.notes).toBe(3)
+		// "Updated 2023" (three comments, one reference), Scottish Government 2025, AIHW
+		// 2018c, Ball 2022, Mowat 2021, Pin-Vieito 2021.
+		expect(r.added).toBe(6)
+		const scottish = imported.references.filter((ref) =>
+			ref.citation.startsWith('Scottish Government 2025'),
+		)
+		expect(scottish).toHaveLength(1)
+	})
+})
 
 describe('a document’s legend', () => {
 	const comment = (id: string, text: string, highlights: string[] = []): DocxComment => ({
@@ -113,6 +243,7 @@ describe('a document’s legend', () => {
 		colours: [],
 		anchor: null,
 		quote: '',
+		before: null,
 		parent: null,
 		done: false,
 	})

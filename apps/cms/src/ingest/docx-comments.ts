@@ -28,6 +28,9 @@ export interface DocxComment {
 	anchor: string | null
 	/** The document's words its range covers. */
 	quote: string
+	/** The words of its anchor paragraph before the point its range ends, when it ends in
+	 *  the paragraph it starts in: where a citation it gives stands. */
+	before: string | null
 	/** The comment it replies to, by Word id; null for a thread's first comment. */
 	parent: string | null
 	/** Marked done in Word. */
@@ -94,9 +97,15 @@ export function readDocxComments(bytes: Uint8Array): DocxComment[] {
 	// Where each comment's range starts, and the words between its start and end.
 	const anchors = new Map<string, string>()
 	const quotes = new Map<string, string[]>()
+	const ends = new Map<string, string>()
 	const document = pkg.xml('word/document.xml')
 	if (document) {
 		const open = new Set<string>()
+		// Each paragraph's words so far, by paragraph id.
+		const said = new Map<string, string>()
+		const endAt = (id: string, here: string | null) => {
+			if (here && anchors.get(id) === here && !ends.has(id)) ends.set(id, said.get(here) ?? '')
+		}
 		const walk = (el: Element, paraId: string | null) => {
 			const here =
 				el.localName === 'p' && el.namespaceURI === NS.w
@@ -112,14 +121,17 @@ export function readDocxComments(bytes: Uint8Array): DocxComment[] {
 					}
 					if (child.localName === 'commentRangeEnd' && id) {
 						open.delete(id)
+						endAt(id, here)
 						continue
 					}
 					if (child.localName === 'commentReference' && id) {
 						if (here && !anchors.has(id)) anchors.set(id, here)
+						endAt(id, here)
 						continue
 					}
-					if (child.localName === 't' && open.size > 0) {
+					if (child.localName === 't') {
 						const words = child.textContent ?? ''
+						if (here) said.set(here, `${said.get(here) ?? ''}${words}`)
 						for (const o of open) quotes.set(o, [...(quotes.get(o) ?? []), words])
 						continue
 					}
@@ -136,6 +148,7 @@ export function readDocxComments(bytes: Uint8Array): DocxComment[] {
 			...c,
 			anchor: anchors.get(c.id) ?? null,
 			quote: (quotes.get(c.id) ?? []).join('').replace(/\s+/g, ' ').trim(),
+			before: ends.get(c.id) ?? null,
 			parent: thread?.parent ? (byLastPara.get(thread.parent) ?? null) : null,
 			done: thread?.done ?? false,
 		}

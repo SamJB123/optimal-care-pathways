@@ -1,12 +1,14 @@
 /**
- * The leftovers (decision 176). These are roles in Cancer Australia's October 2026 Word files
- * that Word's metadata does not carry and that no rule may guess. Each is decided one by one,
- * with the owner, by Word's own paragraph id.
+ * The import corrections for Cancer Australia's October 2026 Word files (decision 176 and
+ * its addendum). What Word's metadata does not carry, or carries wrongly, and that no rule
+ * may guess: each is decided one by one, by Word's own paragraph id, and the import applies
+ * it to the template and to every redraft written in it (a redraft keeps the template's
+ * paragraph ids).
  *
- * Every entry is also a template issue for Cancer Australia. When a later issue's Word file
- * carries the role itself (the right style, a highlight instead of shading), its entry goes.
- * An entry names its paragraph, never a page or a position, so it cannot drift onto another
- * paragraph.
+ * The list is both the correction and its record: every entry is a template issue for
+ * Cancer Australia. When a later issue's Word file is right (the right style, a highlight
+ * instead of shading, a nested list level, a working address), its entry goes. An entry names
+ * its paragraph, never a page or a position, so it cannot drift onto another paragraph.
  */
 
 import { publishedHref } from '#/lib/hrefs.ts'
@@ -46,6 +48,11 @@ export interface Leftovers {
 	 *  (Word has no flag for a layout grid): side-by-side tiles, row by row, or a diagram
 	 *  whose cells span rows. Every other table of several columns is a table. */
 	layouts: Readonly<Record<string, { layout: 'tiles' | 'diagram'; why: string }>>
+	/** List items that belong under a check item, by the check item's paragraph id: the
+	 *  items' paragraph ids, in order. Word has them as items of the same list at the same
+	 *  level, indented by hand (`w:ind`), so its numbering does not nest them. The import
+	 *  refuses a file where they no longer follow the check item. */
+	nested: Readonly<Record<string, { items: readonly string[]; why: string }>>
 }
 
 export const NO_LEFTOVERS: Leftovers = {
@@ -56,6 +63,32 @@ export const NO_LEFTOVERS: Leftovers = {
 	urls: {},
 	links: {},
 	layouts: {},
+	nested: {},
+}
+
+const HAND_INDENTED =
+	'The items under the check item are bullets indented by hand, not a nested level of its list: Word does not nest them.'
+const nest = (items: string[]) => ({ items, why: HAND_INDENTED })
+
+/** The COG-IMPACT entry's title links to a COSA page that no longer exists; its typed
+ *  address is the tool's own page. */
+const COG_IMPACT = {
+	from: 'https://www.cosa.org.au/advocacy/endorsed-publications/the-mascc-cog-impact/',
+	to: 'https://mascc.org/resources/assessment-tools/mascc-unmet-needs-assessment-of-cancer-related-cognitive-impairment-impact-mascc-cog-impact/',
+	why: 'Checked live 2026-11-05: the linked COSA address is 404; the typed MASCC address serves "MASCC Unmet Needs Assessment of Cancer-Related Cognitive Impairment Impact (MASCC COG-IMPACT)", which notes the COSA endorsement.',
+}
+
+/** The VCCC survivorship course's title links to an eviQ Education address. */
+const VCCC_SURVIVORSHIP = {
+	from: 'https://education.eviq.org.au/courses/cancer-survivorship',
+	to: 'https://vcccalliancelearn.org.au/cancer-survivorship',
+	why: 'Checked live 2026-11-05: the linked eviQ Education address is 404 ("Page Not Found"); the typed address serves "Cancer Survivorship | VCCC Alliance Centre for Cancer Education", the entry\'s course.',
+}
+
+/** A resource entry set in an instruction style. */
+const RESOURCE_IN_INSTRUCTION_STYLE = {
+	role: 'content' as const,
+	why: '"eviQ Haematology Protocols" is a resource entry set in OCP Instruction prompts, its title in link blue and none of it in the instruction colour: content, not an instruction.',
 }
 
 /** "Consult eviQ Referral Guidelines …" in 3.2.1 Germline testing, in both OCP templates. */
@@ -101,6 +134,7 @@ export const LEFTOVERS: Readonly<Record<string, Leftovers>> = {
 				role: 'content',
 				why: '"Add sub-categories if required" is highlighted as words to replace, though set in the instruction colour: a slot, not guidance.',
 			},
+			'4F2E96CE': RESOURCE_IN_INSTRUCTION_STYLE,
 		},
 		slots: {
 			'7CB880A8': [
@@ -119,12 +153,45 @@ export const LEFTOVERS: Readonly<Record<string, Leftovers>> = {
 		headingTails: { '6A2CFE37': PHARMACOGENETICS },
 		titles: { '64B23AA9': RACS },
 		urls: {},
-		links: { '3C10FD13': [EVIQ_REFERRAL] },
+		links: {
+			'3C10FD13': [EVIQ_REFERRAL],
+			'6C5AC24A': [COG_IMPACT],
+			'24BE8172': [VCCC_SURVIVORSHIP],
+		},
 		layouts: {
 			'17330A29': OCP_LAYOUTS.types,
 			'3E36FC91': OCP_LAYOUTS.audiences,
 			'5E7C1BB2': OCP_LAYOUTS.resources,
 			'7D4B227B': OCP_LAYOUTS.pathway,
+		},
+		nested: {
+			// Screen for practical barriers to attending specialist appointments …
+			'7F089CCE': nest(['0874911C', '56094202', '7AEFA5D3', '56B99ADE', '2977235F']),
+			// Provide a written treatment care plan that includes:
+			'4A0DAE55': nest(['09E5D03E', '50729A70', '579B9234', '0644B4BA']),
+			// Two-way communication should cover: (treatment)
+			'2F2D5523': nest([
+				'7927FD72',
+				'0E330789',
+				'56B4D5D4',
+				'727C15A8',
+				'1D57C099',
+				'4A847D15',
+				'57BF5DC1',
+			]),
+			// Recommendations for ongoing wellbeing and to reduce risk of recurrence …
+			'6FC26129': nest(['0F16427B', '64012167', '1A6B5984', '2355E26A']),
+			// Two-way communication should cover: (after treatment)
+			'13501185': nest([
+				'01BCDE75',
+				'45AED864',
+				'5FB03C69',
+				'070A6EF3',
+				'364F1BD9',
+				'13EC16D2',
+				'33A3B712',
+				'63343899',
+			]),
 		},
 	},
 	'population-template': {
@@ -133,17 +200,51 @@ export const LEFTOVERS: Readonly<Record<string, Leftovers>> = {
 				role: 'instruction',
 				why: "Set in OCP Instruction prompts, but in a third purple (#8064a2), not the template's instruction purple.",
 			},
+			'4B9AB7C0': RESOURCE_IN_INSTRUCTION_STYLE,
 		},
 		slots: {},
 		headingTails: { '05FDA88F': PHARMACOGENETICS },
 		titles: { '65316CC1': RACS },
 		urls: {},
-		links: { '460CD01C': [EVIQ_REFERRAL] },
+		links: {
+			'460CD01C': [EVIQ_REFERRAL],
+			'16820AC0': [COG_IMPACT],
+			'72D497C4': [VCCC_SURVIVORSHIP],
+		},
 		layouts: {
 			'3ECA0079': OCP_LAYOUTS.types,
 			'78FCD78B': OCP_LAYOUTS.audiences,
 			'1085BB1C': OCP_LAYOUTS.resources,
 			'55897CDB': OCP_LAYOUTS.pathway,
+		},
+		nested: {
+			// Screen for practical barriers to attending specialist appointments …
+			'496897C6': nest(['4C9373F3', '4FD41621', '1661DC90', '43573B5B', '048CF0FF']),
+			// Provide a written treatment care plan that includes:
+			'1DFFDA71': nest(['7B6BD2F3', '7288B36E', '0158663F', '375725ED']),
+			// Two-way communication should cover: (treatment)
+			'381CD29C': nest([
+				'44C882B6',
+				'5B4B6A5D',
+				'773C615A',
+				'626FA54A',
+				'702501CA',
+				'56C29087',
+				'61ABDA42',
+			]),
+			// Recommendations for ongoing wellbeing and to reduce risk of recurrence …
+			'6D3C52CA': nest(['3E41137B', '61953883', '34A5E9D5', '5C086DF7']),
+			// Two-way communication should cover: (after treatment)
+			'4909E063': nest([
+				'1AF21B45',
+				'550CEFB8',
+				'6C5554E3',
+				'20A669A6',
+				'2B2FCF69',
+				'6434BB45',
+				'560134E2',
+				'4C7F3832',
+			]),
 		},
 	},
 	principles: {
@@ -203,6 +304,7 @@ export const LEFTOVERS: Readonly<Record<string, Leftovers>> = {
 			},
 		},
 		links: {
+			'18BE9C87': [COG_IMPACT],
 			'05C3BB8E': [
 				{
 					from: 'https://canceraustralia.sharepoint.com/:w:/r/sites/OCPFramework/Shared%20Documents/OCPs/OCP%20PROJECTS/OCP%20Template%20and%20Toolkit%20update/Template%20review/Templates%20at%2006%20Oct%202026/For%20NCEG%20review%20Oct%202026/DRAFT_Principles%20for%20Optimal%20Cancer%20Care%20for%20NCEG%20review%20021026.docx?d=we2255bcbaaf94519b61f2331b8dea8f3&csf=1&web=1&e=7vdgau',
@@ -239,6 +341,14 @@ export const LEFTOVERS: Readonly<Record<string, Leftovers>> = {
 			'1F29CED5': tiles(
 				'"Sources of navigation support": People, Information, Tools and resources side by side.',
 			),
+		},
+		nested: {
+			// Ask what is important to the person, their families and carers …
+			'5A1BD002': nest(['7807C3C0', '5CED9396']),
+			// Provide timely and accessible information to enable informed choices …
+			'3D335F2D': nest(['76D715F0', '34719B2A', '055A6138', '77505557']),
+			// Ask people about how they like to communicate, including:
+			'6379A33D': nest(['4C784C14', '3E0B6AD7', '570E9032', '64BEC30D', '4921BC35', '566C05AB']),
 		},
 	},
 }

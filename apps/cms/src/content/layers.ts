@@ -435,6 +435,22 @@ export interface FullLayers {
 export function layersFromFull(full: JsonNode, core: JsonNode, subject: string): FullLayers {
 	const coreById = byId(core)
 	const developer = developerBlocks(core)
+	// Each core block's container (null at the top), and every id the body holds.
+	const coreParent = new Map<string, string | null>()
+	const parents = (node: JsonNode, parent: string | null) => {
+		for (const child of node.content ?? []) {
+			const id = idOf(child)
+			if (id) coreParent.set(id, parent)
+			parents(child, id ?? parent)
+		}
+	}
+	parents(core, null)
+	const fullIds = new Set<string>()
+	walkNodes(full, (n) => {
+		const id = idOf(n)
+		if (id) fullIds.add(id)
+	})
+	const seen = new Set<string>()
 	let moved = 0
 	const pathwayOwn = (node: JsonNode): JsonNode => {
 		const id = idOf(node)
@@ -448,36 +464,67 @@ export function layersFromFull(full: JsonNode, core: JsonNode, subject: string):
 			: renamed
 	}
 	const present = new Set<string>()
-	const mark = (node: JsonNode): JsonNode => {
+	/** `parent`: the core container the node stands in (null at the top). */
+	const mark = (node: JsonNode, parent: string | null): JsonNode => {
 		const id = idOf(node)
 		const coreNode = id ? coreById.get(id) : undefined
 		if (!id || !coreNode) {
-			if (node.type === 'doc') return { ...node, content: (node.content ?? []).map(mark) }
+			if (node.type === 'doc')
+				return { ...node, content: (node.content ?? []).map((c) => mark(c, null)) }
 			return pathwayOwn(node)
 		}
+		// A core block stands for core's only in core's place. Found under another container
+		// the body also holds, or a second time, it is the pathway's own there, where the body
+		// has it; never dropped. (A container the body does not hold, as a developer box whose
+		// prompt a redraft deleted, leaves its blocks core's: their place is still core's.)
+		const home = coreParent.get(id) ?? null
+		if (seen.has(id) || (home !== parent && (home === null || fullIds.has(home))))
+			return pathwayOwn(node)
+		seen.add(id)
 		present.add(id)
-		if (sameWords(node, coreNode, subject)) {
+		const holdsAll = () =>
 			walkNodes(node, (n) => {
 				const inner = idOf(n)
-				if (inner) present.add(inner)
+				if (inner) seen.add(inner)
 			})
+		if (sameWords(node, coreNode, subject)) {
+			holdsAll()
+			// It reads as core's block, word for word: nothing inside core's is left out,
+			// whatever ids the body gave what it holds (a resource's description, split from
+			// its title's own Word paragraph, has no Word id of its own).
+			for (const tree of [node, coreNode])
+				walkNodes(tree, (n) => {
+					const inner = idOf(n)
+					if (inner) present.add(inner)
+				})
 			return lockedTree(node, 'core')
 		}
 		if (node.content && !isTextblock(node) && sameShell(node, coreNode))
-			return { ...withLayer(node, 'core'), content: node.content.map(mark) }
+			return { ...withLayer(node, 'core'), content: node.content.map((c) => mark(c, id)) }
+		holdsAll()
 		const kind = holdsSlot(coreNode) || developer.has(id) ? 'fill' : 'copy'
 		return withLayer(node, kind)
 	}
-	const layers = layersOf(mark(full), core, noLayers())
+	const layers = layersOf(mark(full, null), core, noLayers())
 	// What core has that the body does not is left out, where core's block would still
 	// stand as core's: not inside a block the pathway copied (its copy holds what it kept),
-	// nor under a block already left out.
+	// nor under a block already left out. A container the body kept anything of is not left
+	// out, however it lost its own id (a redraft that deleted a developer box's prompt but
+	// filled the table inside it): only what it holds that the body does not have is.
 	const copied = new Set(layers.copies.map((c) => c.of))
+	const holdsPresent = (node: JsonNode): boolean => {
+		let found = false
+		walkNodes(node, (n) => {
+			const inner = idOf(n)
+			if (inner && present.has(inner)) found = true
+		})
+		return found
+	}
 	const walkCore = (node: JsonNode) => {
 		for (const child of node.content ?? []) {
 			const id = idOf(child)
 			if (!id || copied.has(id)) continue
-			if (!present.has(id)) layers.omitted.push(id)
+			if (!present.has(id) && !holdsPresent(child)) layers.omitted.push(id)
 			else if (child.content && !isTextblock(child)) walkCore(child)
 		}
 	}

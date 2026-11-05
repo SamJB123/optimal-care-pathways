@@ -75,6 +75,12 @@ export interface MapInput {
 	/** Where the authors' "<hyperlink to be added>" notes point (hyperlinks.ts). Without
 	 *  it the notes stay as printed. */
 	hyperlinks?: HyperlinkTargets
+	/** The instruction colour of the template a document was written in (decision 176
+	 *  addendum), for a document that is not the template itself: a redraft. Its text is
+	 *  drafted, so its own instruction-styled paragraphs cannot name the colour (a redraft
+	 *  keeps one resource entry in an instruction style, its title in link blue). Without it
+	 *  the colour is read from the model, as a template's is. */
+	instruction?: readonly string[]
 }
 
 /** The rows, and what became of each "<hyperlink to be added>" note, in section order. */
@@ -84,6 +90,8 @@ export interface MappedTemplate extends SeedResult {
 		printedNumber: string | null
 		title: string | null
 	})[]
+	/** The colour its instructions were read in (decision 176). */
+	instruction: string[]
 }
 
 // ---------------------------------------------------------------------------
@@ -704,7 +712,28 @@ function listNode(list: List, g: Grammar): JsonNode[] {
 	const whollyInstruction = list.items.every((i) =>
 		allParagraphs(i.blocks).every((p) => isInstructionParagraph(p, g)),
 	)
-	for (const item of list.items) {
+	const leadId = (item: List['items'][number]): string | undefined => {
+		const first = item.blocks[0]
+		return first?.kind === 'paragraph' ? first.paraId : undefined
+	}
+	// Items the corrections nest under a check item (leftovers.ts `nested`): Word has them as
+	// the same list's items at the same level, indented by hand.
+	const under = new Map<number, number>() // item index → the index of the item it nests under
+	for (const [index, item] of list.items.entries()) {
+		const id = leadId(item)
+		const nesting = id ? g.leftovers.nested[id] : undefined
+		if (!nesting) continue
+		nesting.items.forEach((want, k) => {
+			const follower = list.items[index + 1 + k]
+			if (!follower || leadId(follower) !== want)
+				throw new Error(
+					`the items nested under ${id} (leftovers.ts) no longer follow it: expected ${want} at item ${index + 1 + k}, found ${follower ? leadId(follower) : 'none'}; read the file again`,
+				)
+			under.set(index + 1 + k, index)
+		})
+	}
+	const byIndex = new Map<number, JsonNode>()
+	for (const [index, item] of list.items.entries()) {
 		const kind =
 			item.marker === 'check' || item.marker === 'cross'
 				? 'check'
@@ -733,7 +762,12 @@ function listNode(list: List, g: Grammar): JsonNode[] {
 					? { kind, pointOfCare: false, negated: true }
 					: { kind, pointOfCare: false }
 				: { kind }
-		nodes.push({ type: 'list', attrs, content })
+		const node: JsonNode = { type: 'list', attrs, content }
+		byIndex.set(index, node)
+		const parentIndex = under.get(index)
+		const parent = parentIndex === undefined ? undefined : byIndex.get(parentIndex)
+		if (parent) parent.content = [...(parent.content ?? []), node]
+		else nodes.push(node)
 	}
 	return nodes
 }
@@ -1338,15 +1372,25 @@ function boxContent(rows: ClassifiedRow[], g: Grammar, kind: string = 'plain'): 
 			for (const b of cell.blocks) {
 				if (b.kind === 'list') {
 					// Entries set as a bulleted list (the regional trial networks): an item
-					// that leads with a title is an entry like any other row.
-					for (const item of b.items) {
-						const paragraphs = item.blocks.filter((x): x is Paragraph => x.kind === 'paragraph')
-						const lead = paragraphs[0]
-						flushEntry()
-						if (lead && opensResource(lead, g) && !isInstructionParagraph(lead, g))
-							entry = paragraphs
-						else out.push(...blockNodes([{ ...b, items: [item] }], g))
+					// that leads with a title is an entry like any other row. A list nested in
+					// an entry's item (the WHO ICOPE guidelines' two documents) is read the same
+					// way, its entries after the one they sit under: none of its words is lost.
+					const listEntries = (list: typeof b) => {
+						for (const item of list.items) {
+							const paragraphs = item.blocks.filter((x): x is Paragraph => x.kind === 'paragraph')
+							const lead = paragraphs[0]
+							flushEntry()
+							if (lead && opensResource(lead, g) && !isInstructionParagraph(lead, g)) {
+								entry = paragraphs
+								for (const nested of item.blocks)
+									if (nested.kind === 'list') {
+										flushEntry()
+										listEntries(nested)
+									}
+							} else out.push(...blockNodes([{ ...list, items: [item] }], g))
+						}
 					}
+					listEntries(b)
 					flushEntry()
 					continue
 				}
@@ -1367,10 +1411,13 @@ function boxContent(rows: ClassifiedRow[], g: Grammar, kind: string = 'plain'): 
 		const nodes = blockNodes(cell.blocks, g)
 		for (const node of nodes) {
 			const last = out.at(-1)
-			// A row without a check marker after a check row ending in a colon is that
+			// A PDF only (the published editions' layout reader, which has no numbering to
+			// read): a row without a check marker after a check row ending in a colon is that
 			// row's nested content ("…including:" then "[insert cancer-specific symptoms]",
-			// which Word set as a row of its own after the page break).
+			// set as a row of its own after the page break). A Word file nests what its
+			// numbering nests, and what the corrections nest (`nested`), nothing else.
 			const opensNested =
+				!g.word &&
 				last?.type === 'list' &&
 				last.attrs?.kind === 'check' &&
 				/:$/.test(nodeText(last).trim()) &&
@@ -2332,7 +2379,7 @@ export function mapTemplate(input: MapInput): MappedTemplate {
 	const placed = placeSections(model)
 	const figureIndex = new Map(contentFigures(model).map(({ figure, index }) => [figure, index]))
 	const g: Grammar = {
-		instruction: instructionColours(model),
+		instruction: input.instruction ? new Set(input.instruction) : instructionColours(model),
 		word,
 		leftovers,
 		demonstration: false,
@@ -2493,5 +2540,13 @@ export function mapTemplate(input: MapInput): MappedTemplate {
 		}
 	})
 
-	return { template: templateRow, document, sections, references, stats, hyperlinks }
+	return {
+		template: templateRow,
+		document,
+		sections,
+		references,
+		stats,
+		hyperlinks,
+		instruction: [...g.instruction],
+	}
 }
