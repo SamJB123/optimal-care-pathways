@@ -896,6 +896,29 @@ PDFs. Where a decision below changes an earlier one, the earlier entry says so.
     one. A rule applies to the migrations that start after; an update already started keeps
     what its migration did.
 
+## Decisions 195–197: milestone 3, reading, guide, glossary, partners (owner, 2026-11-06)
+
+195. THE CORE GLOSSARY IS THE WORDS THE EDITIONS AGREE ON (V-5; within D-5). The October
+     templates have no glossary; all 35 printed editions do (14–42 terms each, 87 distinct). A
+     term is core where every edition that defines it does so word for word the same (7 of the
+     25 terms ten or more editions define); each edition's other entries are that pathway's own,
+     as its printed text is. The template terms no core entry defines are listed for the central
+     team to write.
+196. A TERM LINKS TO ITS ENTRY BY A REVIEWED LIST, NEVER BY ITS UNDERLINE (V-5). The templates
+     underline terms by direct formatting (171 runs in the cancer template; its one underlining
+     style is Hyperlink), and some underlined spans are not terms. Each term link is in the
+     template's correction list, by Word paragraph id and term, drawn up from the underlined
+     spans and reviewed (as 184 does for imports); drafters can also link a term in the editor.
+197. THE TWO TEMPLATES STAY CLEAN; THE LAYERED READING SHOWS WHAT BOTH PRINT ONCE (P-2; owner,
+     on reflection: "let's keep the cancer-specific and population-specific templates clean …
+     given it has a wide blast radius, let's keep it simple"). The cancer and population
+     templates remain two documents, each holding its own words as Word gave them; neither
+     references the other. Where the population template prints a block the cancer template
+     prints word for word, as written (the subject placeholders are different words: "[cancer
+     type]" filled in a population pathway would read wrong), the composed reading (P-1)
+     recognises it at read time and shows it once.
+- Process (owner, 2026-11-06): the meeting deferred, milestone 3 goes through comprehensively.
+
 ## How the owner wants the work done
 
 - Questions come as MCQs with the practical context INSIDE the question/option text

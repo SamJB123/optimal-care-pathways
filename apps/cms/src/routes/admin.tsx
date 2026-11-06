@@ -14,6 +14,8 @@ import { MigrationRules } from '#/components/MigrationRules.tsx'
 import { TeamPanel } from '#/components/TeamPanel.tsx'
 import { familyStyle } from '#/lib/family.ts'
 import {
+	draftDocxHref,
+	draftGuideDocxHref,
 	fidelityLink,
 	homeLink,
 	publishedLink,
@@ -211,6 +213,12 @@ function AdminPage() {
 											</Show>
 											<Link {...suggestionsLink(core.id)}>Suggestions from pathways</Link>
 											<Link {...fidelityLink(core.id)}>Against the template source</Link>
+											{/* As its template, instructions, prompts and placeholders included, for
+											    Cancer Australia's Word process (X-2). */}
+											<a href={draftDocxHref(core.id)}>The template as Word</a>
+											<Show when={core.audience !== 'principles'}>
+												<a href={draftGuideDocxHref(core.id)}>Its quick reference guide as Word</a>
+											</Show>
 										</span>
 									</li>
 								)}
