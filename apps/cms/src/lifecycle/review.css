@@ -119,3 +119,14 @@
 .ocp-section[data-reviewing] {
 	scroll-margin-block-start: calc(var(--ocp-mast) + 4.5rem);
 }
+
+/* Approve as issued: a core's open review, on a line of its own under the bar's controls. */
+.ocp-review-as-issued {
+	flex-basis: 100%;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem 0.75rem;
+	margin: 0;
+	font-size: var(--t-sm);
+}

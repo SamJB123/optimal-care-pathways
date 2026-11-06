@@ -7,13 +7,38 @@
  */
 
 import { Button, IconButton, Segmented } from '@aicolab/ui-solid'
-import { Show, useContext } from 'solid-js'
-import { DocumentContext, needsAttention } from './workspace.ts'
+import { createSignal, Show, useContext } from 'solid-js'
+import { approveAsIssued } from '#/server/lifecycle-fns.ts'
+import { atLeast, DocumentContext, needsAttention } from './workspace.ts'
 import './review.css'
 
 export function ReviewBar() {
 	const workspace = useContext(DocumentContext)
 	const review = () => workspace.state().review
+	// Approve as issued: a core's open review, for its admins.
+	const asIssued = () => {
+		const r = review()
+		return workspace.document.kind === 'core' &&
+			atLeast(workspace.role, 'admin') &&
+			r &&
+			r.decision === null
+			? r
+			: null
+	}
+	const [approving, setApproving] = createSignal(false)
+	const [approvedNote, setApprovedNote] = createSignal<string | null>(null)
+	const approve = async (reviewId: string) => {
+		setApproving(true)
+		try {
+			const { approved } = await approveAsIssued({ data: { reviewId } })
+			setApprovedNote(`${approved} section${approved === 1 ? '' : 's'} approved as issued.`)
+			await workspace.refreshState()
+		} catch (error) {
+			setApprovedNote(error instanceof Error ? error.message : String(error))
+		} finally {
+			setApproving(false)
+		}
+	}
 	const waiting = () => workspace.changeOrder().filter((e) => needsAttention(e, review())).length
 	const standing = (): string => {
 		const r = review()
@@ -99,6 +124,23 @@ export function ReviewBar() {
 					<span aria-hidden="true">✕</span>
 				</IconButton>
 			</span>
+			{/* A core's sections no one has edited are the template as issued: approved in one
+			    step (its admins'); a section someone edited keeps its own review. */}
+			<Show when={asIssued()}>
+				{(open) => (
+					<p class="ocp-review-as-issued">
+						<Button
+							variant="solid"
+							disabled={approving()}
+							title="Approve every undecided section no one has edited in the CMS: its words are the template's as issued, read from the Word file and checked against it. Sections someone edited keep their own review."
+							onClick={() => void approve(open().reviewId)}
+						>
+							{approving() ? 'Approving…' : 'Approve as issued'}
+						</Button>
+						<Show when={approvedNote()}>{(note) => <span>{note()}</span>}</Show>
+					</p>
+				)}
+			</Show>
 		</div>
 	)
 }

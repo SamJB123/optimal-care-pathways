@@ -47,6 +47,17 @@ export const decideSection = createServerFn({ method: 'POST' })
 		return { ...state, requestedAt: state.requestedAt.getTime() }
 	})
 
+/** A core's review: every section no one has edited approved as issued, in one step. */
+export const approveAsIssued = createServerFn({ method: 'POST' })
+	.inputValidator(z.object({ reviewId: z.string().min(1).max(64) }))
+	.handler(async ({ data, context }) => {
+		const { approved, state } = await lifecycle.approveAsIssued(await lifecycleOf(), {
+			reviewId: data.reviewId,
+			userId: requireUser(context.userId),
+		})
+		return { approved, decision: state.decision }
+	})
+
 export const publishReadiness = createServerFn({ method: 'GET' })
 	.inputValidator(documentIdSchema)
 	.handler(async ({ data, context }) =>

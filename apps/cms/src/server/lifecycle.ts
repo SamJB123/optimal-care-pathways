@@ -18,7 +18,7 @@
  * see something); citations name reference rows by id wherever they live.
  */
 
-import { and, desc, eq, inArray } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNull } from 'drizzle-orm'
 import { principleAddresses } from '#/api/principle-addresses.ts'
 import { cacheTagFor, PUBLISHED_CACHE_TAG } from '#/api/published.ts'
 import { blockTargets, refsIn, withBlockRefs } from '#/content/block-refs.ts'
@@ -696,21 +696,96 @@ export async function decideSection(
 			.limit(1)
 	)[0]
 	if (!after) refuse('Review not found.')
-	if (after.decision !== null && review.decision === null) {
-		await record(lc, document.id, 'review.decided', input.userId, {
-			reviewId: input.reviewId,
-			decision: after.decision,
-		})
-		const requester = await lc.auth.getUserById(review.requestedBy)
-		if (requester)
-			await notify(
-				lc,
-				[requester.email],
-				`Review ${after.decision === 'approved' ? 'approved' : 'needs changes'}: ${document.title}`,
-				`The review of "${document.title}" is ${after.decision === 'approved' ? 'approved in full' : 'asking for changes'}.\n\n${documentLink(lc, document.id)}`,
-			)
-	}
+	await reviewDecided(lc, document, review, after, input.userId)
 	return after
+}
+
+/** A review that has just come to a decision: recorded, and its requester told. */
+async function reviewDecided(
+	lc: Lifecycle,
+	document: DocumentRow,
+	review: typeof schema.reviewState.$inferSelect,
+	after: typeof schema.reviewState.$inferSelect,
+	userId: string,
+): Promise<void> {
+	if (after.decision === null || review.decision !== null) return
+	await record(lc, document.id, 'review.decided', userId, {
+		reviewId: review.reviewId,
+		decision: after.decision,
+	})
+	const requester = await lc.auth.getUserById(review.requestedBy)
+	if (requester)
+		await notify(
+			lc,
+			[requester.email],
+			`Review ${after.decision === 'approved' ? 'approved' : 'needs changes'}: ${document.title}`,
+			`The review of "${document.title}" is ${after.decision === 'approved' ? 'approved in full' : 'asking for changes'}.\n\n${documentLink(lc, document.id)}`,
+		)
+}
+
+/** What "Approve as issued" records on each section it approves. */
+export const AS_ISSUED_NOTE =
+	'Approved as issued: the template’s own words, which no one has edited in the CMS.'
+
+/**
+ * Approve as issued: on a core document's review, every section still undecided that no person
+ * has edited (its words the template's as seeded, its author 'template') approved in one step,
+ * each noted so. A core's first edition is its template as Cancer Australia issued it, read
+ * from the Word file and checked against it paragraph by paragraph (the round trip): there is
+ * nothing in such a section for a reviewer to judge. A section someone edited keeps its own
+ * review. The central team's (a core's admin) to do.
+ */
+export async function approveAsIssued(
+	lc: Lifecycle,
+	input: { reviewId: string; userId: string },
+): Promise<{ approved: number; state: typeof schema.reviewState.$inferSelect }> {
+	const review = (
+		await lc.d
+			.select()
+			.from(schema.reviewState)
+			.where(eq(schema.reviewState.reviewId, input.reviewId))
+			.limit(1)
+	)[0]
+	if (!review) refuse('Review not found.')
+	if (review.superseded !== 0) refuse('A later review request has replaced this one.')
+	const document = await documentOf(lc, review.documentId)
+	if (document.kind !== 'core') refuse('Only a core document is approved as issued.')
+	await requireRole(lc, input.userId, document, 'admin', 'decide a review')
+	const untouched = await lc.d
+		.select({ sectionId: schema.reviewSections.sectionId })
+		.from(schema.reviewSections)
+		.innerJoin(schema.sections, eq(schema.sections.id, schema.reviewSections.sectionId))
+		.where(
+			and(
+				eq(schema.reviewSections.reviewId, input.reviewId),
+				isNull(schema.reviewSections.decision),
+				isNull(schema.sections.updatedBy),
+			),
+		)
+	const ids = untouched.map((r) => r.sectionId)
+	const now = new Date()
+	await inGroups(ids, (group) =>
+		lc.d
+			.update(schema.reviewSections)
+			.set({ decision: 'approved', note: AS_ISSUED_NOTE, decidedBy: input.userId, decidedAt: now })
+			.where(
+				and(
+					eq(schema.reviewSections.reviewId, input.reviewId),
+					inArray(schema.reviewSections.sectionId, group),
+				),
+			)
+			.returning({ sectionId: schema.reviewSections.sectionId }),
+	)
+	const after = (
+		await lc.d
+			.select()
+			.from(schema.reviewState)
+			.where(eq(schema.reviewState.reviewId, input.reviewId))
+			.limit(1)
+	)[0]
+	if (!after) refuse('Review not found.')
+	await reviewDecided(lc, document, review, after, input.userId)
+	return { approved: ids.length, state: after }
 }
 
 /** A section's row in the current review, with its decision. */

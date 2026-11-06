@@ -1055,6 +1055,16 @@ PDFs. Where a decision below changes an earlier one, the earlier entry says so.
     listed on /admin for the central team to write. get_glossary serves each entry and whose
     it is on every door. The template's Word export writes the Glossary after the References
     heading (a recorded round-trip exception).
+  - APPROVE AS ISSUED (owner, 2026-11-06: per-section approval of a template that "is the
+    October template" is "quite onerous"; chosen over a one-off publish from a script). A core
+    document's draft is its template as Cancer Australia issued it, read from the Word file
+    and checked against it paragraph by paragraph (the round trip passes for all three, every
+    difference a recorded decision). On a core's open review, its admins approve in one step
+    every section no person has edited (its author still 'template'), each noted "Approved as
+    issued"; a section someone edited keeps its own review. Nothing else in the gate stands in
+    the cores' way (no placeholder, typed link or block reference blocks any of the three).
+    Starting a pathway's update never waited on core publishing: it reads core's draft until
+    core publishes.
   - A CHANGE LOG PER REVISION (A-4): get_change_log gives, for a kind, what its core changed
     section by section when it moved to a revision and published (new, removed, renumbered,
     retitled, reworded), by stable key with the address before and after, on every door.
