@@ -10,6 +10,7 @@
 import { createServerFn } from '@tanstack/solid-start'
 import { and, desc, eq, inArray, isNull } from 'drizzle-orm'
 import { z } from 'zod'
+import { blockTargets, refsIn } from '#/content/block-refs.ts'
 import {
 	citationNumbers,
 	citedBody,
@@ -34,6 +35,7 @@ import { outlineOrder } from '#/lib/outline.ts'
 import { OCP_NAMESPACE, organisationNameOf, ROLE_LADDER, type Role, roles } from '#/lib/roles.ts'
 import type { WordSection } from '#/template/extract/word-source.ts'
 import { TEMPLATES, templateById } from '#/template/templates.ts'
+import { ownBlocks } from '#/update/review-state.ts'
 import * as access from './access.ts'
 import { CENTRAL_ORG_NAME, CENTRAL_ORG_SLUG } from './access.ts'
 import { partSections, type RestingBody, restingBodiesOf } from './bodies.ts'
@@ -275,11 +277,18 @@ async function derivedFor(
 			})
 		: null
 	const referenceNumbers = citationNumbers(cited)
+	// The blocks this document's references show (L-8), for the workspace to draw them.
+	const blocks = blockTargets(
+		rows.map((r) => ({ address: r.address, title: r.title, own: ownBlocks(r, resolvedBody(r)) })),
+		new Set(rows.flatMap((r) => refsIn(resolvedBody(r)))),
+	)
 	return {
 		referenceNumbers,
 		timeframes: timeframeRows(ordered),
 		map,
 		sections: sectionLabels(rows),
+		...(Object.keys(blocks).length > 0 ? { blocks } : {}),
+		documentId: document.id,
 		// One style for the whole document, its template revision's (V-8).
 		...(await citationView(d, document.templateId, Object.keys(referenceNumbers))),
 	}

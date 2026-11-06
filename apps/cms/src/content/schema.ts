@@ -40,6 +40,8 @@
  *                               (the template prints placeholders inside it)
  *   timeframeSnapshot (atom)    the "Snapshot of optimal timeframes" schematic, derived at
  *                               render from the document's timeframe boxes (decision 50)
+ *   blockRef (atom)             a block of the pathway's own shown in another of its
+ *                               sections by reference (L-8): reads as that block
  *   guidance                    a green/purple developer instruction to the author,
  *                               never published
  *   citation (inline atom)      a reference to a row of the document's references table.
@@ -526,6 +528,28 @@ const defineCarePoint = () =>
 		toDOM: () => ['p', { 'data-ocp': 'carePoint' }, 0],
 	})
 
+/**
+ * A block of the pathway's own shown in another of its sections by reference (L-8), as a
+ * core block is shown in every pathway: `ref` is that block's id. It reads as that block,
+ * its words wherever the block's are, and holds nothing of its own; a reader, the API and
+ * Word get the block's words in its place (content/block-refs.ts).
+ */
+const defineBlockRef = () =>
+	defineNodeSpec<'blockRef', { ref: string }>({
+		name: 'blockRef',
+		group: 'block',
+		atom: true,
+		selectable: true,
+		attrs: { ref: { default: '', validate: 'string' } },
+		parseDOM: [
+			{
+				tag: 'div[data-ocp="blockRef"]',
+				getAttrs: (element) => ({ ref: element.getAttribute('data-ref') ?? '' }),
+			},
+		],
+		toDOM: (node) => ['div', { 'data-ocp': 'blockRef', 'data-ref': String(node.attrs.ref) }],
+	})
+
 /** The snapshot schematic is a view over the document's timeframes, never authored. */
 const defineTimeframeSnapshot = () =>
 	defineNodeSpec({
@@ -905,6 +929,7 @@ const IDENTIFIED_BLOCKS = [
 	'carePoint',
 	'timeframeSnapshot',
 	'pathwayMap',
+	'blockRef',
 	'resourceList',
 	'resource',
 	'guidance',
@@ -1040,6 +1065,7 @@ export function defineContentSchema() {
 		defineCarePoint(),
 		defineTimeframeSnapshot(),
 		definePathwayMap(),
+		defineBlockRef(),
 		defineResourceList(),
 		defineResource(),
 		defineGuidance(),

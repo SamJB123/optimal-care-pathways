@@ -148,6 +148,13 @@ function block(node: JsonNode, derived: DerivedView): string {
 			return snapshot(derived)
 		case 'pathwayMap':
 			return ''
+		// A block shown by reference reads as its block (L-8): resolved before any reader gets
+		// a body; one still standing is a reference whose block is gone, and reads as nothing.
+		case 'blockRef': {
+			const target =
+				typeof node.attrs?.ref === 'string' ? derived.blocks?.[node.attrs.ref] : undefined
+			return target ? blocks([target.node], derived) : ''
+		}
 		default:
 			return blocks(children, derived)
 	}

@@ -20,6 +20,7 @@
 
 import { and, desc, eq, inArray } from 'drizzle-orm'
 import { cacheTagFor, PUBLISHED_CACHE_TAG } from '#/api/published.ts'
+import { blockTargets, refsIn, withBlockRefs } from '#/content/block-refs.ts'
 import { type AuthoredChange, changeAuthors, type LayeredSide } from '#/content/change-authors.ts'
 import {
 	citationNumbers,
@@ -59,7 +60,7 @@ import { outlineOrder } from '#/lib/outline.ts'
 import type { PrintedEdition } from '#/lib/printed-edition.ts'
 import { OCP_NAMESPACE, ROLE_LADDER, type Role } from '#/lib/roles.ts'
 import { documentRoomName } from '#/rooms/document-room.ts'
-import { blockStates, decidedSlots, withoutBlocks } from '#/update/review-state.ts'
+import { blockStates, decidedSlots, ownBlocks, withoutBlocks } from '#/update/review-state.ts'
 import { documentRole, type MembershipAuth } from './access.ts'
 import { restingBodiesOf } from './bodies.ts'
 import { citationView } from './citation-style.ts'
@@ -306,7 +307,7 @@ export async function resolveSections(
 	}
 	// A slot decided "Nothing to add" or deferred to the next review does not publish (V-2).
 	const decided = await decidedSlots(lc.d, documentId)
-	return outlineOrder(rows).map((row) => {
+	const ordered = outlineOrder(rows).map((row) => {
 		const shared =
 			row.ownership === 'shared' && row.coreSectionId ? cores.get(row.coreSectionId) : undefined
 		// A shared section: core's body with this pathway's layers over it (decision 161).
@@ -314,6 +315,20 @@ export async function resolveSections(
 			row.ownership === 'shared' && row.coreSectionId
 				? layeredBody(shared?.body ?? null, row.layersJson)
 				: (row.bodyJson ?? null)
+		return { row, shared, body }
+	})
+	// A block the document shows by reference in another of its sections reads as that block
+	// there (L-8): its words, wherever the block's are.
+	const targets = blockTargets(
+		ordered.map(({ row, body }) => ({
+			address: row.address,
+			title: row.title,
+			own: ownBlocks(row, body),
+		})),
+		new Set(ordered.flatMap(({ body }) => refsIn(body))),
+	)
+	return ordered.map(({ row, shared, body: raw }) => {
+		const body = withBlockRefs(raw, targets)
 		return {
 			row,
 			body,
@@ -740,6 +755,17 @@ export async function publishReadiness(
 				}
 			: { key: 'placeholders', level: 'ok', message: 'No placeholder text is left.' },
 	)
+
+	// A block shown by reference whose block is gone (L-8): resolving left the reference standing,
+	// and a reader would get nothing in its place.
+	const dangling = resolved.filter((s) => live(s) && refsIn(s.body).length > 0)
+	if (dangling.length > 0)
+		items.push({
+			key: 'blockRefs',
+			level: 'block',
+			message: `${dangling.length} section${dangling.length === 1 ? ' shows' : 's show'} a block by reference that is no longer in the document.`,
+			sections: dangling.map((s) => s.row.address),
+		})
 
 	const guidance = resolved.filter((s) => asWritten(s) && openItemsIn(s.body, s.notes) > 0)
 	items.push(

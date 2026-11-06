@@ -33,6 +33,7 @@ const builders: [string, () => JsonNode[]][] = [
 		'cross-reference to an added section',
 		() => insert.crossReference({ key: null, address: '4.2/x' }),
 	],
+	['a block shown by reference', () => insert.blockRef('blk_abc')],
 ]
 
 describe('insert builders', () => {

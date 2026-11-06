@@ -129,6 +129,22 @@ export const decidePassage = createServerFn({ method: 'POST' })
 		return r.decidePassage(await lifecycleOf(), { ...data, userId: requireUser(context.userId) })
 	})
 
+/** The document's own blocks a drafter can show elsewhere by reference (L-8). */
+export const blockChoices = createServerFn({ method: 'GET' })
+	.inputValidator(z.object({ documentId: id, query: z.string().max(200) }))
+	.handler(async ({ data, context }) => {
+		const r = await import('#/update/block-ref-doors.ts')
+		return r.blockChoices(await lifecycleOf(), { ...data, userId: requireUser(context.userId) })
+	})
+
+/** One of them by id, for a reference the editor has not loaded the block of (L-8). */
+export const shownBlock = createServerFn({ method: 'GET' })
+	.inputValidator(z.object({ documentId: id, blockId: z.string().min(1).max(80) }))
+	.handler(async ({ data, context }) => {
+		const r = await import('#/update/block-ref-doors.ts')
+		return r.shownBlock(await lifecycleOf(), { ...data, userId: requireUser(context.userId) })
+	})
+
 /** The central migration rules, for /admin (U-4, decision 194). */
 export const centralRules = createServerFn({ method: 'GET' }).handler(async ({ context }) => {
 	const r = await import('#/update/rules-admin.ts')

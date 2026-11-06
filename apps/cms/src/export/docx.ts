@@ -1364,6 +1364,14 @@ class Writer {
 				return this.snapshot(ctx)
 			case 'pathwayMap':
 				return this.pathwayMap(ctx)
+			// A block shown by reference is written as its block (L-8); the draft's bodies are
+			// resolved before they reach the file, so one still standing is a reference whose
+			// block is gone (the publish gate lists it), and writes nothing.
+			case 'blockRef': {
+				const ref = str(node.attrs?.ref)
+				const target = ref ? this.input.derived.blocks?.[ref] : undefined
+				return target ? this.block(target.node, ctx) : []
+			}
 			// blockquote, variant, column, doc: their content in place.
 			default:
 				return this.blocks(children, ctx)

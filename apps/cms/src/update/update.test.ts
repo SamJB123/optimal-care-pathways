@@ -694,3 +694,91 @@ describe('the central migration rules (U-4)', () => {
 		expect(listed?.leftOut).toEqual([{ name: 'Bowel cancer', passages: 1 }])
 	})
 })
+
+describe('a block shown by reference in several of a pathway’s sections (L-8)', () => {
+	const REF_ID = `pathway-ur-${run}`
+	const R1 = `r-u-one-${run}`
+	const R2 = `r-u-two-${run}`
+	const words = 'Geriatric domains – in Supportive care (Principle)'
+
+	beforeAll(async () => {
+		const d = db(env.DB)
+		await d.insert(schema.documents).values({
+			id: REF_ID,
+			kind: 'pathway',
+			templateId: 'cancer-test',
+			orgId: ORG,
+			slug: `pur-${run}`,
+			title: 'Older people',
+			subject: 'older people',
+			audience: 'population',
+		})
+		await d.insert(schema.sections).values([
+			{
+				id: R1,
+				documentId: REF_ID,
+				address: '1',
+				canonical: true,
+				title: 'Supportive care',
+				orderIndex: 1,
+				ownership: 'owned',
+				bodyJson: doc(p('blk_geri', text(words))),
+			},
+			{
+				id: R2,
+				documentId: REF_ID,
+				address: '2',
+				canonical: true,
+				title: 'Treatment',
+				orderIndex: 2,
+				ownership: 'owned',
+				bodyJson: doc(p('blk_own', text('Words of its own.')), {
+					type: 'blockRef',
+					attrs: { blockId: 'blk_ref', ref: 'blk_geri' },
+				}),
+			},
+		])
+	})
+
+	it('reads as its block wherever it is referenced, for every reader of the draft', async () => {
+		const resolved = await lc.resolveSections(lifecycle(), REF_ID)
+		const shown = resolved.find((s) => s.row.id === R2)?.body?.content?.[1]
+		expect(shown).toMatchObject({ type: 'paragraph', attrs: { blockId: 'blk_ref' } })
+		expect(plain(shown ?? null)).toBe(words)
+		const gate = await lc.publishReadiness(lifecycle(), REF_ID, `owner@${ORG}`)
+		expect(gate.items.find((i) => i.key === 'blockRefs')).toBeUndefined()
+	})
+
+	it('finds a block to show by its words, and reads one by its id', async () => {
+		const doors = await import('./block-ref-doors.ts')
+		const found = await doors.blockChoices(lifecycle(), {
+			documentId: REF_ID,
+			query: 'geriatric domains',
+			userId: MEMBER,
+		})
+		expect(found).toEqual([{ blockId: 'blk_geri', address: '1', title: 'Supportive care', words }])
+		expect(
+			await doors.shownBlock(lifecycle(), {
+				documentId: REF_ID,
+				blockId: 'blk_geri',
+				userId: MEMBER,
+			}),
+		).toMatchObject({ address: '1', node: { attrs: { blockId: 'blk_geri' } } })
+		await expect(
+			doors.blockChoices(lifecycle(), { documentId: REF_ID, query: 'geriatric', userId: 'nobody' }),
+		).rejects.toThrow(/not on this document/)
+	})
+
+	it('holds publishing back when the block it shows is gone', async () => {
+		await db(env.DB)
+			.update(schema.sections)
+			.set({ bodyJson: doc(p('blk_other', text('Rewritten.'))) })
+			.where(eq(schema.sections.id, R1))
+		const gate = await lc.publishReadiness(lifecycle(), REF_ID, `owner@${ORG}`)
+		expect(gate.items.find((i) => i.key === 'blockRefs')).toMatchObject({
+			level: 'block',
+			sections: ['2'],
+		})
+		expect(gate.blocked).toBe(true)
+	})
+})

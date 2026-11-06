@@ -21,6 +21,8 @@ import {
 import type { JsonNode } from '#/content/schema.ts'
 import type { EditorControl } from '#/lifecycle/workspace.ts'
 import { IMAGE_ACCEPT, imageProblem, imageUploadForm, uploadImage } from '#/server/files.ts'
+import { blockChoices } from '#/server/update-fns.ts'
+import type { BlockChoice } from '#/update/block-ref-doors.ts'
 import * as build from './insert.ts'
 
 type Action =
@@ -29,6 +31,7 @@ type Action =
 	| { kind: 'image' }
 	| { kind: 'table' }
 	| { kind: 'crossReference' }
+	| { kind: 'blockRef' }
 
 interface InsertItem {
 	id: string
@@ -124,6 +127,14 @@ const ITEMS: readonly InsertItem[] = [
 		keywords: 'section link see refer',
 		action: { kind: 'crossReference' },
 	},
+	{
+		id: 'blockRef',
+		label: 'A block from elsewhere in this document',
+		description:
+			'Show a block written once in another section here too: it reads as that block, wherever it is changed.',
+		keywords: 'reference repeat reuse same again shared block',
+		action: { kind: 'blockRef' },
+	},
 ]
 
 /** The items whose words hold every word of the query; a title that starts with the
@@ -154,7 +165,7 @@ export function InsertMenu(props: {
 	onCrossReference: () => void
 }) {
 	const listId = `ocp-insert-${createUniqueId()}`
-	const [view, setView] = createSignal<'list' | 'footnote' | 'image' | 'table'>('list')
+	const [view, setView] = createSignal<'list' | 'footnote' | 'image' | 'table' | 'blockRef'>('list')
 	const [query, setQuery] = createSignal('')
 	const [cursor, setCursor] = createSignal(0)
 	const matches = createMemo(() => filtered(query()))
@@ -261,7 +272,82 @@ export function InsertMenu(props: {
 						onBack={() => setView('list')}
 					/>
 				</Match>
+				<Match when={view() === 'blockRef'}>
+					<BlockRefForm
+						documentId={props.documentId}
+						onInsert={(ref) => put(build.blockRef(ref))}
+						onBack={() => setView('list')}
+					/>
+				</Match>
 			</Switch>
+		</div>
+	)
+}
+
+/** A block of the document's own to show here by reference (L-8), found by its words. */
+function BlockRefForm(props: {
+	documentId: string
+	onInsert: (ref: string) => void
+	onBack: () => void
+}) {
+	const [query, setQuery] = createSignal('')
+	const [choices, setChoices] = createSignal<BlockChoice[] | null>(null)
+	const [error, setError] = createSignal<string | null>(null)
+	let asked = 0
+	const find = (q: string) => {
+		setQuery(q)
+		const mine = ++asked
+		if (q.trim().length < 3) {
+			setChoices(null)
+			return
+		}
+		void blockChoices({ data: { documentId: props.documentId, query: q } })
+			.then((found) => {
+				if (mine === asked) setChoices(found)
+			})
+			.catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
+	}
+	return (
+		<div class="ocp-tool-form">
+			<p class="ocp-tool-heading">A block from elsewhere in this document</p>
+			<Field
+				label="Its words"
+				hint="Type a few of its words. It is shown here as it reads where it is written, and changes there change it here."
+			>
+				<TextInput value={query()} ref={focusSoon} onInput={(e) => find(e.currentTarget.value)} />
+			</Field>
+			<Show when={error()}>{(m) => <Notice colorBase="error">{m()}</Notice>}</Show>
+			<Show when={choices()}>
+				{(found) => (
+					<Show
+						when={found().length > 0}
+						fallback={<p class="ocp-tool-empty">No block of this document has those words.</p>}
+					>
+						<ul class="ocp-link-list">
+							<For each={found()}>
+								{(c) => (
+									<li>
+										<button
+											type="button"
+											class="ocp-link-target"
+											onMouseDown={(event) => event.preventDefault()}
+											onClick={() => props.onInsert(c.blockId)}
+										>
+											<span class="ocp-insert-label">{c.title ?? c.address}</span>
+											<span class="ocp-insert-description">{c.words}</span>
+										</button>
+									</li>
+								)}
+							</For>
+						</ul>
+					</Show>
+				)}
+			</Show>
+			<div class="ocp-tool-actions">
+				<Button type="button" variant="ghost" colorBase="neutral" onClick={() => props.onBack()}>
+					Back
+				</Button>
+			</div>
 		</div>
 	)
 }

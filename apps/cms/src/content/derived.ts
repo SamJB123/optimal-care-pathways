@@ -6,6 +6,7 @@
  * computes them for a page load and the client re-uses them when it renders a body.
  */
 
+import type { BlockTarget } from './block-refs.ts'
 import type { SectionNote } from './notes.ts'
 import { citationAsSet, type JsonNode } from './schema.ts'
 
@@ -84,6 +85,12 @@ export interface DerivedView {
 	 *  number. */
 	citationStyle?: 'numbered' | 'author-date'
 	referenceLabels?: Record<string, string>
+	/** The blocks the document's references show (L-8), by id, where a body still holds its
+	 *  references (the workspace); a resolved body (a reader's, the API's) shows the words. */
+	blocks?: Record<string, BlockTarget>
+	/** The document the view is of, where it is a draft's (the workspace): what a reference
+	 *  the view lacks the block of reads it from. */
+	documentId?: string
 }
 
 /** The author–date label a citation prints, when the document prints author–date. */

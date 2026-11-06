@@ -113,3 +113,6 @@ export const crossReference = (section: { key: string | null; address: string })
 		attrs: { key: section.key ?? '', address: section.address, form: 'label' },
 	},
 ]
+
+/** A block of the document's own shown here by reference (L-8): it reads as that block. */
+export const blockRef = (ref: string): JsonNode[] => [{ type: 'blockRef', attrs: { ref } }]

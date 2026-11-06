@@ -16,7 +16,8 @@ import {
 import { union } from '@prosekit/core'
 import type { EditorView } from '@prosekit/pm/view'
 import type { JSX } from '@solidjs/web'
-import type { Component } from 'solid-js'
+import { type Component, createEffect, createSignal, useContext } from 'solid-js'
+import type { BlockTarget } from '#/content/block-refs.ts'
 import {
 	BannerBlock,
 	type BlockProps,
@@ -42,6 +43,7 @@ import {
 	VariantsBlock,
 } from '#/content/blocks.tsx'
 import type { DerivedView } from '#/content/derived.ts'
+import { ShownBlock } from '#/content/render.tsx'
 import {
 	type BannerAttrs,
 	type BoxAttrs,
@@ -51,6 +53,7 @@ import {
 	guidanceAttrsOf,
 	type ResourceAttrs,
 } from '#/content/schema.ts'
+import { shownBlock } from '#/server/update-fns.ts'
 import { LAYERING_META } from './layering.ts'
 
 /** Every node view is its own Solid root (ProseMirror owns the mount), so the page's
@@ -132,6 +135,35 @@ const asAttrs =
 
 const str = (value: unknown, fallback = ''): string =>
 	typeof value === 'string' ? value : fallback
+
+/**
+ * A block shown by reference (L-8), while drafting: from the page's derived view, or, for a
+ * reference just inserted (the page loaded before it), read from the document by its id.
+ */
+function ReferencedInEditor(props: { refId: string }) {
+	const derived = useContext(DerivedContext)
+	const [read, setRead] = createSignal<{ ref: string; target: BlockTarget | null } | null>(null)
+	const known = () => derived().blocks?.[props.refId]
+	createEffect(
+		() => (known() ? null : { ref: props.refId, documentId: derived().documentId }),
+		(want) => {
+			if (!want?.documentId || !want.ref) return
+			void shownBlock({ data: { documentId: want.documentId, blockId: want.ref } })
+				.then((target) => setRead({ ref: want.ref, target }))
+				.catch(() => setRead({ ref: want.ref, target: null }))
+		},
+	)
+	const fetched = () => {
+		const r = read()
+		return r && r.ref === props.refId ? r : null
+	}
+	return (
+		<ShownBlock
+			target={known() ?? fetched()?.target}
+			loading={!known() && fetched() === null && !!derived().documentId}
+		/>
+	)
+}
 
 /** A block's id and layer on its view's element, as the schema writes them for every
  *  other block: what the margin lights a block by, and how a pathway's own blocks are told
@@ -267,6 +299,13 @@ export function defineTemplateNodeViews(derived: () => DerivedView, guidance: Gu
 			hasContent: false,
 			readAttrs: none,
 			component: provide(() => <PathwayMapBlock />),
+		}),
+		defineSolidNodeView<{ ref: string }>({
+			name: 'blockRef',
+			domAttrs: blockDomAttrs,
+			hasContent: false,
+			readAttrs: asAttrs((a) => ({ ref: str(a.ref) })),
+			component: provide((props) => <ReferencedInEditor refId={props.attrs.ref} />),
 		}),
 		defineSolidNodeView<{ referenceId: string; asSet: string | null; lettered: boolean }>({
 			name: 'citation',

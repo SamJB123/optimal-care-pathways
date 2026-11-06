@@ -403,3 +403,17 @@ sup[data-ocp="citation"]::before {
 	text-decoration-color: color-mix(in oklab, currentColor 60%, transparent);
 	opacity: 0.7;
 }
+
+/* A block shown by reference (L-8), while drafting: the block as it reads, a hairline beside
+   it and the section it is shown from under it. A reader sees the block alone (its body is
+   resolved before it reaches a page). */
+.ocp-body div[data-ocp="blockRef"] {
+	margin-block: 0.5rem;
+	padding-inline-start: 0.75rem;
+	border-inline-start: 2px dashed var(--family, var(--color-primary));
+}
+.ocp-body div[data-ocp="blockRef"] .ocp-block-ref-from {
+	margin: 0.15rem 0 0;
+	font-size: var(--t-xs);
+	color: var(--color-base-content-muted);
+}

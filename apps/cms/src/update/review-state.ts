@@ -173,9 +173,15 @@ export async function blockStates(input: {
 	for (const s of input.sections) {
 		if (s.row.hidden || s.row.apparatus) continue
 		const listed = new Set<string>()
+		// A block shown by reference (L-8) is judged where it stands, never again where it is shown.
+		const references = new Set(
+			ownBlocks(s.row, s.row.bodyJson ?? null)
+				.filter((n) => n.type === 'blockRef')
+				.flatMap((n) => (typeof n.attrs?.blockId === 'string' ? [n.attrs.blockId] : [])),
+		)
 		for (const node of ownBlocks(s.row, s.body)) {
 			const blockId = typeof node.attrs?.blockId === 'string' ? node.attrs.blockId : null
-			if (!blockId) continue
+			if (!blockId || references.has(blockId)) continue
 			const sentences = blockSentences(
 				publishBody({ type: 'doc', content: [node] }, document.subject, 'pathway') ?? node,
 			)

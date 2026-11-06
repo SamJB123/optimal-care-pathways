@@ -13,6 +13,7 @@
 import { Dynamic, type JSX } from '@solidjs/web'
 import { createContext, For, Match, Show, Switch, untrack, useContext } from 'solid-js'
 import { publishedSectionHref, withReadingPathway } from '#/lib/hrefs.ts'
+import type { BlockTarget } from './block-refs.ts'
 import {
 	BannerBlock,
 	BoxBlock,
@@ -271,10 +272,48 @@ function Block(props: { node: JsonNode; next?: JsonNode }) {
 			<Match when={props.node.type === 'timeframeSnapshot'}>
 				<TimeframeSnapshotBlock />
 			</Match>
+			<Match when={props.node.type === 'blockRef'}>
+				<ReferencedBlock refId={str(attrs().ref)} />
+			</Match>
 			<Match when={props.node.type === 'pathwayMap'}>
 				<PathwayMapBlock />
 			</Match>
 		</Switch>
+	)
+}
+
+/** A block shown by reference (L-8), as the page's derived view holds it. */
+function ReferencedBlock(props: { refId: string }) {
+	const derived = useContext(DerivedContext)
+	return <ShownBlock target={derived().blocks?.[props.refId]} />
+}
+
+/**
+ * A block of the document's own shown where a reference stands (L-8): the block itself,
+ * marked as shown from the section that holds it; or, its block gone, a note saying so (the
+ * publish gate lists it). The editor's view of a reference draws the same.
+ */
+export function ShownBlock(props: { target: BlockTarget | null | undefined; loading?: boolean }) {
+	return (
+		<div class="ocp-block-ref" data-ocp="blockRef">
+			<Show
+				when={props.target}
+				fallback={
+					<p class="ocp-block-ref-from">
+						{props.loading
+							? 'Reading the block shown here…'
+							: 'The block shown here is no longer in the document.'}
+					</p>
+				}
+			>
+				{(t) => (
+					<>
+						<Block node={t().node} />
+						<p class="ocp-block-ref-from">Shown from {t().title ?? t().address}</p>
+					</>
+				)}
+			</Show>
+		</div>
 	)
 }
 
