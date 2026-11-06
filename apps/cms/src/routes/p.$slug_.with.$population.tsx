@@ -19,6 +19,7 @@ import type { JsonNode } from '#/content/schema.ts'
 import { familyStyle } from '#/lib/family.ts'
 import { libraryLink, publishedLink } from '#/lib/links.ts'
 import { ReadingFrame } from '#/published/ReadingFrame.tsx'
+import { holdsReferences } from '#/template/references-part.ts'
 import './composed.css'
 
 export const Route = createFileRoute('/p/$slug_/with/$population')({
@@ -94,6 +95,14 @@ function ComposedReading(props: { reading: Reading }) {
 			sections: { byKey: {}, byAddress: {} },
 		}),
 	)
+	// The References list prints under the cancer pathway's References part, as its own page
+	// prints it; a reading without that part gets one after its last section.
+	const listPart = createMemo(() => {
+		const part = r().sections.find(
+			(s) => s.parentAddress === null && s.source === 'cancer' && holdsReferences(s.key),
+		)
+		return part ? anchorOf(part.from, part.address) : null
+	})
 	const nav = createMemo(() =>
 		r()
 			.sections.filter((s) => s.parentAddress === null)
@@ -186,10 +195,17 @@ function ComposedReading(props: { reading: Reading }) {
 								</div>
 							)}
 						</For>
+						<Show
+							when={
+								anchorOf(section.from, section.address) === listPart() && r().references.length > 0
+							}
+						>
+							<ReferenceList references={r().references} />
+						</Show>
 					</section>
 				)}
 			</For>
-			<Show when={r().references.length > 0}>
+			<Show when={listPart() === null && r().references.length > 0}>
 				<section class="ocp-published-section ocp-published-references" data-depth="0">
 					<h2 class="ocp-published-title" id="references">
 						References

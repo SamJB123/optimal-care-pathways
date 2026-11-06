@@ -140,6 +140,7 @@ export function draftExport(
 					? withNotes(s.publishable, s.notes)
 					: s.publishable,
 			address: s.row.address,
+			key: s.row.key ?? null,
 			source: s.row.source,
 			icon: s.row.icon,
 			...(kind === 'pathway' ? { written: writtenBlocks(s.row) } : {}),

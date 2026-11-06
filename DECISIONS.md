@@ -949,6 +949,13 @@ PDFs. Where a decision below changes an earlier one, the earlier entry says so.
     get_document_full gives the Principles' `populationConsiderations`. The note under
     Navigation and care coordination names supportive care; it stands in Navigation's section,
     so its panel is Navigation's (Supportive care has its own note).
+  - THE REFERENCES LIST PRINTS UNDER THE TEMPLATE'S OWN REFERENCES HEADING (found checking P-4).
+    Every template sets References as a part with no words (the cancer and population templates
+    before their quick reference guide), and every pathway carries it; the reading page, its PDF
+    and the layered reading printed a second "References" heading after the last section. The
+    part is found by its stable key (template/references-part.ts, tested against the seeds), the
+    list prints under it, and the page adds a heading of its own only for a document without the
+    part. An author–date Word export does the same; a numbered one's endnotes are Word's own.
 
 ## How the owner wants the work done
 

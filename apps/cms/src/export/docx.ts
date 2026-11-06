@@ -60,6 +60,7 @@ import {
 	type JsonNode,
 } from '#/content/schema.ts'
 import { imprintDate, numberLabel } from '#/lib/labels.ts'
+import { holdsReferences } from '#/template/references-part.ts'
 import { metafileOf } from '#/template/templates.ts'
 import { align } from './align.ts'
 import {
@@ -90,6 +91,9 @@ export interface DocxSection {
 	body: JsonNode | null
 	/** Where the section's cross-references land (its address). */
 	address?: string
+	/** The section's stable key: the template's References part's is where an author–date
+	 *  list prints. */
+	key?: string | null
 	/** The heading's Word paragraph id (`sections.source`), when it was read from Word. */
 	source?: string | null
 	/** The section's icon (a principle's), as an image `src`. */
@@ -1007,15 +1011,16 @@ class Writer {
 		return `<w:r>${rPr ? `<w:rPr>${rPr}</w:rPr>` : ''}<w:footnoteReference w:id="${id}"/></w:r>`
 	}
 
-	/** Where the document prints author–date (V-8): its references as a list after the
-	 *  text, in the order of their words (the author first), each as the published list
-	 *  prints it. Numbered, none: the endnotes are the list. */
-	referenceList(): string {
+	/** Where the document prints author–date (V-8): its references as a list, in the order of
+	 *  their words (the author first), each as the published list prints it, under the
+	 *  template's own References heading (`underPart`), else after the text under a heading
+	 *  of its own. Numbered, none: the endnotes are the list. */
+	referenceList(underPart: boolean): string {
 		if (this.input.derived.citationStyle !== 'author-date') return ''
 		const heading = this.styleId('heading 1')
 		const listed = [...this.input.references].sort((a, b) => a.citation.localeCompare(b.citation))
 		return [
-			`<w:p>${pPrOf('', { style: heading })}${textRun('References')}</w:p>`,
+			...(underPart ? [] : [`<w:p>${pPrOf('', { style: heading })}${textRun('References')}</w:p>`]),
 			...listed.map((r) => `<w:p>${pPrOf('', {})}${this.referenceRuns(r, null)}</w:p>`),
 		].join('')
 	}
@@ -2272,10 +2277,14 @@ export async function draftDocx(input: DraftDocxInput): Promise<Uint8Array<Array
 	for (const [src, picture] of loaded) if (picture) pictures.set(src, picture)
 
 	const writer = new Writer(input, pictures)
-	const body =
-		writer.front() +
-		writer.serialize(input.sections.flatMap((s) => writer.section(s))) +
-		writer.referenceList()
+	// An author–date list prints under the template's References part, where it has one.
+	const part = input.sections.findIndex((s) => s.depth === 0 && holdsReferences(s.key))
+	const upTo = part === -1 ? input.sections.length : part + 1
+	const front = writer.front()
+	const before = writer.serialize(input.sections.slice(0, upTo).flatMap((s) => writer.section(s)))
+	const list = writer.referenceList(part !== -1)
+	const after = writer.serialize(input.sections.slice(upTo).flatMap((s) => writer.section(s)))
+	const body = front + before + list + after
 	const date = imprintDate(input.exportedAt)
 	const encoder = new TextEncoder()
 	const decoder = new TextDecoder()

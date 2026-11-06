@@ -25,6 +25,7 @@ import { ReferenceList } from '#/content/references.tsx'
 import { RenderedBody } from '#/content/render.tsx'
 import type { JsonNode } from '#/content/schema.ts'
 import { numberLabel } from '#/lib/labels.ts'
+import { holdsReferences } from '#/template/references-part.ts'
 import { ReadingFrame } from './ReadingFrame.tsx'
 
 export interface ReadingSection {
@@ -68,14 +69,15 @@ function depthOf(address: string, parentOf: Map<string, string | null>): number 
 	return depth
 }
 
-/** A top-level part's spine entry: its step number, or a quiet rule, and its words. */
+/** A top-level part's spine entry: its step number, or a quiet rule (the References part's
+ *  pilcrow), and its words. */
 function spineEntry(s: ReadingSection): DocsNavItem {
 	const step = stepNumberOfAddress(s.address)
 	const title = s.title ?? s.address
 	// A step part's title repeats its number ("Step 4: Treatment"); the mark carries it.
 	return {
 		href: `#${s.address}`,
-		mark: step !== null ? String(step) : '·',
+		mark: step !== null ? String(step) : holdsReferences(s.key) ? '¶' : '·',
 		label: step !== null ? title.replace(/^Step\s+\d+\s*:\s*/i, '') : title,
 	}
 }
@@ -115,11 +117,17 @@ export function ReadingDocument(props: {
 			...(props.document.panels ? { panels: props.document.panels } : {}),
 		}),
 	)
+	// The References list prints under the template's own References heading; a document
+	// without that part gets one after its last section.
+	const listPart = createMemo(
+		() =>
+			props.document.sections.find((s) => s.parentAddress === null && holdsReferences(s.key))
+				?.address ?? null,
+	)
+	const listAtEnd = () => listPart() === null && props.document.references.length > 0
 	const spine = createMemo((): DocsNavItem[] => [
 		...props.document.sections.filter((s) => s.parentAddress === null).map(spineEntry),
-		...(props.document.references.length > 0
-			? [{ href: '#references', mark: '¶', label: 'References' }]
-			: []),
+		...(listAtEnd() ? [{ href: '#references', mark: '¶', label: 'References' }] : []),
 	])
 	return (
 		<ReadingFrame
@@ -137,10 +145,14 @@ export function ReadingDocument(props: {
 			<DerivedContext value={derived}>
 				<For each={props.document.sections}>
 					{(section) => (
-						<ReadingSectionView section={section} depth={depthOf(section.address, parentOf())} />
+						<ReadingSectionView
+							section={section}
+							depth={depthOf(section.address, parentOf())}
+							references={section.address === listPart() ? props.document.references : undefined}
+						/>
 					)}
 				</For>
-				<Show when={props.document.references.length > 0}>
+				<Show when={listAtEnd()}>
 					<section class="ocp-published-section ocp-published-references" data-depth="0">
 						<h2 class="ocp-published-title" id="references">
 							References
@@ -153,8 +165,13 @@ export function ReadingDocument(props: {
 	)
 }
 
-/** One section, its heading at the level its depth gives it. */
-function ReadingSectionView(props: { section: ReadingSection; depth: number }) {
+/** One section, its heading at the level its depth gives it; the template's References part
+ *  with the list under its heading. */
+function ReadingSectionView(props: {
+	section: ReadingSection
+	depth: number
+	references?: NumberedReference[] | undefined
+}) {
 	const derived = useContext(DerivedContext)
 	const content = () => (
 		<>
@@ -173,7 +190,11 @@ function ReadingSectionView(props: { section: ReadingSection; depth: number }) {
 	)
 	return (
 		<section
-			class="ocp-published-section"
+			class={
+				props.references
+					? 'ocp-published-section ocp-published-references'
+					: 'ocp-published-section'
+			}
 			data-depth={props.depth}
 			data-ownership={props.section.ownership}
 		>
@@ -200,6 +221,9 @@ function ReadingSectionView(props: { section: ReadingSection; depth: number }) {
 			</Show>
 			<Show when={props.section.body}>
 				{(body) => <RenderedBody body={body()} derived={derived()} notes={props.section.notes} />}
+			</Show>
+			<Show when={props.references?.length ? props.references : null}>
+				{(references) => <ReferenceList references={references()} />}
 			</Show>
 		</section>
 	)

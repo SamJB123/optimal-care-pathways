@@ -17,6 +17,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { citationNumbers, citedBody, type DerivedView, timeframeRows } from '#/content/derived.ts'
 import { publishBody } from '#/content/publish.ts'
 import { type JsonMark, type JsonNode, parseBody } from '#/content/schema.ts'
+import { REFERENCES_PARTS } from '#/template/references-part.ts'
 import { mediaUrl, TEMPLATE_ISSUE, templateByKey } from '#/template/templates.ts'
 import { type DocxSection, draftDocx, pictureOf } from './docx.ts'
 import { openTemplate, type TemplateBase } from './template-base.ts'
@@ -209,8 +210,9 @@ const images: Record<string, Buffer> = {
 	'/files/images/doc/drawing.svg': SVG,
 }
 
-async function build(sections: DocxSection[]) {
+async function build(sections: DocxSection[], style: Pick<DerivedView, 'citationStyle'> = {}) {
 	const derived: DerivedView = {
+		...style,
 		sections: { byKey: {}, byAddress: {} },
 		referenceNumbers: citationNumbers(sections.map((s) => citedBody(s.titleCitations, s.body))),
 		timeframes: timeframeRows(
@@ -472,6 +474,44 @@ describe('the draft as a Word file, on the template', () => {
 		expect(document).toContain('>test cancer</w:t>')
 		expect(document).not.toContain('Write the subject here.')
 		expect(document).not.toContain('for this pathway only')
+	})
+
+	it('prints an author–date list under the template’s References heading, else after the text under its own', async () => {
+		const part = (title: string, words: string | null, key: string | null = null): DocxSection => ({
+			depth: 0,
+			printedNumber: null,
+			title,
+			titleCitations: [],
+			key,
+			body: { type: 'doc', content: [words ? p(text(words)) : { type: 'paragraph' }] },
+		})
+		const headings = (document: string) => document.split('>References</w:t>').length - 1
+		const underPart = (
+			await build(
+				[
+					part('Find out more', 'Where to read further.'),
+					part('References', null, REFERENCES_PARTS.cancer),
+					part('Quick reference guide', 'The guide’s words.'),
+				],
+				{ citationStyle: 'author-date' },
+			)
+		).document
+		expect(headings(underPart)).toBe(1)
+		const heading = underPart.indexOf('>References</w:t>')
+		const entry = underPart.indexOf('Second reference.')
+		expect(entry).toBeGreaterThan(heading)
+		expect(entry).toBeLessThan(underPart.indexOf('The guide’s words.'))
+		// No References part: the list follows the text under a heading of its own.
+		const atEnd = (
+			await build([part('Find out more', 'Where to read further.')], {
+				citationStyle: 'author-date',
+			})
+		).document
+		expect(headings(atEnd)).toBe(1)
+		expect(atEnd.indexOf('Second reference.')).toBeGreaterThan(atEnd.indexOf('>References</w:t>'))
+		expect(atEnd.indexOf('>References</w:t>')).toBeGreaterThan(
+			atEnd.indexOf('Where to read further.'),
+		)
 	})
 
 	it('reads an image size off its bytes, and refuses what Word cannot embed', () => {
