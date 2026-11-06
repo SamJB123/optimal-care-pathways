@@ -59,6 +59,7 @@ import { outlineOrder } from '#/lib/outline.ts'
 import type { PrintedEdition } from '#/lib/printed-edition.ts'
 import { OCP_NAMESPACE, ROLE_LADDER, type Role } from '#/lib/roles.ts'
 import { documentRoomName } from '#/rooms/document-room.ts'
+import { blockStates, decidedSlots, withoutBlocks } from '#/update/review-state.ts'
 import { documentRole, type MembershipAuth } from './access.ts'
 import { restingBodiesOf } from './bodies.ts'
 import { citationView } from './citation-style.ts'
@@ -303,6 +304,8 @@ export async function resolveSections(
 				})
 		}
 	}
+	// A slot decided "Nothing to add" or deferred to the next review does not publish (V-2).
+	const decided = await decidedSlots(lc.d, documentId)
 	return outlineOrder(rows).map((row) => {
 		const shared =
 			row.ownership === 'shared' && row.coreSectionId ? cores.get(row.coreSectionId) : undefined
@@ -318,7 +321,11 @@ export async function resolveSections(
 				row.ownership === 'shared' && row.coreSectionId
 					? withTicks(shared?.notes ?? [], parseTicks(row.ticksJson))
 					: parseNotes(row.notesJson),
-			publishable: publishBody(body, document.subject, publishAsFor(document.kind)),
+			publishable: publishBody(
+				withoutBlocks(body, decided.get(row.id) ?? new Set()),
+				document.subject,
+				publishAsFor(document.kind),
+			),
 			coreSource:
 				row.ownership === 'shared' && row.coreSectionId ? (shared?.source ?? 'draft') : null,
 			core: row.ownership === 'shared' && row.coreSectionId ? (shared?.body ?? null) : null,
@@ -825,6 +832,66 @@ export async function publishReadiness(
 	}
 
 	if (document.kind === 'pathway') {
+		// Review states per block (V-1, U-5): an open clinical review blocks; developer and
+		// data-team reviews, and words with no source in the edition or the template, are
+		// counted until cleared.
+		const states = await blockStates({ d: lc.d, document, sections: resolved })
+		const open = (need: string) =>
+			states.filter((b) => b.reviews.some((r) => r.need === need && r.clearedAt === null))
+		const clinical = open('clinical')
+		items.push(
+			clinical.length > 0
+				? {
+						key: 'clinical',
+						level: 'block',
+						message: `${clinical.length} block${clinical.length === 1 ? ' waits' : 's wait'} on clinical review.`,
+						sections: [...new Set(clinical.map((b) => b.address))],
+					}
+				: { key: 'clinical', level: 'ok', message: 'No block waits on clinical review.' },
+		)
+		const others = [...open('developer'), ...open('data')]
+		if (others.length > 0)
+			items.push({
+				key: 'reviews',
+				level: 'warn',
+				message: `${others.length} block${others.length === 1 ? ' waits' : 's wait'} on developer or data-team review.`,
+				sections: [...new Set(others.map((b) => b.address))],
+			})
+		const unsourced = states.filter((b) => b.provenance === 'unsourced' && !b.unsourcedCleared)
+		items.push(
+			unsourced.length > 0
+				? {
+						key: 'unsourced',
+						level: 'warn',
+						message: `${unsourced.length} block${unsourced.length === 1 ? ' has' : 's have'} words found in neither the printed edition nor the template: unsourced, needs review.`,
+						sections: [...new Set(unsourced.map((b) => b.address))],
+					}
+				: {
+						key: 'unsourced',
+						level: 'ok',
+						message: 'Every block’s words are the edition’s or the template’s, or cleared.',
+					},
+		)
+		const deferredSlots = await lc.d
+			.select({ sectionId: schema.slotDecisions.sectionId })
+			.from(schema.slotDecisions)
+			.where(
+				and(
+					eq(schema.slotDecisions.documentId, documentId),
+					eq(schema.slotDecisions.kind, 'deferred'),
+				),
+			)
+		if (deferredSlots.length > 0) {
+			const addressOf = new Map(resolved.map((s) => [s.row.id, s.row.address]))
+			items.push({
+				key: 'deferred',
+				level: 'ok',
+				message: `${deferredSlots.length} slot${deferredSlots.length === 1 ? ' is' : 's are'} deferred to the next review and will not publish.`,
+				sections: [...new Set(deferredSlots.map((s) => addressOf.get(s.sectionId) ?? ''))].filter(
+					Boolean,
+				),
+			})
+		}
 		const shared = resolved.filter((s) => live(s) && s.row.ownership === 'shared')
 		const unpublishedCore = shared.filter((s) => s.coreSource === 'draft')
 		items.push(

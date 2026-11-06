@@ -51,6 +51,14 @@ export interface RedraftCorrections {
 	/** The redraft's own printed slips the import normalises (decision 45), by paragraph id,
 	 *  as the template's are (leftovers.ts `slips`): spaces typed at the edge of a title. */
 	slips: Readonly<Record<string, Slip>>
+	/** Comments that ask for a review of what they are anchored to (V-1, decision 191), by
+	 *  Word comment id: the review states the block takes. The import refuses an entry whose
+	 *  comment is gone or anchors to no block. */
+	reviews: Readonly<Record<string, readonly ('developer' | 'clinical' | 'data')[]>>
+	/** Sentences the redraft writes where a slot has nothing yet, meaning "to come at the next
+	 *  review" (V-2, decision 193), by paragraph id: the slot is deferred with the sentence,
+	 *  word for word, as its reason, and the sentence leaves the text. */
+	deferred: Readonly<Record<string, string>>
 }
 
 export const NO_REDRAFT_CORRECTIONS: RedraftCorrections = {
@@ -61,7 +69,14 @@ export const NO_REDRAFT_CORRECTIONS: RedraftCorrections = {
 	letteredReferences: {},
 	figures: {},
 	slips: {},
+	reviews: {},
+	deferred: {},
 }
+
+/** "Copilot new text - for AE, OCP developer, clinical review" (older people, eight threads). */
+const DEVELOPER_AND_CLINICAL = ['developer', 'clinical'] as const
+const DATA_TEAM = ['data'] as const
+const DEVELOPER = ['developer'] as const
 
 const PHARMACOGENETICS =
 	'The redraft retyped the 3.2.3 Pharmacogenetics heading paragraph (a new paragraph id) with the body text the template typed after a line break inside it, as the template does (05FDA88F).'
@@ -124,6 +139,23 @@ export const REDRAFT_CORRECTIONS: Readonly<Record<string, RedraftCorrections>> =
 			},
 		},
 		slips: {},
+		reviews: {},
+		// Thirteen slots the drafters left for the next review, each saying so (decision 193).
+		deferred: {
+			'039D1654': 'No content available – to be included at future review and update.',
+			'547F39A3': 'No content available – to be included at future review and update.',
+			'6B3217D1': 'No content available – to be included at future review and update.',
+			'6B182172': 'No content available – to be included at future review and update.',
+			'05D89F2F': 'No content available – to be include at future review and update.',
+			'65A71661': 'No content available – to be included at future review and update.',
+			'372EAE10': 'No content available – to be included at future review and update',
+			'6AD28D2D': 'No content available – to be included at future review and update',
+			'4DB3BFE3': 'No content available – to be included at future review and update',
+			'7D1C491F': 'No content available – to be included at future review and update.',
+			'0EEEE864': 'No content available – to be included at future review and update.',
+			'116F23B4': 'No content available – to be included at future review and update',
+			'3BADA0DD': 'No content available – to be included at future review and update',
+		},
 	},
 	'older-people-with-cancer': {
 		sections: { '45A00B2E': { core: '05FDA88F', why: PHARMACOGENETICS } },
@@ -180,6 +212,26 @@ export const REDRAFT_CORRECTIONS: Readonly<Record<string, RedraftCorrections>> =
 		// "Deprescribing tools " (4.2): a bold resource title alone in its row, a space typed
 		// at its end inside its own run.
 		slips: { '6F065A28': 'edge spaces' },
+		// The comments that ask for a review (decision 191), as each says it.
+		reviews: {
+			'243': DEVELOPER_AND_CLINICAL, // "Copilot new text - for AE, OCP developer, clinical review"
+			'249': DEVELOPER_AND_CLINICAL,
+			'271': DEVELOPER_AND_CLINICAL,
+			'288': DEVELOPER_AND_CLINICAL,
+			'292': DEVELOPER_AND_CLINICAL,
+			'296': DEVELOPER_AND_CLINICAL,
+			'307': DEVELOPER_AND_CLINICAL,
+			'358': DEVELOPER_AND_CLINICAL,
+			'176': DATA_TEAM, // "Copilot generated - Data team to review and approve"
+			'178': DATA_TEAM, // "Need data team feedback and detail of references to include"
+			'192': DATA_TEAM, // "New content from Copilot - for Data team review/approval"
+			'194': DATA_TEAM, // "Need data team feedback and reference details"
+			'76': DEVELOPER, // "To check with OCP developer"
+			'319': DEVELOPER, // "Check with developers - not in reference list?"
+			'328': DEVELOPER, // "Check with developers - not in reference list"
+			'338': DEVELOPER, // "Flag for developers to check - this has been drawn from the content"
+		},
+		deferred: {},
 	},
 }
 

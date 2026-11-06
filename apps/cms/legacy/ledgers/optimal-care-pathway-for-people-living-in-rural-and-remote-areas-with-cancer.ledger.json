@@ -23,7 +23,7 @@
 			"legacyTitle": "1.1 Prevention",
 			"destination": "1.1",
 			"how": "diverged",
-			"note": "legacy text of the shared 1.1: the draft carries the core text; the legacy text stays in the printed edition, to place beside it"
+			"note": "legacy text of the shared 1.1: the draft carries the core text and the edition's after it, to place (decision 188)"
 		},
 		{
 			"legacyKey": "step-1/risk-factors",
@@ -42,7 +42,7 @@
 			"legacyTitle": "1.4 Early detection",
 			"destination": "1.2",
 			"how": "diverged",
-			"note": "legacy text of the shared 1.2: the draft carries the core text; the legacy text stays in the printed edition, to place beside it"
+			"note": "legacy text of the shared 1.2: the draft carries the core text and the edition's after it, to place (decision 188)"
 		},
 		{
 			"legacyKey": "step-1/early-detection/screening-recommendations",

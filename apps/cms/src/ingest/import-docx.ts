@@ -134,10 +134,17 @@ export interface DocxImportReport {
 	figures: { core: number; template: number; replaced: number }
 }
 
+export type BlockReviewInsert = typeof schema.blockReviews.$inferInsert
+export type SlotDecisionInsert = typeof schema.slotDecisions.$inferInsert
+
 export interface DocxImport {
 	sections: SectionInsert[]
 	references: ReferenceInsert[]
 	comments: CommentInsert[]
+	/** Review states the redraft's comments ask for (V-1). */
+	reviews: BlockReviewInsert[]
+	/** Slots its drafters left for the next review (V-2). */
+	deferred: SlotDecisionInsert[]
 	origins: LegacyImport['origins']
 	report: DocxImportReport
 	/** Each imported section's whole body as the redraft has it, by section id, before it
@@ -1089,11 +1096,70 @@ export function importDocx(input: DocxImportInput): DocxImport {
 		}
 	})
 
+	// ---- review states the comments ask for (V-1, decision 191) ----------------------------
+	// By comment id in the correction list, never by a comment's words: each on the block the
+	// comment is anchored to.
+	const reviews: BlockReviewInsert[] = []
+	for (const [commentId, needs] of Object.entries(corrections.reviews)) {
+		const c = input.comments.find((x) => x.id === commentId)
+		if (!c)
+			throw new Error(
+				`corrections.ts: comment ${commentId} of ${slug} asks for a review but is not in the file; read it again`,
+			)
+		const at = c.anchor ? landing.get(c.anchor) : undefined
+		const row = sectionRowOfRedraft(at?.redraftSection)
+		if (!at || !row)
+			throw new Error(
+				`corrections.ts: comment ${commentId} of ${slug} asks for a review of no block; read it again`,
+			)
+		for (const need of needs)
+			reviews.push({
+				id: id('block-review', `import:${scope}:${commentId}:${need}`),
+				documentId: draft.document.id,
+				sectionId: row.id ?? '',
+				blockId: movedTo.get(at.blockId) ?? at.blockId,
+				need,
+				note: c.text,
+				source: 'import',
+				raisedBy: `word:${c.author}`,
+				...(c.date ? { raisedAt: new Date(c.date) } : {}),
+			})
+	}
+
+	// ---- slots left for the next review (V-2, decision 193) -------------------------------
+	// By paragraph id in the correction list: the drafters' sentence stays in the draft as they
+	// wrote it, and its block is deferred, the sentence its reason, so it never publishes.
+	const deferred: SlotDecisionInsert[] = []
+	for (const [paraId, sentence] of Object.entries(corrections.deferred)) {
+		const at = landing.get(paraId)
+		const row = sectionRowOfRedraft(at?.redraftSection)
+		const block = at ? blocksById.get(at.blockId) : undefined
+		const words = (block?.content ?? [])
+			.map((n) => n.text ?? '')
+			.join('')
+			.trim()
+		if (!at || !row || words !== sentence)
+			throw new Error(
+				`corrections.ts: ${paraId} of ${slug} is listed as deferred with "${sentence}", which ${at ? `reads "${words}"` : 'is not a block'}; read it again`,
+			)
+		deferred.push({
+			id: id('slot-decision', `import:${scope}:${paraId}`),
+			documentId: draft.document.id,
+			sectionId: row.id ?? '',
+			blockId: movedTo.get(at.blockId) ?? at.blockId,
+			kind: 'deferred',
+			reason: sentence,
+			decidedBy: 'word:the drafters',
+		})
+	}
+
 	const kept = new Set(sections.map((s) => s.id))
 	return {
 		sections,
 		references: pathwayRefs,
 		comments,
+		reviews,
+		deferred,
 		full,
 		origins: draft.origins.filter((o) => kept.has(o.sectionId)),
 		report: {

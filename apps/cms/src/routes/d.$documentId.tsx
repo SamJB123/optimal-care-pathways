@@ -38,6 +38,7 @@ import {
 	draftPdfHref,
 	editionsLink,
 	homeLink,
+	openItemsLink,
 	partLink,
 	previewLink,
 	publishedLink,
@@ -474,6 +475,13 @@ function DocumentShell() {
 			kind: 'Action',
 			keywords: ['citations'],
 			go: referencesLink(params().documentId),
+		},
+		{
+			id: 'act:open-items',
+			label: 'Open items: reviews, unsourced text and slots',
+			kind: 'Action',
+			keywords: ['review', 'clinical', 'unsourced', 'slot', 'deferred', 'nothing to add'],
+			go: openItemsLink(params().documentId),
 		},
 		{
 			id: 'act:hidden',

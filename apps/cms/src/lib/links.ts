@@ -47,6 +47,10 @@ export const editionsLink = (documentId: string) =>
 	linkOptions({ to: '/d/$documentId/versions', params: { documentId } })
 export const referencesLink = (documentId: string) =>
 	linkOptions({ to: '/d/$documentId/references', params: { documentId } })
+export const openItemsLink = (documentId: string) =>
+	linkOptions({ to: '/d/$documentId/open-items', params: { documentId } })
+export const reconcileLink = (documentId: string) =>
+	linkOptions({ to: '/d/$documentId/reconcile', params: { documentId } })
 
 /* The plain paths live in hrefs.ts, which never touches the router, so the seed scripts
    and the extractor can use them; they are the same functions from here. */

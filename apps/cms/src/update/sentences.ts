@@ -8,13 +8,19 @@
 
 import type { JsonNode } from '#/content/schema.ts'
 
-/** Words as compared: case, spacing and quotation marks aside. */
+/** Words as compared: case, spacing and quotation marks aside. Spacing includes a space left
+ *  before a stop or a comma, or inside a bracket, where a citation stood ("in 2020 ." where
+ *  the draft has "in 2020."), and the brackets a citation stood in, empty without it ("in
+ *  2020 ()."): a citation is no word, and the words and their punctuation are the same. */
 export const normalWords = (text: string): string =>
 	text
 		.normalize('NFKC')
 		.replace(/[‘’‛`´]/g, "'")
 		.replace(/[“”„]/g, '"')
 		.replace(/[ \s]+/g, ' ')
+		.replace(/ ?(\( ?\)|\[ ?\])/g, '')
+		.replace(/ (?=[.,;:!?)\]])/g, '')
+		.replace(/(?<=[([]) /g, '')
 		.trim()
 		.toLowerCase()
 

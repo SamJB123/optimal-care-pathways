@@ -35,7 +35,7 @@ import { layeredBody, ownWords } from '../src/content/layers.ts'
 import { publishableHash } from '../src/content/publish.ts'
 import { type JsonNode, normalBody, parseBody } from '../src/content/schema.ts'
 import * as schema from '../src/db/schema.ts'
-import type { CommentInsert } from '../src/ingest/import-docx.ts'
+import type { CommentInsert, DocxImport } from '../src/ingest/import-docx.ts'
 import {
 	draftFromGuide,
 	draftFromRedraft,
@@ -484,6 +484,9 @@ for (const pathway of targets) {
 	if (reimportFile && !(path && existsSync(path)))
 		throw new Error(`no Word draft at ${reimportFile}`)
 	let comments: CommentInsert[] = []
+	/** The review states and deferred slots the Word files' comments and sentences make. */
+	let reviews: DocxImport['reviews'] = []
+	let deferredSlots: DocxImport['deferred'] = []
 	let drafted = migrated
 	if (path) {
 		const redraft = draftFromRedraft({
@@ -503,8 +506,10 @@ for (const pathway of targets) {
 			},
 		}
 		comments = redraft.comments
+		reviews = redraft.imported.reviews
+		deferredSlots = redraft.imported.deferred
 		console.log(
-			`${pathway.pathwaySlug}: drafted from its Word redraft ${JSON.stringify(redraft.imported.report)}`,
+			`${pathway.pathwaySlug}: drafted from its Word redraft ${JSON.stringify(redraft.imported.report)}; ${reviews.length} review states, ${deferredSlots.length} deferred slots`,
 		)
 	}
 	// A quick reference guide redrafted in Word, its own file (Q-3, decision 187): imported into
@@ -527,6 +532,8 @@ for (const pathway of targets) {
 			},
 		}
 		comments = [...comments, ...guide.comments]
+		reviews = [...reviews, ...guide.imported.reviews]
+		deferredSlots = [...deferredSlots, ...guide.imported.deferred]
 		console.log(
 			`${pathway.pathwaySlug}: its guide drafted from its Word redraft ${JSON.stringify(guide.imported.report)}`,
 		)
@@ -560,6 +567,14 @@ for (const pathway of targets) {
 			`DELETE FROM comments WHERE document_id = ${q(result.document.id)} AND (import_key LIKE 'docx:%' OR import_key LIKE 'docx-guide:%');`,
 		)
 		for (const c of comments) statements.push(...insert(schema.comments, c))
+		// The review states the comments ask for and the slots left for the next review (V-1,
+		// V-2): an earlier import's go first; what a person raised, cleared or decided stays.
+		statements.push(
+			`DELETE FROM block_reviews WHERE document_id = ${q(result.document.id)} AND source = 'import';`,
+			`DELETE FROM slot_decisions WHERE document_id = ${q(result.document.id)} AND decided_by LIKE 'word:%';`,
+		)
+		for (const r of reviews) statements.push(...insert(schema.blockReviews, r))
+		for (const s of deferredSlots) statements.push(...insert(schema.slotDecisions, s))
 	} else emitRecord(result)
 	const { ledger } = result
 	const by = (how: string) => ledger.placements.filter((p) => p.how === how).length

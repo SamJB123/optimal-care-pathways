@@ -15,7 +15,13 @@ import { AccentEditor } from '#/components/AccentEditor.tsx'
 import { PathwayMap } from '#/content/blocks.tsx'
 import { RenderedBody } from '#/content/render.tsx'
 import { ago, imprintDate } from '#/lib/labels.ts'
-import { legacyLink, publishedLink, sectionLink } from '#/lib/links.ts'
+import {
+	legacyLink,
+	openItemsLink,
+	publishedLink,
+	reconcileLink,
+	sectionLink,
+} from '#/lib/links.ts'
 import { printedLine } from '#/lib/printed-edition.ts'
 import { atLeast, type ChangeEntry, DocumentContext, sectionLabel } from '#/lifecycle/workspace.ts'
 import { type ActivityRow, hubSnapshot } from '#/server/documents.ts'
@@ -262,6 +268,18 @@ function OverviewPage() {
 							{lastChange() ? ` · last change ${lastChange()}` : ''}
 						</dd>
 					</div>
+					<Show when={workspace.document.kind === 'pathway' && !notStarted()}>
+						<div>
+							<dt>Update</dt>
+							<dd>
+								<Link {...openItemsLink(workspace.documentId)}>Open items</Link>
+								{' · '}
+								<Link {...reconcileLink(workspace.documentId)}>
+									The printed edition, passage by passage
+								</Link>
+							</dd>
+						</div>
+					</Show>
 					<Show when={state().central}>
 						<div>
 							<dt>Colour</dt>

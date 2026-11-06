@@ -51,7 +51,7 @@ import type {
 	Table,
 } from '../template/extract/model.ts'
 import { plainText } from '../template/extract/model.ts'
-import { QRG_PART } from '../template/templates.ts'
+import { inQrgPart, QRG_PART } from '../template/templates.ts'
 import { type LegacyPathway, legacyFigureUrl } from './catalogue.ts'
 import { LEGACY_CITATIONS } from './citations.ts'
 import { requirePlacement } from './placements.ts'
@@ -1461,10 +1461,12 @@ export function mapLegacy(input: LegacyImportInput): LegacyImport {
 	// else placed where the template hands the section to the pathway, or to place beside
 	// core's blocks in a shared section.
 	const rules = input.rules ?? SEEDED_RULES
+	// The template's pathway, its quick reference guide aside: the guide is its own print, and
+	// a passage the guide alone says in its few words is not said in the pathway's body.
 	const coreCorpus = new Corpus(
-		core.sections.flatMap((s) =>
-			corpusEntries(publishBody(s.bodyJson, pathway.subject, 'pathway')),
-		),
+		core.sections
+			.filter((s) => !inQrgPart(s.address))
+			.flatMap((s) => corpusEntries(publishBody(s.bodyJson, pathway.subject, 'pathway'))),
 	)
 	const printOrder = new Map(all.map((n, i) => [n.id, i]))
 	interface Passage {
@@ -2564,7 +2566,9 @@ export function mapLegacy(input: LegacyImportInput): LegacyImport {
 			orderIndex: i,
 			page: p.legacy.page,
 			heading: p.legacy.heading,
-			text: textsOf(p.node).join(' ') || (p.node.type === 'image' ? 'A figure' : p.node.type),
+			// Its textblocks a line each (a list's items, a table's cells): a sentence never
+			// runs from one into the next (passagesInDraft reads them so).
+			text: textsOf(p.node).join('\n') || (p.node.type === 'image' ? 'A figure' : p.node.type),
 			state: p.state,
 			sectionId: p.draft?.row.id ?? null,
 			blockId: blockIdOf.get(p) ?? null,

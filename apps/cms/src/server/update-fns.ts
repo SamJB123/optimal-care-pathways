@@ -10,6 +10,125 @@ import { lifecycleOf } from './lifecycle-env.ts'
 
 const id = z.string().min(1).max(64)
 
+const need = z.enum(['developer', 'clinical', 'data'])
+
+/** What a pathway's blocks still need, and its slots (V-1, V-2, U-5). */
+export const openItems = createServerFn({ method: 'GET' })
+	.inputValidator(z.object({ documentId: id }))
+	.handler(async ({ data, context }) => {
+		const actions = await import('#/update/actions.ts')
+		return actions.openItems(await lifecycleOf(), {
+			documentId: data.documentId,
+			userId: requireUser(context.userId),
+		})
+	})
+
+export const raiseReview = createServerFn({ method: 'POST' })
+	.inputValidator(
+		z.object({
+			documentId: id,
+			sectionId: id,
+			blockId: z.string().min(1).max(80),
+			need,
+			note: z.string().trim().max(2000).nullable(),
+		}),
+	)
+	.handler(async ({ data, context }) => {
+		const actions = await import('#/update/actions.ts')
+		return actions.raiseReview(await lifecycleOf(), {
+			...data,
+			userId: requireUser(context.userId),
+		})
+	})
+
+export const clearReview = createServerFn({ method: 'POST' })
+	.inputValidator(z.object({ documentId: id, reviewId: id }))
+	.handler(async ({ data, context }) => {
+		const actions = await import('#/update/actions.ts')
+		return actions.clearReview(await lifecycleOf(), {
+			...data,
+			userId: requireUser(context.userId),
+		})
+	})
+
+export const clearUnsourced = createServerFn({ method: 'POST' })
+	.inputValidator(z.object({ documentId: id, sectionId: id, blockId: z.string().min(1).max(80) }))
+	.handler(async ({ data, context }) => {
+		const actions = await import('#/update/actions.ts')
+		return actions.clearUnsourced(await lifecycleOf(), {
+			...data,
+			userId: requireUser(context.userId),
+		})
+	})
+
+export const decideSlot = createServerFn({ method: 'POST' })
+	.inputValidator(
+		z.object({
+			documentId: id,
+			sectionId: id,
+			blockId: z.string().min(1).max(80),
+			kind: z.enum(['nothing', 'deferred']).nullable(),
+			reason: z.string().trim().max(2000).nullable(),
+		}),
+	)
+	.handler(async ({ data, context }) => {
+		const actions = await import('#/update/actions.ts')
+		return actions.decideSlot(await lifecycleOf(), { ...data, userId: requireUser(context.userId) })
+	})
+
+export const teamCapacities = createServerFn({ method: 'GET' })
+	.inputValidator(z.object({ documentId: id }))
+	.handler(async ({ data, context }) => {
+		const actions = await import('#/update/actions.ts')
+		return actions.teamCapacities(await lifecycleOf(), {
+			documentId: data.documentId,
+			userId: requireUser(context.userId),
+		})
+	})
+
+export const setCapacity = createServerFn({ method: 'POST' })
+	.inputValidator(
+		z.object({
+			documentId: id,
+			userId: z.string().min(1).max(80),
+			capacity: need,
+			on: z.boolean(),
+		}),
+	)
+	.handler(async ({ data, context }) => {
+		const actions = await import('#/update/actions.ts')
+		return actions.setCapacity(await lifecycleOf(), {
+			...data,
+			actorId: requireUser(context.userId),
+		})
+	})
+
+/** Every passage of the printed edition in its state (U-2). */
+export const reconciliation = createServerFn({ method: 'GET' })
+	.inputValidator(z.object({ documentId: id }))
+	.handler(async ({ data, context }) => {
+		const r = await import('#/update/reconcile.ts')
+		return r.reconciliation(await lifecycleOf(), {
+			documentId: data.documentId,
+			userId: requireUser(context.userId),
+		})
+	})
+
+export const decidePassage = createServerFn({ method: 'POST' })
+	.inputValidator(
+		z.object({
+			documentId: id,
+			passageId: id,
+			action: z.enum(['keep', 'drop', 'move']),
+			toSectionId: id.nullable(),
+			reason: z.string().trim().max(2000).nullable(),
+		}),
+	)
+	.handler(async ({ data, context }) => {
+		const r = await import('#/update/reconcile.ts')
+		return r.decidePassage(await lifecycleOf(), { ...data, userId: requireUser(context.userId) })
+	})
+
 /** Start a pathway's update (U-6, decision 192): migrate its printed edition into the
  *  current template, freeze the baseline, open the draft. */
 export const startUpdate = createServerFn({ method: 'POST' })

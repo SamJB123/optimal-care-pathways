@@ -1,0 +1,148 @@
+/* The printed edition, passage by passage: the passages beside the printed page. */
+@scope (.ocp-reconcile) {
+	:scope {
+		display: grid;
+		gap: 1.5rem;
+		max-inline-size: 96rem;
+		margin-inline: auto;
+		padding: 1.75rem clamp(1rem, 3vw, 2rem) 5rem;
+	}
+	.ocp-reconcile-head {
+		display: grid;
+		gap: 0.6rem;
+		max-inline-size: 70rem;
+	}
+	h1 {
+		margin: 0;
+		font-size: var(--t-2xl);
+		font-weight: 600;
+	}
+	h2 {
+		margin: 0 0 0.5rem;
+		font-size: var(--t-lg);
+		font-weight: 600;
+		padding-block-end: 0.35rem;
+		border-block-end: 2px solid var(--family, var(--color-primary));
+	}
+	p {
+		margin: 0;
+	}
+	.ocp-reconcile-error {
+		color: var(--color-error);
+	}
+	.ocp-reconcile-split {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+		gap: 1.5rem;
+		align-items: start;
+	}
+	@media (width < 64rem) {
+		.ocp-reconcile-split {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.ocp-reconcile-page {
+			display: none;
+		}
+	}
+	.ocp-reconcile-list {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: grid;
+	}
+	.ocp-reconcile-item {
+		display: grid;
+		gap: 0.45rem;
+		padding: 0.85rem 0.5rem;
+		border-block-end: 1px solid var(--hair);
+	}
+	.ocp-reconcile-item[data-current] {
+		background: color-mix(in oklab, var(--family, var(--color-primary)) 6%, transparent);
+	}
+	.ocp-reconcile-item-head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 0.25rem 0.6rem;
+		font-size: var(--t-sm);
+	}
+	.ocp-reconcile-heading {
+		color: var(--color-base-content-muted);
+	}
+	blockquote {
+		margin: 0;
+		padding-inline-start: 0.75rem;
+		border-inline-start: 3px solid var(--hair-strong);
+		max-inline-size: 70ch;
+		/* A list's items and a table's cells, a line each, as the edition printed them. */
+		white-space: pre-line;
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 6;
+		overflow: hidden;
+	}
+	.ocp-reconcile-item[data-current] blockquote {
+		-webkit-line-clamp: unset;
+	}
+	.ocp-reconcile-what {
+		font-size: var(--t-sm);
+		max-inline-size: 70ch;
+	}
+	.ocp-reconcile-core {
+		display: block;
+		margin-block-start: 0.25rem;
+		padding-inline-start: 0.75rem;
+		border-inline-start: 3px solid var(--family, var(--color-primary));
+		color: var(--color-base-content-muted);
+	}
+	.ocp-reconcile-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+		align-items: center;
+	}
+	.ocp-reconcile-actions input {
+		min-inline-size: 12rem;
+		flex: 1 1 12rem;
+		padding: 0.35rem 0.5rem;
+		border: 1px solid var(--hair-strong);
+		border-radius: 0.35rem;
+		background: var(--color-base-100);
+		color: inherit;
+		font: inherit;
+		font-size: var(--t-sm);
+	}
+	.ocp-reconcile-page {
+		position: sticky;
+		inset-block-start: 1rem;
+		display: grid;
+		gap: 0.4rem;
+	}
+	.ocp-reconcile-page-head {
+		font-size: var(--t-sm);
+		color: var(--color-base-content-muted);
+	}
+	.ocp-reconcile-page iframe {
+		inline-size: 100%;
+		block-size: calc(100dvh - 8rem);
+		border: 1px solid var(--hair);
+		border-radius: 0.35rem;
+		background: var(--color-base-100);
+	}
+	.ocp-reconcile-gap-list {
+		margin: 0;
+		padding-inline-start: 1.25rem;
+		display: grid;
+		gap: 0.35rem;
+		font-size: var(--t-sm);
+	}
+	.ocp-link-button {
+		background: none;
+		border: 0;
+		padding: 0;
+		color: var(--family-ink, var(--color-primary));
+		text-decoration: underline;
+		cursor: pointer;
+		font: inherit;
+	}
+}

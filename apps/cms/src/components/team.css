@@ -24,6 +24,46 @@
 		text-transform: uppercase;
 		color: var(--family-ink, var(--color-base-content-muted));
 	}
+	/* A pathway team's review capacities (decision 191): members by capacity. */
+	.ocp-team-capacities {
+		display: grid;
+		gap: 0.75rem;
+		min-inline-size: 0;
+		overflow-x: auto;
+	}
+	.ocp-team-capacities h2 {
+		margin: 0;
+		font-size: var(--t-xl);
+		font-weight: 600;
+		line-height: 1.25;
+	}
+	.ocp-team-capacities .ocp-team-note {
+		margin: 0;
+		font-size: var(--t-sm);
+		color: var(--color-base-content-muted);
+		text-wrap: pretty;
+		max-inline-size: 70ch;
+	}
+	.ocp-team-capacity-table {
+		border-collapse: collapse;
+		font-size: var(--t-sm);
+	}
+	.ocp-team-capacity-table th,
+	.ocp-team-capacity-table td {
+		padding: 0.45rem 0.9rem 0.45rem 0;
+		border-block-end: 1px solid var(--hair);
+		text-align: start;
+	}
+	.ocp-team-capacity-table thead th {
+		font-weight: 600;
+		color: var(--color-base-content-muted);
+	}
+	.ocp-team-capacity-table tbody th {
+		font-weight: 500;
+	}
+	.ocp-team-capacity-table td {
+		text-align: center;
+	}
 }
 
 /* A team: the roster, then the ways in, in the workspace's text column (or on /admin).

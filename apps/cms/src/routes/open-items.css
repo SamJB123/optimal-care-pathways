@@ -1,0 +1,118 @@
+/* Open items: what a pathway's draft still needs, block by block, and its slots. */
+@scope (.ocp-open-items) {
+	:scope {
+		display: grid;
+		gap: 2rem;
+		max-inline-size: 60rem;
+		margin-inline: auto;
+		padding: 1.75rem clamp(1rem, 3vw, 2rem) 5rem;
+	}
+	.ocp-open-items-head {
+		display: grid;
+		gap: 0.4rem;
+	}
+	h1 {
+		margin: 0;
+		font-size: var(--t-2xl);
+		font-weight: 600;
+	}
+	h2 {
+		margin: 0 0 0.5rem;
+		font-size: var(--t-lg);
+		font-weight: 600;
+		padding-block-end: 0.35rem;
+		border-block-end: 2px solid var(--family, var(--color-primary));
+	}
+	h3 {
+		margin: 1.5rem 0 0.5rem;
+		font-size: var(--t-md);
+		font-weight: 600;
+	}
+	p {
+		margin: 0;
+	}
+	.ocp-open-items-error {
+		color: var(--color-error);
+	}
+	.ocp-open-items-list {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: grid;
+		gap: 0.25rem;
+	}
+	.ocp-open-items-list > li {
+		display: grid;
+		gap: 0.4rem;
+		padding-block: 0.85rem;
+		border-block-end: 1px solid var(--hair);
+	}
+	.ocp-open-items-where {
+		font-size: var(--t-sm);
+		font-weight: 600;
+	}
+	blockquote {
+		margin: 0;
+		padding-inline-start: 0.75rem;
+		border-inline-start: 3px solid var(--hair-strong);
+		color: var(--color-base-content);
+		max-inline-size: 70ch;
+	}
+	.ocp-open-items-states {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: grid;
+		gap: 0.35rem;
+		font-size: var(--t-sm);
+	}
+	.ocp-open-items-states li {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 0.25rem 0.6rem;
+	}
+	.ocp-open-items-states li[data-need="clinical"] strong {
+		color: var(--color-error);
+	}
+	.ocp-open-items-states li[data-need="unsourced"] strong,
+	.ocp-open-items-states li[data-need="data"] strong,
+	.ocp-open-items-states li[data-need="developer"] strong {
+		color: var(--color-warning-content, var(--color-base-content));
+	}
+	.ocp-open-items-ask,
+	.ocp-open-items-decision {
+		font-size: var(--t-sm);
+	}
+	.ocp-open-items-decide {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+		align-items: center;
+	}
+	.ocp-open-items-decide input {
+		min-inline-size: 16rem;
+		flex: 1 1 16rem;
+		padding: 0.35rem 0.5rem;
+		border: 1px solid var(--hair-strong);
+		border-radius: 0.35rem;
+		background: var(--color-base-100);
+		color: inherit;
+		font: inherit;
+		font-size: var(--t-sm);
+	}
+	.ocp-link-button {
+		background: none;
+		border: 0;
+		padding: 0;
+		color: var(--family-ink, var(--color-primary));
+		text-decoration: underline;
+		cursor: pointer;
+		font: inherit;
+	}
+	.ocp-link-button:disabled {
+		color: var(--color-base-content-muted);
+		cursor: default;
+		text-decoration: none;
+	}
+}

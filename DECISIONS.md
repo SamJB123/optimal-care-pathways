@@ -818,9 +818,11 @@ PDFs. Where a decision below changes an earlier one, the earlier entry says so.
      the templated sections as amendments to what the core content is"). Every passage of the
      printed edition (a block of a section as printed) ends in exactly one state: PLACED (in a
      section the template hands the pathway), TO PLACE (in a shared section: the pathway's own
-     blocks after core's, the section ◐, for the team to keep, move, mark covered or drop),
+     blocks after core's, the section ◐, for the team to keep, move or drop with a reason),
      COVERED BY CORE, NOT MIGRATED under a rule, MOVED or DROPPED by the team (with a reason).
-     Nothing of an edition is left out of its draft unseen.
+     Nothing of an edition is left out of its draft unseen. (Applied, U-2: the team does not
+     mark a passage covered: covered is the migration's finding, word for word (189); "the
+     template now says this" is a reason to drop it.)
 189. COVERED BY CORE ONLY WORD FOR WORD. The migration marks a passage covered only when every
      sentence of it is core's, word for word, the subject filled in; every other call ("This is
      now core content") is the team's, in the reconciliation view.
@@ -852,6 +854,27 @@ PDFs. Where a decision below changes an earlier one, the earlier entry says so.
      this is population-based content", "covered by RRR OCP".
 - Process (owner, 2026-11-05): Cancer Australia responds to the implementation, not to a
   list of proposals.
+- Applied in building milestone 2 (2026-11-06), each read from the two hand migrations and
+  their Word drafts (U-3), none a new rule:
+  - SPACING, in "word for word" (189, 190), includes the space a citation left before a stop
+    or a comma or inside a bracket, and the brackets it stood in, empty without it: the
+    printed "in 2020 ." and the Word draft's "in 2020 ()." are the same words. A changed
+    figure is still a changed sentence ("two weeks" to "2 weeks").
+  - A PASSAGE'S SENTENCES are read a textblock at a time, as the migration judged it: a list's
+    items and a table's cells never run into one sentence.
+  - THE PATHWAY AND ITS QUICK REFERENCE GUIDE ARE TWO PRINTS. A passage is covered by core only
+    by the template's pathway (the guide alone saying it in its few words is not coverage);
+    in an update drafted in Word, a passage of the pathway's body is looked for in the body,
+    one the migration put in the guide in the guide first. A passage not there word for word
+    says how many of its sentences are, and where.
+  - A REVIEW STATE IS OF THE BLOCK ITS COMMENT NAMED, wherever it stands (a list item, a table
+    cell, a block of core's), and is listed and counted by the gate there: older people's eight
+    clinical reviews are eight, not the one that was a section's own top-level block.
+  - The two hand migrations' sticky notes (colorectal's 13) each read in the CMS as the hand
+    migration decided: the three central rules leave out what they name; "core content" is
+    covered where core says it word for word, and otherwise placed for the team (and absent
+    from the Word draft as printed); "moved" and "changed" passages read as reworded. Kept as
+    tests (src/update/passages.node.test.ts), run where the confidential redrafts are.
 
 ## How the owner wants the work done
 
