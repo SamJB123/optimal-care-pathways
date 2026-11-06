@@ -74,8 +74,11 @@ function depthOf(address: string, parentOf: Map<string, string | null>): number 
 
 /** A top-level part's spine entry: its step number, or a quiet rule (the References part's
  *  pilcrow), and its words. */
-function spineEntry(s: ReadingSection): DocsNavItem {
-	const step = stepNumberOfAddress(s.address)
+function spineEntry(
+	s: ReadingSection,
+	stepOf: (address: string) => number | null = stepNumberOfAddress,
+): DocsNavItem {
+	const step = stepOf(s.address)
 	const title = s.title ?? s.address
 	// A step part's title repeats its number ("Step 4: Treatment"); the mark carries it.
 	return {
@@ -94,6 +97,11 @@ export function ReadingDocument(props: {
 	/** The pathway this reading belongs to (decision 178): the page's own, or the one the
 	 *  reader came from. */
 	pathway?: string | null
+	/** A part's step, for its spine mark: by its number address unless the page reads it
+	 *  otherwise (a guide's steps, Q-4). */
+	stepOf?: (address: string) => number | null
+	/** The frame's own class (the guide's). */
+	frameClass?: string
 }) {
 	const parentOf = createMemo(
 		() => new Map(props.document.sections.map((s) => [s.address, s.parentAddress])),
@@ -133,11 +141,14 @@ export function ReadingDocument(props: {
 	)
 	const listAtEnd = () => listPart() === null && props.document.references.length > 0
 	const spine = createMemo((): DocsNavItem[] => [
-		...props.document.sections.filter((s) => s.parentAddress === null).map(spineEntry),
+		...props.document.sections
+			.filter((s) => s.parentAddress === null)
+			.map((s) => spineEntry(s, props.stepOf)),
 		...(listAtEnd() ? [{ href: '#references', mark: '¶', label: 'References' }] : []),
 	])
 	return (
 		<ReadingFrame
+			{...(props.frameClass ? { class: props.frameClass } : {})}
 			accent={props.accent}
 			nav={spine()}
 			navLabel="The pathway"

@@ -10,6 +10,7 @@
 import { Notice } from '@aicolab/ui-solid'
 import { createFileRoute, Link } from '@tanstack/solid-router'
 import { createMemo, For, Show } from 'solid-js'
+import { z } from 'zod'
 import { composedReading } from '#/api/server-fns.ts'
 import { Masthead } from '#/components/Masthead.tsx'
 import type { DerivedView } from '#/content/derived.ts'
@@ -18,17 +19,20 @@ import { RenderedBody } from '#/content/render.tsx'
 import type { JsonNode } from '#/content/schema.ts'
 import { linkedBlocks } from '#/content/typed-links.ts'
 import { familyStyle } from '#/lib/family.ts'
-import { libraryLink, publishedLink } from '#/lib/links.ts'
+import { guideLink, libraryLink, publishedLink } from '#/lib/links.ts'
 import { ReadingFrame } from '#/published/ReadingFrame.tsx'
 import { holdsReferences } from '#/template/references-part.ts'
 import './composed.css'
 
 export const Route = createFileRoute('/p/$slug_/with/$population')({
-	loader: async ({ params }) => {
+	// `?guide`: the pathways' quick reference guides read together, step by step (Q-4).
+	validateSearch: z.object({ guide: z.coerce.boolean().optional() }),
+	loaderDeps: ({ search }) => ({ guide: search.guide === true }),
+	loader: async ({ params, deps }) => {
 		try {
 			return {
 				reading: await composedReading({
-					data: { cancer: params.slug, population: params.population },
+					data: { cancer: params.slug, population: params.population, guide: deps.guide },
 				}),
 				error: null,
 			}
@@ -54,7 +58,11 @@ function ComposedPage() {
 						link: publishedLink(params().slug),
 						accent: data().reading?.accents[data().reading?.cancer.slug ?? ''] ?? null,
 					},
-					{ label: 'Read with population pathways' },
+					{
+						label: data().reading?.guide
+							? 'Guides read with population pathways'
+							: 'Read with population pathways',
+					},
 				]}
 			/>
 			<Show
@@ -121,7 +129,7 @@ function ComposedReading(props: { reading: Reading }) {
 			accent={r().accents[r().cancer.slug] ?? null}
 			nav={nav()}
 			navLabel="The reading"
-			kicker="Layered reading"
+			kicker={r().guide ? 'Quick reference guides, layered' : 'Layered reading'}
 			title={`${r().cancer.title}, read with ${r()
 				.populations.map((p) => p.title)
 				.join(' and ')}`}
@@ -131,7 +139,13 @@ function ComposedReading(props: { reading: Reading }) {
 			note="The template’s words appear once. Each pathway’s own words are labelled and sit beside the words they follow; a note says where a population pathway leaves the template’s words out or words them differently for its group."
 			links={
 				<For each={[r().cancer, ...r().populations]}>
-					{(d) => <Link {...publishedLink(d.slug)}>{d.title} on its own</Link>}
+					{(d) =>
+						r().guide ? (
+							<Link {...guideLink(d.slug)}>{d.title}’s guide on its own</Link>
+						) : (
+							<Link {...publishedLink(d.slug)}>{d.title} on its own</Link>
+						)
+					}
 				</For>
 			}
 		>
@@ -161,7 +175,8 @@ function ComposedReading(props: { reading: Reading }) {
 								<span class="ocp-composed-from"> · {names().get(section.from)}</span>
 							</Show>
 						</h2>
-						<For each={section.blocks}>
+						{/* A heading's empty paragraph is no one's words: not shown, nor labelled. */}
+						<For each={section.blocks.filter((b) => !emptyParagraph(b.node))}>
 							{(block) => (
 								<div
 									class="ocp-composed-block"
@@ -221,6 +236,10 @@ function ComposedReading(props: { reading: Reading }) {
 		</ReadingFrame>
 	)
 }
+
+/** A paragraph with nothing in it: the body a heading-only section holds. */
+const emptyParagraph = (node: JsonNode | null): boolean =>
+	node?.type === 'paragraph' && (node.content ?? []).length === 0
 
 const anchorOf = (from: string, address: string) =>
 	`${from}-${address}`.replace(/[^a-z0-9]+/gi, '-')

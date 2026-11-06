@@ -987,6 +987,16 @@ PDFs. Where a decision below changes an earlier one, the earlier entry says so.
     steps' timeframes alone. The workspace says beside each such box where it reads from.
     The cancer guide's Step 5 and Step 7 boxes, which the template words itself, are the
     template's (registry: template/guide-drawn.ts, tested against the seeds).
+  - THE GUIDE IS ITS PART, READ ON ITS OWN DOOR (Q-4; 168 supersedes 152's derivation). The
+    guide page, its PDF and get_quick_reference_guide read the pathway's guide part (its
+    sections in reading order, each with its step from Word's "Step N" numbering), no longer
+    the point-of-care sections and check lists found across the pathway. The document read
+    whole (its page, its PDF, get_document, get_document_full) leaves the guide to its own
+    door, as the Word export writes the guide to its own file; get_document_full's part
+    "guide" reads it. A cancer pathway's guide reads with each published population pathway's
+    guide (the layered reading with `?guide`, get_composed part "guide"): the guides meet step
+    by step, each section at its address below the guide's own title with each step by its
+    number, so the words both print show once.
 
 ## How the owner wants the work done
 

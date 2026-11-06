@@ -30,7 +30,8 @@ const typedReferences = <R extends { content: unknown[] | null }>(refs: R[]) =>
 		content: r.content ? r.content.flatMap((n) => contentNode(n) ?? []) : null,
 	}))
 
-/** The derived quick reference guide for /p/{slug}/quick-reference-guide. */
+/** The quick reference guide for /p/{slug}/quick-reference-guide (Q-4): the pathway's guide
+ *  part, with what the reading frame needs; and the population pathways it reads with. */
 export const publishedGuide = createServerFn({ method: 'GET' })
 	.inputValidator(
 		z.object({ slug: z.string().min(1).max(120), version: z.number().int().positive().optional() }),
@@ -41,22 +42,29 @@ export const publishedGuide = createServerFn({ method: 'GET' })
 		// The page renders typed nodes: the json form, checked against the content schema.
 		const guide = await getQuickReferenceGuide.handler({ ...data, format: 'json' }, ctx)
 		const row = await ctx.d
-			.select({ accent: schema.documents.accent })
+			.select({ accent: schema.documents.accent, templateId: schema.documents.templateId })
 			.from(schema.documents)
 			.where(eq(schema.documents.slug, guide.document.slug))
 			.limit(1)
 		return {
 			...guide,
-			// The guide prints a pathway's point-of-care lists: never a template's notes.
+			// A pathway's guide prints no template notes.
 			sections: guide.sections.map(({ content, notes: _notes, ...section }) => ({
 				...section,
 				body: contentNode(content),
 			})),
-			items: guide.items.map(({ content, ...item }) => ({ ...item, list: contentNode(content) })),
 			references: typedReferences(guide.references),
+			citationStyle: await citationStyleOf(ctx.d, row[0]?.templateId ?? null),
 			accent: row[0]?.accent ?? null,
 			// A link to a Principle goes where the Principles have it now (P-5).
 			principles: await principleAddresses(ctx.d),
+			// A cancer pathway's guide reads with the population pathways' guides (Q-4).
+			readWith:
+				guide.document.kind === 'pathway' && guide.document.audience === 'cancer'
+					? (await listDocuments.handler({}, ctx)).documents
+							.filter((d) => d.kind === 'pathway' && d.audience === 'population')
+							.map((d) => ({ slug: d.slug, title: d.title }))
+					: [],
 		}
 	})
 
@@ -114,12 +122,25 @@ export const publishedDocumentFull = createServerFn({ method: 'GET' })
  */
 export const composedReading = createServerFn({ method: 'GET' })
 	.inputValidator(
-		z.object({ cancer: z.string().min(1).max(120), population: z.string().min(1).max(600) }),
+		z.object({
+			cancer: z.string().min(1).max(120),
+			population: z.string().min(1).max(600),
+			// The pathways' guides read together (Q-4).
+			guide: z.boolean().optional(),
+		}),
 	)
 	.handler(async ({ data }) => {
 		const { env } = await envOf()
 		const ctx = apiContext(env)
-		const composed = await getComposed.handler({ ...data, format: 'json', part: undefined }, ctx)
+		const composed = await getComposed.handler(
+			{
+				cancer: data.cancer,
+				population: data.population,
+				format: 'json',
+				part: data.guide ? 'guide' : undefined,
+			},
+			ctx,
+		)
 		const slugs = [composed.cancer.slug, ...composed.populations.map((p) => p.slug)]
 		const rows = await ctx.d
 			.select({
@@ -136,6 +157,7 @@ export const composedReading = createServerFn({ method: 'GET' })
 		)
 		return {
 			cancer: composed.cancer,
+			guide: data.guide === true,
 			populations: composed.populations,
 			accents: Object.fromEntries(slugs.map((s) => [s, accentOf.get(s) ?? null])),
 			sections: composed.sections.map(({ content, notes: _notes, ...section }) => {

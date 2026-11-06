@@ -31,6 +31,7 @@ import {
 import type { JsonNode } from '#/content/schema.ts'
 import type { Db } from '#/db/index.ts'
 import { inGroups, schema } from '#/db/index.ts'
+import { inQrgPart, QRG_PART } from '#/template/templates.ts'
 
 export interface ApiContext {
 	d: Db
@@ -58,6 +59,9 @@ const slugOf = (row: { slug: string; partnerSlug: string | null }): string =>
 export const documentUrl = (origin: string, slug: string): string => `${origin}/p/${slug}`
 export const sectionUrl = (origin: string, slug: string, address: string): string =>
 	`${origin}/p/${slug}#${encodeURIComponent(address)}`
+/** A pathway's quick reference guide page (Q-4). */
+export const guideUrl = (origin: string, slug: string): string =>
+	`${origin}/p/${slug}/quick-reference-guide`
 
 /** Every document with a published version, newest publish first. */
 export async function listPublished(d: Db): Promise<PublishedVersion[]> {
@@ -238,32 +242,41 @@ export async function versionOf(
 
 export type FrozenSection = typeof schema.versionSections.$inferSelect
 
-/** A point-of-care check list found inside a section that is not itself point of care. */
-export interface GuideItem {
-	section: FrozenSection
-	list: JsonNode
-}
-
 /**
- * The quick reference guide of a published version (decisions 4, 28, 152): a DERIVED view
- * — every section flagged point of care, in reading order, plus every check list flagged
- * point of care inside the other sections, each with the section it sits in.
+ * The quick reference guide of a published version (Q-4; decision 168): the document's QRG
+ * part, an authored part of the pathway read from its guide's own Word file, in reading order.
+ * The part's own heading is the CMS's grouping, not the guide's: its sections stand at the
+ * guide's top. `all`: every section, for numbering citations as the whole document does.
  */
 export async function guideOf(
 	d: Db,
 	versionId: string,
-): Promise<{ sections: FrozenSection[]; items: GuideItem[]; all: FrozenSection[] }> {
+): Promise<{ sections: FrozenSection[]; all: FrozenSection[] }> {
 	const all = await sectionsOf(d, versionId)
-	const sections = all.filter((s) => s.pointOfCare)
-	const items: GuideItem[] = []
-	for (const s of all) {
-		if (s.pointOfCare || !s.bodyJson) continue
-		walkNodes(s.bodyJson, (n) => {
-			if (n.type === 'list' && n.attrs?.kind === 'check' && n.attrs.pointOfCare === true)
-				items.push({ section: s, list: n })
-		})
-	}
-	return { sections, items, all }
+	const sections = all.filter((s) => inQrgPart(s.address) && s.address !== QRG_PART.address)
+	return { sections, all }
+}
+
+/** The document's own sections, in reading order: every section but its quick reference
+ *  guide's part, which is read on its own (Q-4), as the Word export writes it to its own file. */
+export async function documentSectionsOf(d: Db, versionId: string): Promise<FrozenSection[]> {
+	return sectionsInPart(await sectionsOf(d, versionId), undefined)
+}
+
+/** A guide section's address as guides are read together (Q-4): below the guide's own title
+ *  and with each step by its number, so a cancer guide's and a population guide's sections
+ *  of one step and title meet ("quick-reference-guide/steps-of-the-optimal-care-pathway/
+ *  step-2/timeframes"), whatever each guide titles itself or its steps. */
+export const commonGuideAddress = (address: string): string =>
+	address
+		.replace(/^quick-reference-guide\/[^/]+/, QRG_PART.address)
+		.replace(/(^|\/)step-(\d+)-[^/]*/g, '$1step-$2')
+
+/** The step of the pathway a guide section belongs to, by its address: the guide's step
+ *  headings are Word's "Step N" numbering, which their addresses carry (`step-N-…`). */
+export function guideStepOf(address: string): number | null {
+	const step = /(?:^|\/)step-(\d+)-/.exec(address)
+	return step ? Number(step[1]) : null
 }
 
 /** The version's sections in reading order, hidden ones left out. */
@@ -364,16 +377,21 @@ export function numberedReferences(
 // Parts of a document: front matter, the seven steps, back matter
 // ---------------------------------------------------------------------------
 
-export const PARTS = ['front', '1', '2', '3', '4', '5', '6', '7', 'back'] as const
+export const PARTS = ['front', '1', '2', '3', '4', '5', '6', '7', 'back', 'guide'] as const
 export type Part = (typeof PARTS)[number]
 
 /** Which part each section of a version belongs to, by reading order: everything before
  *  the first step is front matter, a step's sections are the step's (their addresses open
- *  with its number), everything after the last step is back matter. */
+ *  with its number), everything after the last step is back matter; the quick reference
+ *  guide's part is the guide (Q-4), its part's own heading aside. */
 export function partsOf(sections: readonly FrozenSection[]): Map<string, Part> {
 	const out = new Map<string, Part>()
 	let seenStep = false
 	for (const s of sections) {
+		if (inQrgPart(s.address)) {
+			if (s.address !== QRG_PART.address) out.set(s.sectionId, 'guide')
+			continue
+		}
 		const n = stepNumberOfAddress(s.address)
 		const step = n === null ? undefined : PARTS.find((p) => p === String(n))
 		if (step) seenStep = true
@@ -382,12 +400,13 @@ export function partsOf(sections: readonly FrozenSection[]): Map<string, Part> {
 	return out
 }
 
-/** The sections of one part, in reading order; every section when no part is asked for. */
+/** The sections of one part, in reading order; with no part asked for, the document's own:
+ *  every section but its guide's, which is read on its own (Q-4). */
 export function sectionsInPart(
 	sections: readonly FrozenSection[],
 	part: Part | undefined,
 ): FrozenSection[] {
-	if (part === undefined) return [...sections]
+	if (part === undefined) return sections.filter((s) => !inQrgPart(s.address))
 	const parts = partsOf(sections)
 	return sections.filter((s) => parts.get(s.sectionId) === part)
 }

@@ -31,9 +31,13 @@ import { principleAddresses } from './principle-addresses.ts'
 import { populationPanels } from './principle-panels.ts'
 import {
 	type ApiContext,
+	commonGuideAddress,
+	documentSectionsOf,
 	documentUrl,
 	type FrozenSection,
 	guideOf,
+	guideStepOf,
+	guideUrl,
 	listPublished,
 	type NumberedReference,
 	PARTS,
@@ -141,9 +145,12 @@ const part = z
 	.enum(PARTS)
 	.optional()
 	.describe(
-		'One part of the document: "front" (before Step 1), a step "1"–"7", or "back" (after Step 7). Omitted: the whole document.',
+		'One part of the document: "front" (before Step 1), a step "1"–"7", "back" (after Step 7), or "guide" (its quick reference guide). Omitted: the whole document, its guide aside (the guide is read on its own).',
 	)
-const partOut = z.enum(PARTS).nullable().describe('The part returned; null for the whole document')
+const partOut = z
+	.enum(PARTS)
+	.nullable()
+	.describe('The part returned; null for the whole document, its guide aside')
 
 /** The body in the requested form: text for markdown and html, the doc node for json;
  *  null when the section has no body of its own. */
@@ -349,7 +356,8 @@ export const getDocument = define({
 	rest: { method: 'GET', path: '/documents/{slug}' },
 	handler: async ({ slug: slugValue, version: versionNo }, ctx) => {
 		const v = await versionOf(ctx.d, slugValue, versionNo)
-		const sections = await sectionsOf(ctx.d, v.versionId)
+		// The guide's part is the guide's own door (Q-4).
+		const sections = await documentSectionsOf(ctx.d, v.versionId)
 		return {
 			document: summaryOf(ctx, v),
 			outline: sections.map((s) => outlineOf(ctx, v.slug, s)),
@@ -420,6 +428,7 @@ export const getDocumentFull = define({
 	rest: { method: 'GET', path: '/documents/{slug}/full' },
 	handler: async ({ slug: slugValue, version: versionNo, format: form, part: partValue }, ctx) => {
 		const v = await versionOf(ctx.d, slugValue, versionNo)
+		// Without a part, the document without its guide (Q-4); "guide", the guide.
 		const all = await sectionsOf(ctx.d, v.versionId)
 		const chosen = sectionsInPart(all, partValue)
 		const panels = v.audience === 'principles' ? await populationPanels(ctx.d) : null
@@ -447,21 +456,11 @@ export const getDocumentFull = define({
 	},
 })
 
-const guideItem = z.object({
-	address: z.string().describe('The section the check list sits in'),
-	title: z.string().nullable(),
-	printedNumber: z.string().nullable(),
-	url: z.string(),
-	content: content.describe(
-		'The check list, its items flagged point of care, in the requested format',
-	),
-})
-
 export const getQuickReferenceGuide = define({
 	name: 'get_quick_reference_guide',
 	summary: 'Get a document’s quick reference guide',
 	description:
-		'The quick reference guide of a published document, derived from the pathway itself: every section flagged for use at point of care, in reading order and with its body in one form (Markdown unless `format` says html or json), then every point-of-care check list found in the other sections with the section it belongs to, and the references the guide cites numbered as the whole document numbers them. Also available as a page at /p/{slug}/quick-reference-guide and as a PDF.',
+		'The quick reference guide of a published pathway (decision 168): the pathway’s guide part, authored with it and published with it, its sections in reading order with their bodies in one form (Markdown unless `format` says html or json), each with the pathway step it belongs to, and the references the guide cites numbered as the whole document numbers them. Its timeframes and key definitions are the pathway’s own (Q-2). Also a page at /p/{slug}/quick-reference-guide and a PDF; get_composed with `guide` reads a cancer pathway’s guide with population pathways’ guides.',
 	tags: ['documents'],
 	input: z.object({ slug, version, format }),
 	output: z.object({
@@ -470,12 +469,14 @@ export const getQuickReferenceGuide = define({
 		sections: z.array(
 			section.extend({
 				step: z
-					.object({ address: z.string(), title: z.string().nullable() })
+					.number()
+					.int()
 					.nullable()
-					.describe('The pathway step the section belongs to, which the guide is arranged by'),
+					.describe(
+						'The pathway step (1–7) the section belongs to, which the guide is arranged by',
+					),
 			}),
 		),
-		items: z.array(guideItem),
 		references: z.array(reference),
 	}),
 	rest: { method: 'GET', path: '/documents/{slug}/quick-reference-guide' },
@@ -485,46 +486,17 @@ export const getQuickReferenceGuide = define({
 		const all = wireReferences(await referencesFor(ctx.d, guide.all))
 		const cited = new Set(
 			Object.keys(
-				citationNumbers([
-					...guide.sections.map((s) => citedBody(s.titleCitations, s.bodyJson ?? null)),
-					...guide.items.map((i) => i.list),
-				]),
+				citationNumbers(guide.sections.map((s) => citedBody(s.titleCitations, s.bodyJson ?? null))),
 			),
 		)
-		// A step section's address is its number ("2"); its parts' addresses open with it
-		// ("2.3.1", "2/quick-reference-guide").
-		const stepOf = (address: string) => {
-			const n = stepNumberOfAddress(address)
-			const step = n !== null ? guide.all.find((s) => s.address === String(n)) : undefined
-			return step ? { address: step.address, title: step.title } : null
-		}
-		// A check list on its own is rendered as a one-node document, numbered as the
-		// document numbers its citations.
-		const derived: DerivedView = {
-			...derivedFor(guide.all),
-			principles: await principleAddresses(ctx.d),
-		}
-		const listIn = (list: JsonNode) => {
-			const node: JsonNode = { type: 'doc', content: [list] }
-			return form === 'json'
-				? wireBody(node)
-				: form === 'html'
-					? renderBodyHtml(node, derived)
-					: bodyToMarkdown(node, derived)
-		}
 		return {
 			document: summaryOf(ctx, v),
 			format: form,
 			sections: guide.sections.map((s) => ({
 				...sectionOf(ctx, v.slug, s, form),
-				step: stepOf(s.address),
-			})),
-			items: guide.items.map((i) => ({
-				address: i.section.address,
-				title: i.section.title,
-				printedNumber: i.section.printedNumber,
-				url: sectionUrl(ctx.origin, v.slug, i.section.address),
-				content: listIn(i.list),
+				// A guide section is read on the guide's page.
+				url: `${guideUrl(ctx.origin, v.slug)}#${encodeURIComponent(s.address)}`,
+				step: guideStepOf(s.address),
 			})),
 			references: all.filter((r) => cited.has(r.id)),
 		}
@@ -639,8 +611,21 @@ export const getComposed = define({
 		]
 		const c = await versionOf(ctx.d, cancer)
 		const ps = await Promise.all(slugs.map((s) => versionOf(ctx.d, s)))
-		const cAll = await sectionsOf(ctx.d, c.versionId)
-		const pAlls = await Promise.all(ps.map((p) => sectionsOf(ctx.d, p.versionId)))
+		// The documents without their guides; or, for "guide", the guides alone, each section
+		// at its common address so the guides meet step by step (Q-4).
+		const guide = partValue === 'guide'
+		const readable = (all: FrozenSection[]): FrozenSection[] =>
+			guide
+				? sectionsInPart(all, 'guide').map((s) => ({
+						...s,
+						address: commonGuideAddress(s.address),
+						parentAddress: s.parentAddress ? commonGuideAddress(s.parentAddress) : null,
+					}))
+				: sectionsInPart(all, undefined)
+		const cAll = readable(await sectionsOf(ctx.d, c.versionId))
+		const pAlls = await Promise.all(
+			ps.map(async (p) => readable(await sectionsOf(ctx.d, p.versionId))),
+		)
 		// The whole reading is composed, so its citations are numbered once across it; the part
 		// asked for is what is returned.
 		const reading = composeReading(
@@ -661,10 +646,15 @@ export const getComposed = define({
 		ps.forEach((p, i) => {
 			for (const s of pAlls[i] ?? []) frozen.set(`${p.slug} ${s.address}`, s)
 		})
+		// The sections read are the guide's already; any other part is taken from them.
 		const inPart = new Set(
-			[...sectionsInPart(cAll, partValue).map((s) => `${c.slug} ${s.address}`)].concat(
+			[
+				...(guide ? cAll : sectionsInPart(cAll, partValue)).map((s) => `${c.slug} ${s.address}`),
+			].concat(
 				ps.flatMap((p, i) =>
-					sectionsInPart(pAlls[i] ?? [], partValue).map((s) => `${p.slug} ${s.address}`),
+					(guide ? (pAlls[i] ?? []) : sectionsInPart(pAlls[i] ?? [], partValue)).map(
+						(s) => `${p.slug} ${s.address}`,
+					),
 				),
 			),
 		)
@@ -692,6 +682,8 @@ export const getComposed = define({
 				return [
 					{
 						...outlineOf(ctx, s.from, row),
+						// A guide's section is read on its guide's page.
+						...(guide ? { url: guideUrl(ctx.origin, s.from) } : {}),
 						content: contentOf(body),
 						source: s.source,
 						from: s.from,
