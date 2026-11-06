@@ -420,6 +420,43 @@ export const ROUND_TRIP_EXCEPTIONS: readonly RoundTripException[] = [
 	// differences, each excused by the template's exception there (round-trip.node.test.ts):
 	// only what the redraft's own words make is named here.
 
+	// The Glossary its migration holds (V-5; 195): core's entries and its printed edition's own,
+	// which its Word redraft (on the October template, which has none) does not; and the
+	// endnotes of the references its edition's definitions cite.
+	...each(
+		'colorectal-cancer',
+		'195',
+		GLOSSARY,
+		['extra'],
+		Array.from({ length: 25 }, (_, k) => `export 68CD364D+${k + 1}`).join(', '),
+	),
+	...each(
+		'older-people-with-cancer',
+		'195',
+		GLOSSARY,
+		['extra'],
+		Array.from({ length: 45 }, (_, k) => `export 3DF8600F+${k + 1}`).join(', '),
+	),
+	...[
+		['colorectal-cancer', 'Commonwealth Department of Health 2017, Out-of-pocket expen…'],
+		['older-people-with-cancer', 'Parker SG, McCue P, Phelps K, McCleod A et al. 2018, ‘What …'],
+		['older-people-with-cancer', 'Clinical Oncology Society of Australia (COSA) 2022, Financi…'],
+		['older-people-with-cancer', 'Kim DH, Rockwood K 2024, ‘Frailty in older adults’, New Eng…'],
+		['older-people-with-cancer', 'Saliba D, Elliott M, Rubenstein LZ, Solomon DH et al. 2001,…'],
+		['older-people-with-cancer', 'Bellera C, Rainfray M, Mathoulin-Pélissier S, Mertens C et …'],
+		['older-people-with-cancer', 'Commonwealth Department of Health 2017, Out-of-pocket expen…'],
+		['older-people-with-cancer', 'World Health Organization (WHO) 2017a, Integrated care for …'],
+		['older-people-with-cancer', 'ECOG-ACRIN Cancer Research Group 2024, ECOG Performance Sta…'],
+	].map(
+		([document = '', words = '']): RoundTripException => ({
+			document,
+			id: `export endnote “${words}”`,
+			kind: 'endnote',
+			decision: '195',
+			why: `${GLOSSARY} A reference its edition's definitions cite is an endnote of the export.`,
+		}),
+	),
+
 	// colorectal-cancer (cancer-template)
 	...each(
 		'colorectal-cancer',

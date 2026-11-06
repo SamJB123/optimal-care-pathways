@@ -939,6 +939,12 @@ export function importDocx(input: DocxImportInput): DocxImport {
 		const coreRow = core.sections.find((c) => c.id === row.coreSectionId)
 		const redraftId = row.coreSectionId ? redraftOf.get(row.coreSectionId) : undefined
 		const body = redraftId ? bodies.get(redraftId) : undefined
+		// A core section of the CMS's own, read from no Word file (the Glossary, V-5), is in no
+		// redraft: it stands as the migration placed it (the edition's own entries in it).
+		if (coreRow && coreRow.source === null && !body) {
+			sections.push(row)
+			continue
+		}
 		if (!coreRow || !body) {
 			report.hidden++
 			sections.push({
