@@ -9,7 +9,8 @@
  * submit with their draft. A suggestion about a whole section stands for the section.
  */
 
-import { and, eq, inArray } from 'drizzle-orm'
+import { and, count, eq, inArray, isNull } from 'drizzle-orm'
+import { alias } from 'drizzle-orm/sqlite-core'
 import { walkNodes } from '#/content/derived.ts'
 import { parseLayers } from '#/content/layers.ts'
 import type { JsonNode } from '#/content/schema.ts'
@@ -40,6 +41,31 @@ export interface BlockRequests {
 	/** How many pathways asked. */
 	pathways: number
 	requests: ChangeRequest[]
+}
+
+/** The suggestions pathways made on a core document's sections that no one has answered and
+ *  resolved yet, by the core section each is on, counted by thread: what waits on the core's
+ *  team (the overview's map counts them per step). */
+export async function openSuggestionsOnCore(
+	d: Lifecycle['d'],
+	coreId: string,
+): Promise<Record<string, number>> {
+	const pathwaySection = alias(schema.sections, 'pathway_section')
+	const rows = await d
+		.select({ sectionId: schema.sections.id, n: count() })
+		.from(schema.comments)
+		.innerJoin(pathwaySection, eq(pathwaySection.id, schema.comments.sectionId))
+		.innerJoin(schema.sections, eq(schema.sections.id, pathwaySection.coreSectionId))
+		.where(
+			and(
+				eq(schema.sections.documentId, coreId),
+				eq(schema.comments.kind, 'suggestion'),
+				isNull(schema.comments.replyTo),
+				isNull(schema.comments.resolvedAt),
+			),
+		)
+		.groupBy(schema.sections.id)
+	return Object.fromEntries(rows.map((r) => [r.sectionId, r.n]))
 }
 
 const wordsOf = (node: JsonNode): string =>

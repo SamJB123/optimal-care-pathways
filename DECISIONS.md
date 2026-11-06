@@ -1072,6 +1072,22 @@ PDFs. Where a decision below changes an earlier one, the earlier entry says so.
     first published its words as they read, so a core change it shows moves it at the
     pathway's next publish, and its own unchanged sections keep theirs (publish compares the
     resolved body; tested).
+  - THE MAP COUNTS WHAT WAITS ON SOMEONE (owner, 2026-11-06: "The guidance stuff not having
+    'done' clicked shouldn't create hundreds of 'todos', it's overwhelming"; every map should
+    show "changes waiting on review, or changes since the published edition, plus
+    comments/suggestions"). The overview map's step chips no longer count open items
+    (decision 24's guidance and placeholders): on a core they were 611 and 557 that no
+    one could clear (the template's notes, ticked only in pathways; its slots, each
+    pathway's to fill; [cancer type], which fills itself), and on a pathway they read
+    "Nothing open" because a section drafted from core is shared, not owned. Every map, core
+    or pathway, now counts per step the same thing: its changes as the review stands (undecided
+    and made-since while one is open, sent back once it is decided, nothing once approved,
+    every change with no review: since the published edition, or the sections the first or
+    next edition has to review), its open comment and suggestion threads, and on a core the
+    pathways' suggestions on it no one has resolved. The map in the text is the figure as it
+    publishes and carries no chip. The publish gate still warns of guidance not ticked done,
+    now counting only that (its placeholders and choices are its own items); a pathway's
+    Open items page keeps its slots, unsourced text and block reviews.
 
 ## How the owner wants the work done
 

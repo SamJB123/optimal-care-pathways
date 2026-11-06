@@ -8,7 +8,6 @@
 
 import { inQrgPart } from '#/template/templates.ts'
 import type { BlockTarget } from './block-refs.ts'
-import type { SectionNote } from './notes.ts'
 import { citationAsSet, type JsonNode } from './schema.ts'
 import type { PrincipleAddresses } from './typed-links.ts'
 
@@ -34,10 +33,9 @@ export interface PathwayMapNodeView {
 	column: number
 	row: number
 	rowSpan: number
-	/** The step's top-level section address (its part on the step page); none for a note. */
+	/** The step's top-level section address (its part on the step page); none for a note.
+	 *  What waits in the step is counted by its part, in the workspace (`stepAttention`). */
 	address: string | null
-	/** Open guidance boxes and placeholders left in the step's OWNED sections. */
-	openItems: number
 	/** The step's care points, from its timeframe boxes. */
 	carePoints: string[]
 	/** The latest `updated_at` across the step's sections. */
@@ -178,18 +176,18 @@ export function sectionRefText(
 	return { address, text: text || address, found: true }
 }
 
-/** Open items in a body (decision 24, 74): guidance not ticked done, placeholders left,
- *  and alternatives the template offered that no one has chosen between. */
-export function openItemsIn(body: JsonNode | null, notes?: readonly SectionNote[] | null): number {
-	// The template's notes not yet ticked (decision 177), then what the body itself holds
-	// open.
+/** Drafting guidance not yet ticked done in a section (decisions 24, 177): the template's
+ *  notes beside it, and any guidance box still in its body. What the publish gate warns of;
+ *  placeholders and open choices are the gate's own items. */
+export function openGuidanceIn(
+	body: JsonNode | null,
+	notes?: readonly { inline?: true; done?: boolean }[] | null,
+): number {
 	let count = (notes ?? []).filter((n) => !n.inline && !n.done).length
-	if (!body) return count
-	walkNodes(body, (n) => {
-		if (n.type === 'guidance' && n.attrs?.done !== true) count++
-		else if (n.type === 'text' && n.marks?.some((m) => m.type === 'placeholder')) count++
-		else if (n.type === 'variants') count++
-	})
+	if (body)
+		walkNodes(body, (n) => {
+			if (n.type === 'guidance' && n.attrs?.done !== true) count++
+		})
 	return count
 }
 
@@ -211,12 +209,9 @@ export interface MapSectionInput {
 	title: string | null
 	printedNumber: string | null
 	stepNumber: number | null
-	ownership: 'shared' | 'owned'
 	updatedAt: number | null
 	/** The RESOLVED body (a shared section's core body). */
 	body: JsonNode | null
-	/** A section's own notes (decision 177): what it still has to work through. */
-	notes?: readonly SectionNote[] | null
 }
 
 export interface MapTopologyInput {
@@ -230,8 +225,8 @@ export interface MapTopologyInput {
 
 /**
  * The pathway map read off a document's sections (decisions 72, 74): each step node
- * carries its section's title, its subtree's open items and care points and its latest
- * change; the rail lists each step's own section on the rail's subject; the footer's
+ * carries its section's title, its subtree's care points and its latest change (what
+ * waits in it the workspace counts, by its part: `stepAttention`); the rail lists each step's own section on the rail's subject; the footer's
  * cards are the Principles document's principle sections.
  */
 export function pathwayMapView(input: {
@@ -285,10 +280,6 @@ export function pathwayMapView(input: {
 			row: placement.row,
 			rowSpan: placement.rowSpan ?? 1,
 			address: root?.address ?? null,
-			openItems: tree.reduce(
-				(n, s) => n + (s.ownership === 'owned' ? openItemsIn(s.body, s.notes) : 0),
-				0,
-			),
 			carePoints,
 			updatedAt: tree.reduce<number | null>(
 				(latest, s) =>
@@ -307,7 +298,6 @@ export function pathwayMapView(input: {
 			row: note.row,
 			rowSpan: 1,
 			address: null,
-			openItems: 0,
 			carePoints: [],
 			updatedAt: null,
 		})

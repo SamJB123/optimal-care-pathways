@@ -1,11 +1,11 @@
 /**
- * Open items in a body (content/derived.ts): guidance not ticked done, placeholders,
- * and a `variants` group (alternatives of which the author keeps one) count as open;
- * ticked guidance and a kept alternative do not.
+ * What a body holds open (content/derived.ts): a `variants` group (alternatives of which
+ * the author keeps one) is a choice still to make, a kept alternative is not; drafting
+ * guidance not ticked done is what the publish gate warns of.
  */
 
 import { describe, expect, it } from 'vitest'
-import { openChoicesIn, openItemsIn } from './derived.ts'
+import { openChoicesIn, openGuidanceIn } from './derived.ts'
 import type { JsonNode } from './schema.ts'
 
 const text = (t: string, marks?: JsonNode['marks']): JsonNode => ({ type: 'text', text: t, marks })
@@ -16,8 +16,8 @@ const variants = (...alternatives: JsonNode[][]): JsonNode => ({
 	content: alternatives.map((content) => ({ type: 'variant', content })),
 })
 
-describe('open items', () => {
-	it('counts an unchosen alternatives group once, with the guidance and placeholders around it', () => {
+describe('open choices', () => {
+	it('counts an unchosen alternatives group once, whatever stands around it', () => {
 		const body = doc(
 			{ type: 'guidance', attrs: { done: false }, content: [paragraph(text('Pick one.'))] },
 			{ type: 'guidance', attrs: { done: true }, content: [paragraph(text('Done already.'))] },
@@ -32,14 +32,11 @@ describe('open items', () => {
 			),
 		)
 		expect(openChoicesIn(body)).toBe(1)
-		// The open guidance, the placeholder inside an alternative, and the choice itself.
-		expect(openItemsIn(body)).toBe(3)
 	})
 
 	it('a kept alternative leaves no choice open', () => {
 		const body = doc(paragraph(text('Screening is not recommended.')))
 		expect(openChoicesIn(body)).toBe(0)
-		expect(openItemsIn(body)).toBe(0)
 		expect(openChoicesIn(null)).toBe(0)
 	})
 
@@ -53,5 +50,21 @@ describe('open items', () => {
 			],
 		})
 		expect(openChoicesIn(body)).toBe(1)
+	})
+})
+
+describe('open guidance', () => {
+	it('counts the notes and guidance boxes not ticked done, and nothing else', () => {
+		const body = doc(
+			{ type: 'guidance', attrs: { done: false }, content: [paragraph(text('Pick one.'))] },
+			{ type: 'guidance', attrs: { done: true }, content: [paragraph(text('Done already.'))] },
+			// A slot and a choice are the gate's own items, not guidance.
+			paragraph(text('[insert the lead clinician]', [{ type: 'placeholder', attrs: {} }])),
+			variants([paragraph(text('A'))], [paragraph(text('B'))]),
+		)
+		const notes = [{}, { done: true }, { inline: true as const }]
+		expect(openGuidanceIn(body, notes)).toBe(2)
+		expect(openGuidanceIn(null, notes)).toBe(1)
+		expect(openGuidanceIn(doc(paragraph(text('Written.'))), null)).toBe(0)
 	})
 })

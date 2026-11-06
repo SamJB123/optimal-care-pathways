@@ -28,7 +28,7 @@ import {
 	citedBody,
 	type DerivedView,
 	openChoicesIn,
-	openItemsIn,
+	openGuidanceIn,
 	sectionLabels,
 	snapshotCopyIn,
 	snapshotFingerprint,
@@ -880,7 +880,7 @@ export async function publishReadiness(
 			sections: broken.map((s) => s.row.address),
 		})
 
-	const guidance = resolved.filter((s) => asWritten(s) && openItemsIn(s.body, s.notes) > 0)
+	const guidance = resolved.filter((s) => asWritten(s) && openGuidanceIn(s.body, s.notes) > 0)
 	items.push(
 		guidance.length > 0
 			? {

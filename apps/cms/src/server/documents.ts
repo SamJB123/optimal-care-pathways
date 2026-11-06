@@ -38,6 +38,7 @@ import type { WordSection } from '#/template/extract/word-source.ts'
 import { glossaryView } from '#/template/glossary.ts'
 import { guideSources } from '#/template/guide-drawn.ts'
 import { TEMPLATES, templateById } from '#/template/templates.ts'
+import { openSuggestionsOnCore } from '#/update/change-requests.ts'
 import { ownBlocks } from '#/update/review-state.ts'
 import * as access from './access.ts'
 import { CENTRAL_ORG_NAME, CENTRAL_ORG_SLUG } from './access.ts'
@@ -271,10 +272,8 @@ async function derivedFor(
 						title: r.title,
 						printedNumber: r.printedNumber,
 						stepNumber: r.stepNumber,
-						ownership: r.ownership,
 						updatedAt: r.updatedAt?.getTime() ?? null,
 						body: resolvedBody(r),
-						notes: r.ownership === 'owned' ? parseNotes(r.notesJson) : null,
 					})),
 				principles: await principlesCards(),
 			})
@@ -526,8 +525,9 @@ const eventDetail = (value: unknown): EventDetail | null => {
 }
 
 /**
- * The hub's activity beside the map (decision 78); the document's versions and review
- * come from `documentState` (lifecycle-fns.ts). Members of the document only.
+ * The hub's activity beside the map (decision 78), and on a core document the pathways'
+ * open suggestions on its sections (the map's steps count them); the document's versions
+ * and review come from `documentState` (lifecycle-fns.ts). Members of the document only.
  */
 export const hubSnapshot = createServerFn({ method: 'GET' })
 	.inputValidator(z.object({ documentId: z.string().min(1).max(64) }))
@@ -538,12 +538,13 @@ export const hubSnapshot = createServerFn({ method: 'GET' })
 		}): Promise<{
 			activity: ActivityRow[]
 			legacy: { slug: string; title: string; edition: string | null } | null
+			pathwaySuggestions: Record<string, number>
 		}> => {
 			const userId = requireUser(context.userId)
 			const { d } = await envOf()
 			const document = (
 				await d
-					.select({ orgId: schema.documents.orgId })
+					.select({ orgId: schema.documents.orgId, kind: schema.documents.kind })
 					.from(schema.documents)
 					.where(eq(schema.documents.id, data.documentId))
 					.limit(1)
@@ -551,7 +552,7 @@ export const hubSnapshot = createServerFn({ method: 'GET' })
 			if (!document) throw new Error('Document not found.')
 			if (!(await roleOn(userId, document.orgId)))
 				throw new Error('You are not a member of this document.')
-			const [activity, legacy] = await Promise.all([
+			const [activity, legacy, pathwaySuggestions] = await Promise.all([
 				d
 					.select()
 					.from(schema.events)
@@ -577,8 +578,10 @@ export const hubSnapshot = createServerFn({ method: 'GET' })
 					)
 					.where(eq(schema.sections.documentId, data.documentId))
 					.limit(1),
+				document.kind === 'core' ? openSuggestionsOnCore(d, data.documentId) : Promise.resolve({}),
 			])
 			return {
+				pathwaySuggestions,
 				legacy: legacy[0] ?? null,
 				activity: activity.map((e) => ({
 					id: e.id,

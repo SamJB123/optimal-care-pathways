@@ -24,7 +24,13 @@ import {
 	sinceOpeningLink,
 } from '#/lib/links.ts'
 import { printedLine } from '#/lib/printed-edition.ts'
-import { atLeast, type ChangeEntry, DocumentContext, sectionLabel } from '#/lifecycle/workspace.ts'
+import {
+	atLeast,
+	type ChangeEntry,
+	DocumentContext,
+	sectionLabel,
+	stepAttention,
+} from '#/lifecycle/workspace.ts'
 import { type ActivityRow, hubSnapshot } from '#/server/documents.ts'
 import { startUpdate } from '#/server/update-fns.ts'
 import { instructionsFor } from '#/server/workspace-fns.ts'
@@ -163,6 +169,20 @@ function OverviewPage() {
 		state().review ? workspace.changeOrder().filter((e) => e.change.decision === null).length : 0,
 	)
 	const linkOf = (e: ChangeEntry) => sectionLink(workspace.documentId, e.part, e.section.address)
+
+	// What waits in each step, for the map's chips: its changes as the review stands and its
+	// open threads (and on a core, the pathways' suggestions on it). Not template notes or
+	// placeholders: on a core they are every pathway's to work through.
+	const attention = createMemo(() =>
+		stepAttention({
+			sections: workspace.sections(),
+			changes: workspace.changeOrder(),
+			review: state().review,
+			edition: state().published ? 'published' : state().printed ? 'printed' : 'none',
+			comments: workspace.comments(),
+			pathwaySuggestions: hub().pathwaySuggestions,
+		}),
+	)
 
 	// A pathway with no update under way is its printed edition (decision 192): its lead or
 	// the central team starts the update when its process begins.
@@ -400,7 +420,7 @@ function OverviewPage() {
 			<Show when={workspace.derived.map}>
 				{(map) => (
 					<section class="ocp-overview-map" aria-label="The pathway map">
-						<PathwayMap map={map()} />
+						<PathwayMap map={map()} attention={(address) => attention().get(address)} />
 					</section>
 				)}
 			</Show>

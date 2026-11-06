@@ -35,7 +35,7 @@ export interface SectionNote {
 	stood?: { offset: number; content: JsonNode[] }
 	/** Its words, as blocks (paragraphs, lists). */
 	content: JsonNode[]
-	/** Ticked by a drafter: the note folds and stops counting as an open item. */
+	/** Ticked by a drafter: the note folds, and the publish gate stops warning of it. */
 	done?: boolean
 	doneBy?: string
 	doneAt?: number

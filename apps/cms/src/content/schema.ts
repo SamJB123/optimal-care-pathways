@@ -169,7 +169,7 @@ export interface PathwayLinkAttrs {
 }
 
 export interface GuidanceAttrs {
-	/** Marked done by an author: the note folds and stops counting as an open item. */
+	/** Marked done by an author: the note folds, and the publish gate stops warning of it. */
 	done: boolean
 	/** Who marked it done and when (epoch ms), for the reviewer reading the folded note. */
 	doneBy: string

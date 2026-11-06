@@ -568,16 +568,22 @@ const dateLabel = (ms: number | null) =>
 /**
  * The pathway map (decisions 63, 67–74): the FlowMap organism over the document's
  * derived map view. Step nodes link to their step page; a note is quiet. When
- * interactive (members' views), each node carries its attention chip and a preview of
- * its care points, open items and last change; the rail previews each step's
- * supportive care section; the footer's cards link to the Principles document.
+ * interactive (members' views), each node carries a preview of its care points and last
+ * change; the rail previews each step's supportive care section; the footer's cards link
+ * to the Principles document. Given `attention` (the overview's), each step carries its
+ * chip: what waits in it (`stepAttention`), or nothing waiting. The map in the text is the
+ * figure as it publishes, and carries none.
  */
 export function PathwayMap(props: {
 	map: PathwayMapView
 	currentStep?: number | null
 	interactive?: boolean
+	/** What waits in a step, by its part's address. */
+	attention?: (address: string) => { count: number; lines: string[] } | undefined
 	class?: string
 }) {
+	const attentionOf = (node: PathwayMapView['nodes'][number]) =>
+		node.address && props.attention ? props.attention(node.address) : undefined
 	const nodes = (): FlowMapNode[] =>
 		props.map.nodes.map((node) => ({
 			id: node.id,
@@ -589,14 +595,17 @@ export function PathwayMap(props: {
 			kind: node.kind,
 			href: node.address ? `/d/${props.map.documentId}/${node.address}` : undefined,
 			signal:
-				node.kind === 'step'
-					? node.openItems > 0
-						? {
-								level: 'warning',
-								count: node.openItems,
-								label: `${node.openItems} open ${node.openItems === 1 ? 'item' : 'items'}`,
-							}
-						: { level: 'success', label: 'Nothing open' }
+				node.kind === 'step' && props.attention
+					? (() => {
+							const waiting = attentionOf(node)
+							return waiting
+								? {
+										level: 'warning' as const,
+										count: waiting.count,
+										label: waiting.lines.join('; '),
+									}
+								: { level: 'success' as const, label: 'Nothing waiting' }
+						})()
 					: undefined,
 			preview:
 				node.kind === 'step'
@@ -612,11 +621,18 @@ export function PathwayMap(props: {
 										<For each={node.carePoints}>{(point) => <li>{point}</li>}</For>
 									</ul>
 								</Show>
-								<p class="ocp-map-preview-line">
-									{node.openItems === 0
-										? 'No open items.'
-										: `${node.openItems} open ${node.openItems === 1 ? 'item' : 'items'} (guidance and placeholders).`}
-								</p>
+								<Show when={props.attention}>
+									<Show
+										when={attentionOf(node)}
+										fallback={<p class="ocp-map-preview-line">Nothing waiting.</p>}
+									>
+										{(waiting) => (
+											<For each={waiting().lines}>
+												{(line) => <p class="ocp-map-preview-line">{line}.</p>}
+											</For>
+										)}
+									</Show>
+								</Show>
 								<Show when={dateLabel(node.updatedAt)}>
 									{(when) => <p class="ocp-map-preview-line">Last updated {when()}.</p>}
 								</Show>

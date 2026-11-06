@@ -1139,4 +1139,44 @@ describe('change requests to core, block by block (V-3)', () => {
 			'2.3 Initial referral,Discuss fertility before treatment.,1,Bowel cancer,Suggested change,"Say ""before any treatment"".",Open',
 		)
 	})
+
+	it('counts the open suggestions on each core section, for the core’s map', async () => {
+		const m = await import('./change-requests.ts')
+		const d = db(env.DB)
+		// The central team's answer is a reply, not a new suggestion; a resolved one waits on no one.
+		await d.insert(schema.comments).values([
+			{
+				id: `c-cr-reply-${run}`,
+				documentId: ONE.id,
+				sectionId: ONE.section,
+				kind: 'suggestion',
+				replyTo: `c-cr-${run}`,
+				body: 'We will take it to the next review.',
+				authorId: `member@${CENTRAL}`,
+				authorName: 'The central team',
+			},
+			{
+				id: `c-cr-done-${run}`,
+				documentId: TWO.id,
+				sectionId: TWO.section,
+				kind: 'suggestion',
+				body: 'Name the referral pathway.',
+				authorId: `member@${TWO.org}`,
+				authorName: 'A drafter',
+				resolvedAt: new Date(),
+			},
+			// A comment is the pathway's own conversation, not a request to core.
+			{
+				id: `c-cr-comment-${run}`,
+				documentId: TWO.id,
+				sectionId: TWO.section,
+				kind: 'comment',
+				body: 'Check this with the surgeons.',
+				authorId: `member@${TWO.org}`,
+				authorName: 'A drafter',
+			},
+		])
+		expect(await m.openSuggestionsOnCore(d, CR_CORE)).toEqual({ [CR_SECTION]: 1 })
+		expect(await m.openSuggestionsOnCore(d, ONE.id)).toEqual({})
+	})
 })

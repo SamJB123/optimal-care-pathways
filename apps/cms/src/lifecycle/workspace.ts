@@ -95,11 +95,116 @@ export interface ChangeEntry {
 /** A change that needs the reader next, where the review stands: while a review is open,
  *  one it covers and nobody has decided; once it is decided, one sent back for changes;
  *  with no review, every change. */
-export const needsAttention = (entry: ChangeEntry, review: DocumentState['review']): boolean => {
+export const needsAttention = (
+	entry: Pick<ChangeEntry, 'change'>,
+	review: DocumentState['review'],
+): boolean => {
 	const pinned = entry.change.decision
 	if (!review) return true
 	if (review.decision === null) return pinned !== null && pinned.decision === null
 	return pinned?.decision === 'changes_requested'
+}
+
+/** What waits in one step of the pathway map: its changes, as the review stands, and its
+ *  open threads. A count and the lines that explain it. */
+export interface StepAttention {
+	count: number
+	lines: string[]
+}
+
+const counted = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+
+/**
+ * What waits in each part of a document (the overview's map, by its step's part address):
+ * the same signal on every document, core or pathway.
+ *   - Its changes, where the review stands: while a review is open, those it covers that no
+ *     one has decided, and those made since it was asked for; once it is decided, those sent
+ *     back; with no review, every change since the published edition (or, before one, every
+ *     section the first edition has to review). An approved change waits on no one.
+ *   - Its open threads: comments and suggestions not resolved, by their first comment.
+ *   - On a core document, the suggestions pathways made on its shared text, not yet answered.
+ * Template notes left unticked and placeholders are not counted: on a core they are the
+ * template's instructions and slots for every pathway, and on a pathway the Open items page
+ * and the publish gate say what blocks.
+ */
+export function stepAttention(input: {
+	sections: readonly Pick<SectionWireRow, 'id' | 'parentId' | 'address'>[]
+	changes: readonly Pick<ChangeEntry, 'change' | 'part'>[]
+	review: DocumentState['review']
+	/** Whether the document has published an edition, or has a printed one before it. */
+	edition: 'published' | 'printed' | 'none'
+	comments: readonly Pick<CommentWire, 'sectionId' | 'kind' | 'replyTo' | 'resolvedAt'>[]
+	/** Open pathway suggestions by the core section they are on (a core document's). */
+	pathwaySuggestions?: Readonly<Record<string, number>>
+}): Map<string, StepAttention> {
+	const byId = new Map(input.sections.map((s) => [s.id, s]))
+	const partOf = (sectionId: string): string | null => {
+		let at = byId.get(sectionId)
+		while (at?.parentId) {
+			const parent = byId.get(at.parentId)
+			if (!parent) break
+			at = parent
+		}
+		return at?.address ?? null
+	}
+	type Tally = {
+		waiting: number
+		uncovered: number
+		comments: number
+		suggestions: number
+		fromPathways: number
+	}
+	const tallies = new Map<string, Tally>()
+	const tally = (part: string): Tally => {
+		let t = tallies.get(part)
+		if (!t) {
+			t = { waiting: 0, uncovered: 0, comments: 0, suggestions: 0, fromPathways: 0 }
+			tallies.set(part, t)
+		}
+		return t
+	}
+	const review = input.review
+	for (const entry of input.changes) {
+		if (needsAttention(entry, review)) tally(entry.part).waiting++
+		else if (review?.decision === null && entry.change.decision === null)
+			tally(entry.part).uncovered++
+	}
+	for (const c of input.comments) {
+		if (c.replyTo || c.resolvedAt !== null) continue
+		const part = partOf(c.sectionId)
+		if (!part) continue
+		if (c.kind === 'suggestion') tally(part).suggestions++
+		else tally(part).comments++
+	}
+	for (const [sectionId, n] of Object.entries(input.pathwaySuggestions ?? {})) {
+		const part = partOf(sectionId)
+		if (part && n > 0) tally(part).fromPathways += n
+	}
+	const waitingWords = (n: number): string => {
+		if (review?.decision === null) return `${counted(n, 'change', 'changes')} waiting on review`
+		if (review?.decision === 'changes_requested')
+			return `${counted(n, 'change', 'changes')} sent back for changes`
+		if (input.edition === 'published')
+			return `${counted(n, 'change', 'changes')} since the published edition`
+		return `${counted(n, 'section', 'sections')} to review for the ${input.edition === 'printed' ? 'next' : 'first'} edition`
+	}
+	const out = new Map<string, StepAttention>()
+	for (const [part, t] of tallies) {
+		const lines = [
+			t.waiting > 0 ? waitingWords(t.waiting) : '',
+			t.uncovered > 0
+				? `${counted(t.uncovered, 'change', 'changes')} since the review was asked for`
+				: '',
+			t.comments > 0 ? counted(t.comments, 'open comment', 'open comments') : '',
+			t.suggestions > 0 ? counted(t.suggestions, 'open suggestion', 'open suggestions') : '',
+			t.fromPathways > 0
+				? `${counted(t.fromPathways, 'suggestion from a pathway', 'suggestions from pathways')} to answer`
+				: '',
+		].filter((l) => l !== '')
+		const count = t.waiting + t.uncovered + t.comments + t.suggestions + t.fromPathways
+		if (count > 0) out.set(part, { count, lines })
+	}
+	return out
 }
 
 /** Who else is in the document, and where. */
