@@ -279,6 +279,35 @@ export function guideStepOf(address: string): number | null {
 	return step ? Number(step[1]) : null
 }
 
+/**
+ * A section of a version by what a caller names it with (A-1): its address; its stable key,
+ * which outlives every number and title; or an address it had in an earlier edition of the
+ * document, found through the key it carried there. Undefined when none of these finds it.
+ */
+export async function sectionNamed(
+	d: Db,
+	version: { documentId: string },
+	sections: readonly FrozenSection[],
+	name: string,
+): Promise<FrozenSection | undefined> {
+	const byAddress = sections.find((s) => s.address === name)
+	if (byAddress) return byAddress
+	const byKey = sections.find((s) => s.key !== null && s.key === name)
+	if (byKey) return byKey
+	const earlier = await d
+		.select({ key: schema.versionSections.key })
+		.from(schema.versionSections)
+		.innerJoin(schema.versions, eq(schema.versions.id, schema.versionSections.versionId))
+		.where(
+			and(
+				eq(schema.versions.documentId, version.documentId),
+				eq(schema.versionSections.address, name),
+			),
+		)
+	const keys = new Set(earlier.flatMap((r) => (r.key ? [r.key] : [])))
+	return sections.find((s) => s.key !== null && keys.has(s.key))
+}
+
 /** The version's sections in reading order, hidden ones left out. */
 export async function sectionsOf(d: Db, versionId: string): Promise<FrozenSection[]> {
 	const rows = await d

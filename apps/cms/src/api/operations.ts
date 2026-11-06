@@ -44,6 +44,7 @@ import {
 	type PublishedVersion,
 	referencesFor,
 	searchPublished,
+	sectionNamed,
 	sectionsInPart,
 	sectionsOf,
 	sectionText,
@@ -64,7 +65,9 @@ const address = z
 	.string()
 	.min(1)
 	.max(200)
-	.describe('The section address within the document, e.g. "3.1" or "2/supportive-care"')
+	.describe(
+		'The section: its address within the document, e.g. "3.1" or "2/supportive-care"; its stable key, which outlives renumbering; or an address it had in an earlier edition, which resolves to the section now',
+	)
 const version = z.coerce
 	.number()
 	.int()
@@ -386,7 +389,8 @@ export const getSection = define({
 	) => {
 		const v = await versionOf(ctx.d, slugValue, versionNo)
 		const sections = await sectionsOf(ctx.d, v.versionId)
-		const found = sections.find((s) => s.address === addressValue)
+		// By its address, its key, or an address from an earlier edition (A-1).
+		const found = await sectionNamed(ctx.d, v, sections, addressValue)
 		if (!found) throw new NotFound(`"${v.title}" has no section "${addressValue}".`)
 		return {
 			document: summaryOf(ctx, v),
@@ -758,7 +762,8 @@ export const fetchItem = define({
 		if (!match) throw new NotFound(`"${id}" is not an item id ("slug#address").`)
 		const [, slugValue = '', addressValue = ''] = match
 		const v = await versionOf(ctx.d, slugValue)
-		const found = (await sectionsOf(ctx.d, v.versionId)).find((s) => s.address === addressValue)
+		// By its address, its key, or an address from an earlier edition (A-1).
+		const found = await sectionNamed(ctx.d, v, await sectionsOf(ctx.d, v.versionId), addressValue)
 		if (!found) throw new NotFound(`"${v.title}" has no section "${addressValue}".`)
 		return {
 			id,

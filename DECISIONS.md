@@ -1013,6 +1013,14 @@ PDFs. Where a decision below changes an earlier one, the earlier entry says so.
     document ("Change requests, block by block"), the blocks most pathways asked about first;
     a pathway's team sees its own ("Requests to core"); either downloads as a spreadsheet
     (section, core's words, pathways asking, pathway, request, their words, status).
+  - STABLE KEYS ON EVERY DOOR (A-1; 125, 174). Every section the API returns carries its key;
+    get_section (REST, MCP, the RPC door) and fetch take a section by its address, by its key,
+    or by an address it had in an earlier edition of the document, found through the key it
+    carried there; an edition asked for by number answers in that edition's own numbering.
+  - LAST UPDATED FOLLOWS CORE (A-3; 6): a pathway section's last change is the edition that
+    first published its words as they read, so a core change it shows moves it at the
+    pathway's next publish, and its own unchanged sections keep theirs (publish compares the
+    resolved body; tested).
 
 ## How the owner wants the work done
 

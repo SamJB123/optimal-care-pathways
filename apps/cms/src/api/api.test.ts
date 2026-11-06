@@ -587,5 +587,34 @@ async function responseJson(response: Response): Promise<z.infer<typeof rpcReply
 	return rpcReply.parse(JSON.parse(body))
 }
 
+describe('last updated follows core (A-3)', () => {
+	it('moves a shared section’s last change at the pathway publish that first shows core’s change', async () => {
+		// Core changes its shared section and publishes; the pathway publishes after it.
+		await db(env.DB)
+			.update(schema.sections)
+			.set({
+				bodyJson: doc(
+					paragraph(text('Multidisciplinary care improves outcomes for everyone.'), {
+						type: 'citation',
+						attrs: { referenceId: REF },
+					}),
+				),
+			})
+			.where(eq(schema.sections.id, S_SHARED))
+		await publish(CORE_ID, CENTRAL)
+		const before = await getDocument.handler({ slug: PARTNER_SLUG }, ctx())
+		expect(before.outline.find((s) => s.address === '1')?.lastChangedVersion).toBe(1)
+		await publish(CANCER_ID, 'org-c')
+		const after = await getDocument.handler({ slug: PARTNER_SLUG }, ctx())
+		expect(after.document.version).toBe(2)
+		// Core's change reached the pathway's readers in its second edition; its own section
+		// did not change.
+		expect(after.outline.map((s) => [s.address, s.lastChangedVersion])).toEqual([
+			['1', 2],
+			['2', 1],
+		])
+	})
+})
+
 // Keep the reference row queryable by id in the assertions above.
 void eq
