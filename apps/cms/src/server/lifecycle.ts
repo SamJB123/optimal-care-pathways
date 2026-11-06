@@ -30,6 +30,8 @@ import {
 	openChoicesIn,
 	openItemsIn,
 	sectionLabels,
+	snapshotCopyIn,
+	snapshotFingerprint,
 	timeframeRows,
 	walkNodes,
 } from '#/content/derived.ts'
@@ -813,6 +815,32 @@ export async function publishReadiness(
 				}
 			: { key: 'guidance', level: 'ok', message: 'All drafting guidance is ticked done.' },
 	)
+
+	// The pathway's own copy of the snapshot, taken before the step timeframes last changed
+	// (Q-5; decision 169): readers would get a snapshot that no longer matches its steps.
+	const timeframesNow = snapshotFingerprint(
+		timeframeRows(
+			resolved.filter(live).map((s) => ({
+				stepNumber: s.row.stepNumber,
+				address: s.row.address,
+				printedNumber: s.row.printedNumber,
+				title: s.row.title,
+				body: s.publishable,
+			})),
+		),
+	)
+	const staleSnapshots = resolved.filter((s) => {
+		const taken = live(s) ? snapshotCopyIn(s.publishable) : null
+		return taken !== null && taken !== timeframesNow
+	})
+	if (staleSnapshots.length > 0)
+		items.push({
+			key: 'snapshot',
+			level: 'warn',
+			message:
+				'The step timeframes changed since this pathway took its own copy of the snapshot: check its rows.',
+			sections: staleSnapshots.map((s) => s.row.address),
+		})
 
 	// Alternatives the template offered ("Or" rows) of which the team keeps one: while a
 	// group stands, readers would be published both.

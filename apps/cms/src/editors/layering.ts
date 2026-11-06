@@ -20,7 +20,13 @@
 
 import { definePlugin } from '@prosekit/core'
 import type { Node as PmNode, Schema } from '@prosekit/pm/model'
-import { type EditorState, Plugin, TextSelection, type Transaction } from '@prosekit/pm/state'
+import {
+	type EditorState,
+	NodeSelection,
+	Plugin,
+	TextSelection,
+	type Transaction,
+} from '@prosekit/pm/state'
 import { isSubjectPlaceholder } from '#/content/publish.ts'
 import type { JsonNode, Layer } from '#/content/schema.ts'
 
@@ -181,6 +187,10 @@ export interface MoveTarget {
 }
 
 export function moveTarget(state: EditorState): MoveTarget | null {
+	// A block selected whole (an atom such as the derived snapshot, clicked): that block.
+	const selected = state.selection instanceof NodeSelection ? state.selection.node : null
+	if (selected && idOf(selected) && layerOf(selected) !== null)
+		return { pos: state.selection.from, node: selected, layer: layerOf(selected) }
 	const { $from } = state.selection
 	let own: MoveTarget | null = null
 	for (let depth = $from.depth; depth > 0; depth--) {
@@ -261,6 +271,39 @@ export function takeCopy(state: EditorState, target: MoveTarget): Transaction | 
 	const tr = state.tr.setMeta(LAYERING_META, true)
 	relayered(tr, target.pos, 'copy', null)
 	return tr
+}
+
+/** Take an own copy of the derived snapshot (Q-5; decision 169): in its place, a table of its
+ *  rows as they stand (`table`, made from the document's timeframes), the pathway's to reword
+ *  and add rows to, under the snapshot's identity; Return to core puts the derived one back. */
+export function takeSnapshotCopy(
+	state: EditorState,
+	target: MoveTarget,
+	table: JsonNode,
+): Transaction | null {
+	if (target.layer !== 'core' || target.node.type.name !== 'timeframeSnapshot') return null
+	const node = state.schema.nodeFromJSON({
+		...table,
+		attrs: { ...table.attrs, blockId: idOf(target.node), layer: 'copy' },
+	})
+	const tr = state.tr.setMeta(LAYERING_META, true)
+	tr.replaceWith(target.pos, target.pos + target.node.nodeSize, node)
+	return tr
+}
+
+/** The pathway's copy of the snapshot brought up to date with the step timeframes as they
+ *  stand (`fingerprint`): its rows checked against them, it is no longer marked (Q-5). */
+export function markSnapshotCurrent(
+	state: EditorState,
+	target: MoveTarget,
+	fingerprint: string,
+): Transaction | null {
+	if (target.node.type.name !== 'table' || typeof target.node.attrs.snapshot !== 'string')
+		return null
+	if (target.node.attrs.snapshot === fingerprint) return null
+	return state.tr
+		.setMeta(LAYERING_META, true)
+		.setNodeMarkup(target.pos, undefined, { ...target.node.attrs, snapshot: fingerprint })
 }
 
 /** Back to core's words: the copy or fill is replaced by core's block as it is now. */

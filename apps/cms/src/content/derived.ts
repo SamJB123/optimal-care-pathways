@@ -407,6 +407,69 @@ export const stepNumberOfAddress = (address: string): number | null => {
 	return head ? Number(head) : null
 }
 
+/** The snapshot's rows as one short fingerprint (FNV-1a over their words): what a pathway's
+ *  own copy of the snapshot remembers, to tell when the step timeframes changed (Q-5). */
+export function snapshotFingerprint(rows: readonly TimeframeRow[]): string {
+	const text = JSON.stringify(rows.map((r) => [r.stepNumber, r.carePoint, r.statements]))
+	let hash = 0x811c9dc5
+	for (let i = 0; i < text.length; i++) {
+		hash ^= text.charCodeAt(i)
+		hash = Math.imul(hash, 0x01000193) >>> 0
+	}
+	return hash.toString(16).padStart(8, '0')
+}
+
+/** The derived snapshot as a table of its rows as they stand (Q-5; decision 169): a
+ *  pathway's own copy, to reword and add rows to, as colorectal did. The columns are the
+ *  snapshot's; each statement a paragraph, its alternatives joined by "or". */
+export function snapshotTable(rows: readonly TimeframeRow[]): JsonNode {
+	const cell = (type: 'tableCell' | 'tableHeaderCell', words: string[]): JsonNode => ({
+		type,
+		content: (words.length > 0 ? words : ['']).map((w) => ({
+			type: 'paragraph',
+			...(w ? { content: [{ type: 'text', text: w }] } : {}),
+		})),
+	})
+	const stepOf = (r: TimeframeRow) => (r.stepNumber !== null ? `Step ${r.stepNumber}` : r.section)
+	return {
+		type: 'table',
+		attrs: { snapshot: snapshotFingerprint(rows) },
+		content: [
+			{
+				type: 'tableRow',
+				content: [
+					cell('tableHeaderCell', ['Pathway step']),
+					cell('tableHeaderCell', ['Care point']),
+					cell('tableHeaderCell', ['Timeframe']),
+				],
+			},
+			...rows.map(
+				(r, i): JsonNode => ({
+					type: 'tableRow',
+					content: [
+						cell('tableCell', [i > 0 && stepOf(rows[i - 1] ?? r) === stepOf(r) ? '' : stepOf(r)]),
+						cell('tableCell', [r.carePoint]),
+						cell(
+							'tableCell',
+							r.statements.map((alternatives) => alternatives.join(' or ')),
+						),
+					],
+				}),
+			),
+		],
+	}
+}
+
+/** The fingerprint a body's own copy of the snapshot was taken at, if it holds one. */
+export function snapshotCopyIn(body: JsonNode | null | undefined): string | null {
+	let found: string | null = null
+	if (body)
+		walkNodes(body, (n) => {
+			if (n.type === 'table' && typeof n.attrs?.snapshot === 'string') found = n.attrs.snapshot
+		})
+	return found
+}
+
 /** The timeframe boxes of a document's sections, in reading order. */
 export function timeframeRows(
 	sections: {

@@ -30,7 +30,7 @@ import { configureYProsemirror } from '@y/prosemirror'
 import { UndoManager } from '@y/y'
 import { createSignal, onSettled, Show, untrack } from 'solid-js'
 import type { GuidanceMode } from '#/content/blocks.tsx'
-import type { DerivedView } from '#/content/derived.ts'
+import { type DerivedView, snapshotFingerprint, snapshotTable } from '#/content/derived.ts'
 import { coreBlockFor } from '#/content/layers.ts'
 import { RenderedBody } from '#/content/render.tsx'
 import { type JsonNode, jsonOf } from '#/content/schema.ts'
@@ -40,11 +40,13 @@ import {
 	addAfter,
 	isLayered,
 	type MoveTarget,
+	markSnapshotCurrent,
 	moveTarget,
 	omit,
 	restore,
 	returnToCore,
 	takeCopy,
+	takeSnapshotCopy,
 } from './layering.ts'
 
 /** The extent of the link (of any of `types`) around a caret: the run of adjacent text in
@@ -355,6 +357,7 @@ export default function SectionEditor(props: {
 		'leave-out',
 		'restore',
 		'own-copy',
+		'snapshot-current',
 		'back-to-core',
 		'add-after',
 		'suggest',
@@ -378,8 +381,25 @@ export default function SectionEditor(props: {
 			'own-copy',
 			'Take own copy',
 			'Take this pathway’s own copy of this shared block, to change its words (shown against core in review; Return to core puts core’s back)',
-			move(takeCopy),
+			// The derived snapshot's copy is a table of its rows as they stand (Q-5).
+			move((state, t) =>
+				t.node.type.name === 'timeframeSnapshot'
+					? takeSnapshotCopy(state, t, snapshotTable(props.derived.timeframes))
+					: takeCopy(state, t),
+			),
 			(t) => t.layer === 'core' && !scaffold,
+		),
+		layerMove(
+			'snapshot-current',
+			'Snapshot checked',
+			'The step timeframes changed since this copy of the snapshot was taken: once its rows are checked against them, mark it up to date',
+			move((state, t) =>
+				markSnapshotCurrent(state, t, snapshotFingerprint(props.derived.timeframes)),
+			),
+			(t) =>
+				t.node.type.name === 'table' &&
+				typeof t.node.attrs.snapshot === 'string' &&
+				t.node.attrs.snapshot !== snapshotFingerprint(props.derived.timeframes),
 		),
 		layerMove(
 			'back-to-core',

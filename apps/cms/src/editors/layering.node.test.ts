@@ -4,11 +4,26 @@
  * with the content schema, as the editor holds a pathway's shared section.
  */
 
-import { EditorState, TextSelection, type Transaction } from '@prosekit/pm/state'
+import { EditorState, NodeSelection, TextSelection, type Transaction } from '@prosekit/pm/state'
 import { describe, expect, it } from 'vitest'
-import { layersOf, noLayers, overlay } from '#/content/layers.ts'
+import {
+	snapshotCopyIn,
+	snapshotFingerprint,
+	snapshotTable,
+	type TimeframeRow,
+} from '#/content/derived.ts'
+import { layeredBody, layersOf, noLayers, overlay } from '#/content/layers.ts'
 import { contentSchema, type JsonNode, jsonOf } from '#/content/schema.ts'
-import { addAfter, coreLockPlugin, moveTarget, omit, restore, takeCopy } from './layering.ts'
+import {
+	addAfter,
+	coreLockPlugin,
+	markSnapshotCurrent,
+	moveTarget,
+	omit,
+	restore,
+	takeCopy,
+	takeSnapshotCopy,
+} from './layering.ts'
 
 const text = (t: string, marks?: JsonNode['marks']): JsonNode =>
 	marks ? { type: 'text', text: t, marks } : { type: 'text', text: t }
@@ -146,3 +161,84 @@ describe('the moves', () => {
 		])
 	})
 })
+
+describe('an own copy of the derived snapshot (Q-5)', () => {
+	const snapshotCore: JsonNode = {
+		type: 'doc',
+		content: [
+			p('blk_intro', text('The snapshot below.')),
+			{ type: 'timeframeSnapshot', attrs: { blockId: 'blk_snap' } },
+		],
+	}
+	const rows: TimeframeRow[] = [
+		{
+			stepNumber: 2,
+			section: '2.3 Initial referral',
+			address: '2.3',
+			carePoint: 'Timeframe for referral',
+			statements: [['Within 2 weeks.']],
+		},
+	]
+	const openedSnapshot = (): EditorState =>
+		EditorState.create({
+			doc: contentSchema.nodeFromJSON(overlay(snapshotCore, noLayers(), 'edit').body),
+			plugins: [coreLockPlugin()],
+		})
+	const atSnapshot = (state: EditorState): EditorState => {
+		let pos = -1
+		state.doc.descendants((node, at) => {
+			if (pos < 0 && node.type.name === 'timeframeSnapshot') pos = at
+			return pos < 0
+		})
+		return state.apply(state.tr.setSelection(NodeSelection.create(state.doc, pos)))
+	}
+
+	it('is a table of its rows as they stand, under its identity, held as the pathway’s copy', () => {
+		let state = atSnapshot(openedSnapshot())
+		const target = moveTarget(state)
+		expect(target?.node.type.name).toBe('timeframeSnapshot')
+		state = apply(state, target ? takeSnapshotCopy(state, target, snapshotTable(rows)) : null)
+		const copied = jsonOf(state.doc).content?.[1]
+		expect(copied?.type).toBe('table')
+		expect(copied?.attrs).toMatchObject({
+			blockId: 'blk_snap',
+			layer: 'copy',
+			snapshot: snapshotFingerprint(rows),
+		})
+		expect(JSON.stringify(copied)).toContain('Within 2 weeks.')
+		const layers = layersOf(jsonOf(state.doc), snapshotCore, noLayers())
+		expect(layers.copies.map((c) => [c.of, c.kind, c.node.type])).toEqual([
+			['blk_snap', 'copy', 'table'],
+		])
+		expect(snapshotCopyIn(layeredBody(snapshotCore, layers))).toBe(snapshotFingerprint(rows))
+	})
+
+	it('is marked up to date once checked against the step timeframes as they now stand', () => {
+		let state = atSnapshot(openedSnapshot())
+		const first = moveTarget(state)
+		state = apply(state, first ? takeSnapshotCopy(state, first, snapshotTable(rows)) : null)
+		const changed: TimeframeRow[] = [
+			{ ...(rows[0] as TimeframeRow), statements: [['Within 10 days.']] },
+		]
+		expect(snapshotFingerprint(changed)).not.toBe(snapshotFingerprint(rows))
+		// The caret in one of its cells: the move acts on the table.
+		state = state.apply(state.tr.setSelection(TextSelection.create(state.doc, wordsAt(state))))
+		const target = moveTarget(state)
+		expect(target?.node.type.name).toBe('table')
+		state = apply(
+			state,
+			target ? markSnapshotCurrent(state, target, snapshotFingerprint(changed)) : null,
+		)
+		expect(snapshotCopyIn(jsonOf(state.doc))).toBe(snapshotFingerprint(changed))
+	})
+})
+
+/** A position inside the table's timeframe words. */
+function wordsAt(state: EditorState): number {
+	let at = -1
+	state.doc.descendants((node, pos) => {
+		if (at < 0 && node.isText && node.text === 'Within 2 weeks.') at = pos + 2
+		return at < 0
+	})
+	return at
+}

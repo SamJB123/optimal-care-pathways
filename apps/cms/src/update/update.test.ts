@@ -9,6 +9,7 @@
 import { env } from 'cloudflare:test'
 import { eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
+import { snapshotFingerprint, snapshotTable, type TimeframeRow } from '#/content/derived.ts'
 import { layeredBody, parseLayers } from '#/content/layers.ts'
 import { publishableHash } from '#/content/publish.ts'
 import type { JsonNode } from '#/content/schema.ts'
@@ -908,5 +909,89 @@ describe('a typed link to a section of the pathway, and a block in it (P-5)', ()
 			sections: ['2'],
 		})
 		expect(gate.blocked).toBe(true)
+	})
+})
+
+describe('a pathway’s own copy of the snapshot (Q-5)', () => {
+	const DOC_ID = `pathway-sn-${run}`
+	const STEP = `s-n-step-${run}`
+	const SNAP = `s-n-snap-${run}`
+	const timeframe = (words: string): JsonNode => ({
+		type: 'timeframe',
+		attrs: { blockId: 'blk_tf' },
+		content: [
+			{
+				type: 'carePoint',
+				attrs: { blockId: 'blk_tfp' },
+				content: [text('Timeframe for referral')],
+			},
+			p('blk_tfw', text(words)),
+		],
+	})
+	const copyOf = (rows: TimeframeRow[]): JsonNode => ({
+		...snapshotTable(rows),
+		attrs: { blockId: 'blk_snap', snapshot: snapshotFingerprint(rows) },
+	})
+	const row = (words: string): TimeframeRow => ({
+		stepNumber: 2,
+		section: '2.3 Referral',
+		address: '2.3',
+		carePoint: 'Timeframe for referral',
+		statements: [[words]],
+	})
+
+	beforeAll(async () => {
+		const d = db(env.DB)
+		await d.insert(schema.documents).values({
+			id: DOC_ID,
+			kind: 'pathway',
+			templateId: 'cancer-test',
+			orgId: ORG,
+			slug: `psn-${run}`,
+			title: 'Bowel cancer',
+			subject: 'bowel cancer',
+			audience: 'cancer',
+		})
+		await d.insert(schema.sections).values([
+			{
+				id: STEP,
+				documentId: DOC_ID,
+				address: '2.3',
+				canonical: false,
+				title: 'Referral',
+				printedNumber: '2.3',
+				stepNumber: 2,
+				orderIndex: 1,
+				ownership: 'owned',
+				bodyJson: doc(timeframe('Within 2 weeks.')),
+			},
+			{
+				id: SNAP,
+				documentId: DOC_ID,
+				address: 'snapshot-of-optimal-timeframes',
+				canonical: false,
+				title: 'Snapshot of optimal timeframes',
+				orderIndex: 0,
+				ownership: 'owned',
+				bodyJson: doc(copyOf([row('Within 2 weeks.')])),
+			},
+		])
+	})
+
+	it('publishes without a word while it was taken from the timeframes as they stand', async () => {
+		const gate = await lc.publishReadiness(lifecycle(), DOC_ID, `owner@${ORG}`)
+		expect(gate.items.find((i) => i.key === 'snapshot')).toBeUndefined()
+	})
+
+	it('warns when the step timeframes changed after it was taken', async () => {
+		await db(env.DB)
+			.update(schema.sections)
+			.set({ bodyJson: doc(timeframe('Within 10 days.')) })
+			.where(eq(schema.sections.id, STEP))
+		const gate = await lc.publishReadiness(lifecycle(), DOC_ID, `owner@${ORG}`)
+		expect(gate.items.find((i) => i.key === 'snapshot')).toMatchObject({
+			level: 'warn',
+			sections: ['snapshot-of-optimal-timeframes'],
+		})
 	})
 })

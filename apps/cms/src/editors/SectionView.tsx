@@ -22,6 +22,7 @@
 import type { DocHandle, DocRoomClient } from '@aicolab/app-kit/doc-room/client'
 import { createMemo, createSignal, For, onSettled, Show, untrack, useContext } from 'solid-js'
 import { CitationInline, DerivedContext } from '#/content/blocks.tsx'
+import { snapshotCopyIn, snapshotFingerprint } from '#/content/derived.ts'
 import { RenderedBody } from '#/content/render.tsx'
 import type { JsonNode } from '#/content/schema.ts'
 import { changeSize, numberLabel } from '#/lib/labels.ts'
@@ -45,6 +46,10 @@ export function SectionView(props: { section: SectionWireRow; depth: number }) {
 	const focused = () => workspace.focused() === props.section.id
 	const reviewing = () => workspace.mode() === 'review'
 	const mark = () => markOf(props.section, workspace.document.kind)
+	const snapshotStale = () => {
+		const taken = snapshotCopyIn(workspace.bodies.get(props.section.id)?.body)
+		return taken !== null && taken !== snapshotFingerprint(workspace.derived.timeframes)
+	}
 	const [busy, setBusy] = createSignal(false)
 	const showAgain = async () => {
 		setBusy(true)
@@ -122,6 +127,18 @@ export function SectionView(props: { section: SectionWireRow; depth: number }) {
 							onClick={() => workspace.focus(props.section.id)}
 						>
 							Core changed
+						</button>
+					</Show>
+					{/* This pathway's own copy of the snapshot, taken before the step timeframes
+					    last changed (Q-5): check its rows, then "Snapshot checked". */}
+					<Show when={snapshotStale()}>
+						<button
+							type="button"
+							class="ocp-section-drift"
+							title="The step timeframes changed since this pathway took its own copy of the snapshot. Check its rows against them and choose “Snapshot checked”, or Return to core for the derived snapshot."
+							onClick={() => workspace.focus(props.section.id)}
+						>
+							Timeframes changed
 						</button>
 					</Show>
 					<Show when={openComments() > 0}>

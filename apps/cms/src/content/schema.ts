@@ -818,6 +818,18 @@ const definePointOfCare = () =>
 		parseDOM: (element) => element.getAttribute('data-point-of-care') === 'true',
 	})
 
+/** A table that is a pathway's own copy of the derived snapshot (Q-5; decision 169): the
+ *  fingerprint of the snapshot's rows when it was taken, which tells it was taken before the
+ *  step timeframes last changed. */
+const defineSnapshotCopy = () =>
+	defineNodeAttr<'table', 'snapshot', string | null>({
+		type: 'table',
+		attr: 'snapshot',
+		default: null,
+		toDOM: (value) => (value ? ['data-snapshot', value] : null),
+		parseDOM: (element) => element.getAttribute('data-snapshot'),
+	})
+
 /** A check row marked with a cross in the source ("Do not …"): what NOT to do. */
 const defineNegated = () =>
 	defineNodeAttr<'list', 'negated', boolean>({
@@ -1087,6 +1099,7 @@ export function defineContentSchema() {
 		defineListSpec(),
 		definePointOfCare(),
 		defineNegated(),
+		defineSnapshotCopy(),
 		defineListIcon(),
 		definePageBreak(),
 		defineMentionSpec(),
