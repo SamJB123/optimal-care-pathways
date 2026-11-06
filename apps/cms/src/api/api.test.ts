@@ -325,16 +325,25 @@ describe('the operation table', () => {
 		)
 	})
 
-	it('composes a cancer pathway with a population pathway, shared content once', async () => {
+	it('reads a cancer pathway with a population pathway block by block, shared content once (P-1, A-2)', async () => {
 		const composed = await callOperation(
 			getComposed,
 			{ cancer: PARTNER_SLUG, population: POPULATION_SLUG },
 			ctx(),
 		)
-		expect(composed.sections.map((s) => [s.address, s.source])).toEqual([
-			['1', 'shared'],
-			['2', 'cancer'],
-			['2', 'population'],
+		expect(composed.populations.map((p) => p.slug)).toEqual([POPULATION_SLUG])
+		expect(composed.sections.map((s) => [s.address, s.source, s.from])).toEqual([
+			['1', 'cancer', PARTNER_SLUG],
+			['2', 'cancer', PARTNER_SLUG],
+		])
+		// Core's block both pathways print, once, marked as in the population pathway too.
+		expect(composed.sections[0]?.blocks).toEqual([
+			{ blockId: null, source: 'core', from: PARTNER_SLUG, alsoIn: [POPULATION_SLUG], notes: [] },
+		])
+		// Each pathway's own words, labelled: the population's after the cancer pathway's.
+		expect(composed.sections[1]?.blocks.map((b) => [b.source, b.from])).toEqual([
+			['pathway', PARTNER_SLUG],
+			['pathway', POPULATION_SLUG],
 		])
 		expect(composed.references.map((r) => r.number)).toEqual([1])
 		expect(composed.format).toBe('markdown')
@@ -343,11 +352,9 @@ describe('the operation table', () => {
 			{ cancer: PARTNER_SLUG, population: POPULATION_SLUG, part: '2', format: 'json' },
 			ctx(),
 		)
-		expect(step2.sections.map((s) => [s.address, s.source])).toEqual([
-			['2', 'cancer'],
-			['2', 'population'],
-		])
-		expect(plain(step2.sections[1]?.content)).toContain('frailty')
+		expect(step2.sections.map((s) => [s.address, s.source])).toEqual([['2', 'cancer']])
+		expect(plain(step2.sections[0]?.content)).toContain('breast surgeon')
+		expect(plain(step2.sections[0]?.content)).toContain('frailty')
 		expect(step2.references).toEqual([])
 	})
 

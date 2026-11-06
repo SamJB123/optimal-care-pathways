@@ -66,6 +66,7 @@ import {
 	setPointOfCare,
 	setSectionHidden,
 } from '#/server/structure-fns.ts'
+import { readerNotes, setReaderNote } from '#/server/update-fns.ts'
 import { divergedFrom, instructionsFor } from '#/server/workspace-fns.ts'
 import { type MarginNote, marginNotesOf } from './guidance.ts'
 import { CommentThread, Composer, SuggestionCard } from './Thread.tsx'
@@ -625,6 +626,23 @@ function SectionMargin(props: { sectionId: string }) {
 						</ToolPanelSection>
 					</Show>
 
+					{/* A population pathway's words to readers on the core blocks it leaves out or words
+					    its own way (P-3): the layered reading shows them on that block. */}
+					<Show
+						when={
+							workspace.document.audience === 'population' &&
+							row().ownership === 'shared' &&
+							row().pathwayOwnership !== 'owned' &&
+							(row().layers?.omitted ?? 0) + (row().layers?.copies ?? 0) > 0 &&
+							canEdit() &&
+							workspace.mode() === 'edit'
+						}
+					>
+						<Loading fallback={null}>
+							<ReaderNotesPanel sectionId={row().id} />
+						</Loading>
+					</Show>
+
 					<Show when={diverged()}>
 						{(list) => (
 							<Loading fallback={null}>
@@ -712,6 +730,82 @@ function SectionMargin(props: { sectionId: string }) {
 				</div>
 			)}
 		</Show>
+	)
+}
+
+/**
+ * The core blocks a population pathway's section leaves out or words its own way, each with
+ * the pathway's words to readers (P-3): why it is not relevant, or how it differs, for its
+ * group. The layered reading (a cancer pathway read with this one) shows them on the block.
+ */
+function ReaderNotesPanel(props: { sectionId: string }) {
+	const [version, setVersion] = createSignal(0)
+	const notes = createMemo(() => {
+		version()
+		return readerNotes({ data: { sectionId: props.sectionId } })
+	})
+	return (
+		<ToolPanelSection title="Words to readers of the layered reading">
+			<p class="ocp-muted">
+				Read with a cancer pathway, each block below carries your note: why it is not relevant, or
+				how it differs, for this group. Your own reading has the block out, or your words, as ever.
+			</p>
+			<For each={notes()}>
+				{(n) => (
+					<ReaderNoteField
+						sectionId={props.sectionId}
+						note={n}
+						onSaved={() => setVersion((v) => v + 1)}
+					/>
+				)}
+			</For>
+		</ToolPanelSection>
+	)
+}
+
+function ReaderNoteField(props: {
+	sectionId: string
+	note: { blockId: string; kind: 'left out' | 'own copy'; words: string; note: string | null }
+	onSaved: () => void
+}) {
+	const [text, setText] = createSignal(untrack(() => props.note.note ?? ''))
+	const [busy, setBusy] = createSignal(false)
+	const [error, setError] = createSignal<string | null>(null)
+	const save = async () => {
+		setBusy(true)
+		setError(null)
+		try {
+			await setReaderNote({
+				data: { sectionId: props.sectionId, blockId: props.note.blockId, text: text() },
+			})
+			props.onSaved()
+		} catch (e) {
+			setError(e instanceof Error ? e.message : String(e))
+		} finally {
+			setBusy(false)
+		}
+	}
+	return (
+		<div class="ocp-reader-note">
+			<p class="ocp-muted">
+				{props.note.kind === 'left out' ? 'Left out' : 'Your own words for'}: “
+				{props.note.words.slice(0, 140)}
+				{props.note.words.length > 140 ? '…' : ''}”
+			</p>
+			<Field label="Note for readers">
+				<TextArea rows={2} value={text()} onInput={(e) => setText(e.currentTarget.value)} />
+			</Field>
+			<Show when={error()}>{(m) => <p class="ocp-margin-error">{m()}</p>}</Show>
+			<ToolPanelActions>
+				<Button
+					variant="outline"
+					disabled={busy() || text().trim() === (props.note.note ?? '')}
+					onClick={() => void save()}
+				>
+					Save the note
+				</Button>
+			</ToolPanelActions>
+		</div>
 	)
 }
 

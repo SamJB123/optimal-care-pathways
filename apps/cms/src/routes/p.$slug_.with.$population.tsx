@@ -1,0 +1,205 @@
+/**
+ * /p/{cancer}/with/{population,…} — a cancer pathway read with one or more population pathways,
+ * block by block (P-1, P-3, A-2; decisions 14, 197): the cancer pathway's sections in order;
+ * each block labelled by its source (the template's words, or which pathway's); a block two
+ * pathways hold shown once, marked as in both; a population pathway's own words beside the
+ * block they follow; its notes on the core blocks it leaves out or words differently for its
+ * group. References numbered once across the reading. Public: published content only.
+ */
+
+import { Notice } from '@aicolab/ui-solid'
+import { createFileRoute, Link } from '@tanstack/solid-router'
+import { createMemo, For, Show } from 'solid-js'
+import { composedReading } from '#/api/server-fns.ts'
+import { Masthead } from '#/components/Masthead.tsx'
+import type { DerivedView } from '#/content/derived.ts'
+import { ReferenceList } from '#/content/references.tsx'
+import { RenderedBody } from '#/content/render.tsx'
+import type { JsonNode } from '#/content/schema.ts'
+import { familyStyle } from '#/lib/family.ts'
+import { libraryLink, publishedLink } from '#/lib/links.ts'
+import { ReadingFrame } from '#/published/ReadingFrame.tsx'
+import './composed.css'
+
+export const Route = createFileRoute('/p/$slug_/with/$population')({
+	loader: async ({ params }) => {
+		try {
+			return {
+				reading: await composedReading({
+					data: { cancer: params.slug, population: params.population },
+				}),
+				error: null,
+			}
+		} catch (error) {
+			return { reading: null, error: error instanceof Error ? error.message : String(error) }
+		}
+	},
+	component: ComposedPage,
+})
+
+type Reading = NonNullable<Awaited<ReturnType<typeof composedReading>>>
+
+function ComposedPage() {
+	const data = Route.useLoaderData()
+	const params = Route.useParams()
+	return (
+		<>
+			<Masthead
+				crumbs={[
+					{ label: 'Published library', link: libraryLink() },
+					{
+						label: data().reading?.cancer.title ?? 'Not found',
+						link: publishedLink(params().slug),
+						accent: data().reading?.accents[data().reading?.cancer.slug ?? ''] ?? null,
+					},
+					{ label: 'Read with population pathways' },
+				]}
+			/>
+			<Show
+				when={data().reading}
+				fallback={
+					<main class="ocp-published">
+						<Notice colorBase="info" variant="soft">
+							{data().error ?? 'This reading could not be put together.'}
+						</Notice>
+					</main>
+				}
+			>
+				{(reading) => <ComposedReading reading={reading()} />}
+			</Show>
+		</>
+	)
+}
+
+function ComposedReading(props: { reading: Reading }) {
+	const r = () => props.reading
+	const names = createMemo(
+		() =>
+			new Map([
+				[r().cancer.slug, r().cancer.title],
+				...r().populations.map((p) => [p.slug, p.title] as const),
+			]),
+	)
+	const subjects = createMemo(
+		() => new Map(r().populations.map((p) => [p.slug, p.subject] as const)),
+	)
+	const derived = createMemo(
+		(): DerivedView => ({
+			referenceNumbers: Object.fromEntries(r().references.map((x) => [x.id, x.number])),
+			referenceLabels: Object.fromEntries(
+				r().references.flatMap((x) => (x.label ? [[x.id, x.label] as const] : [])),
+			),
+			timeframes: [],
+			map: null,
+			sections: { byKey: {}, byAddress: {} },
+		}),
+	)
+	const nav = createMemo(() =>
+		r()
+			.sections.filter((s) => s.parentAddress === null)
+			.map((s) => ({
+				href: `#${anchorOf(s.from, s.address)}`,
+				label: [s.printedNumber, s.title ?? s.address].filter(Boolean).join(' '),
+			})),
+	)
+	return (
+		<ReadingFrame
+			accent={r().accents[r().cancer.slug] ?? null}
+			nav={nav()}
+			navLabel="The reading"
+			kicker="Layered reading"
+			title={`${r().cancer.title}, read with ${r()
+				.populations.map((p) => p.title)
+				.join(' and ')}`}
+			editionLine={[r().cancer, ...r().populations]
+				.map((d) => `${d.title}: edition ${d.version}${d.label ? `, ${d.label}` : ''}`)
+				.join(' · ')}
+			note="The template’s words appear once. Each pathway’s own words are labelled and sit beside the words they follow; a note says where a population pathway leaves the template’s words out or words them differently for its group."
+			links={
+				<For each={[r().cancer, ...r().populations]}>
+					{(d) => <Link {...publishedLink(d.slug)}>{d.title} on its own</Link>}
+				</For>
+			}
+		>
+			<ul class="ocp-composed-legend" aria-label="Sources">
+				<li data-source="core">The template’s words</li>
+				<For each={[r().cancer, ...r().populations]}>
+					{(d) => (
+						<li data-source="pathway" style={familyStyle(r().accents[d.slug])}>
+							{d.title}
+						</li>
+					)}
+				</For>
+			</ul>
+			<For each={r().sections}>
+				{(section) => (
+					<section
+						class="ocp-published-section ocp-composed-section"
+						data-depth={section.parentAddress === null ? 0 : 1}
+						data-source={section.source}
+					>
+						<h2 class="ocp-published-title" id={anchorOf(section.from, section.address)}>
+							<Show when={section.printedNumber}>
+								{(n) => <span class="ocp-published-number">{n()} </span>}
+							</Show>
+							{section.title ?? section.address}
+							<Show when={section.source === 'population'}>
+								<span class="ocp-composed-from"> · {names().get(section.from)}</span>
+							</Show>
+						</h2>
+						<For each={section.blocks}>
+							{(block) => (
+								<div
+									class="ocp-composed-block"
+									data-source={block.source}
+									style={
+										block.source === 'pathway' ? familyStyle(r().accents[block.from]) : undefined
+									}
+								>
+									<Show when={block.node}>
+										{(node) => (
+											<RenderedBody
+												body={{ type: 'doc', content: [node() as JsonNode] }}
+												derived={derived()}
+											/>
+										)}
+									</Show>
+									<Show when={block.source === 'pathway' || block.alsoIn.length > 0}>
+										<p class="ocp-composed-label">
+											{block.source === 'core' ? 'The template' : names().get(block.from)}
+											<Show when={block.alsoIn.length > 0}>
+												{' '}
+												· also in {block.alsoIn.map((s) => names().get(s) ?? s).join(', ')}
+											</Show>
+										</p>
+									</Show>
+									<For each={block.notes}>
+										{(note) => (
+											<p class="ocp-composed-note" data-kind={note.kind}>
+												{note.kind === 'not-relevant'
+													? `Not relevant for ${subjects().get(note.from) ?? names().get(note.from)}`
+													: `Differs for ${subjects().get(note.from) ?? names().get(note.from)}: their words follow`}
+												{note.text ? `: “${note.text}”` : '.'}
+											</p>
+										)}
+									</For>
+								</div>
+							)}
+						</For>
+					</section>
+				)}
+			</For>
+			<Show when={r().references.length > 0}>
+				<section class="ocp-published-section ocp-published-references" data-depth="0">
+					<h2 class="ocp-published-title" id="references">
+						References
+					</h2>
+					<ReferenceList references={r().references} />
+				</section>
+			</Show>
+		</ReadingFrame>
+	)
+}
+
+const anchorOf = (from: string, address: string) =>
+	`${from}-${address}`.replace(/[^a-z0-9]+/gi, '-')

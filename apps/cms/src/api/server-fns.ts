@@ -12,7 +12,13 @@ import { contentNode } from '#/content/schema.ts'
 import { schema } from '#/db/index.ts'
 import { citationStyleOf } from '#/server/citation-style.ts'
 import { envOf } from '#/server/env.ts'
-import { getDocumentFull, getQuickReferenceGuide, listVersions } from './operations.ts'
+import {
+	getComposed,
+	getDocumentFull,
+	getQuickReferenceGuide,
+	listDocuments,
+	listVersions,
+} from './operations.ts'
 import { apiContext } from './server.ts'
 
 /** References with their Word-set words as typed nodes (V-8), checked as bodies are. */
@@ -82,5 +88,65 @@ export const publishedDocumentFull = createServerFn({ method: 'GET' })
 			references: typedReferences(full.references),
 			accent: row[0]?.accent ?? null,
 			editions: versions.versions.filter((v) => v.status !== 'draft'),
+			// A cancer pathway reads with any published population pathway (P-1).
+			readWith:
+				full.document.kind === 'pathway' && full.document.audience === 'cancer'
+					? (await listDocuments.handler({}, ctx)).documents
+							.filter((d) => d.kind === 'pathway' && d.audience === 'population')
+							.map((d) => ({ slug: d.slug, title: d.title }))
+					: [],
 		}
 	})
+
+/**
+ * The layered reading for its page (P-1): a cancer pathway with population pathways, block by
+ * block, each block its node and its source, with each pathway's name and colour for the
+ * labels. The same operation every door serves.
+ */
+export const composedReading = createServerFn({ method: 'GET' })
+	.inputValidator(
+		z.object({ cancer: z.string().min(1).max(120), population: z.string().min(1).max(600) }),
+	)
+	.handler(async ({ data }) => {
+		const { env } = await envOf()
+		const ctx = apiContext(env)
+		const composed = await getComposed.handler({ ...data, format: 'json', part: undefined }, ctx)
+		const slugs = [composed.cancer.slug, ...composed.populations.map((p) => p.slug)]
+		const rows = await ctx.d
+			.select({
+				slug: schema.documents.slug,
+				partnerSlug: schema.documents.partnerSlug,
+				accent: schema.documents.accent,
+			})
+			.from(schema.documents)
+		const accentOf = new Map(
+			rows.flatMap((r) => [
+				[r.slug, r.accent] as const,
+				...(r.partnerSlug ? [[r.partnerSlug, r.accent] as const] : []),
+			]),
+		)
+		return {
+			cancer: composed.cancer,
+			populations: composed.populations,
+			accents: Object.fromEntries(slugs.map((s) => [s, accentOf.get(s) ?? null])),
+			sections: composed.sections.map(({ content, notes: _notes, ...section }) => {
+				const body = contentNode(content)
+				return {
+					...section,
+					// Each block beside its source, in order.
+					blocks: section.blocks.map((b, i) => ({ ...b, node: body?.content?.[i] ?? null })),
+				}
+			}),
+			references: typedReferences(composed.references),
+		}
+	})
+
+/** The population pathways a cancer pathway can be read with: every published one. */
+export const populationPathways = createServerFn({ method: 'GET' }).handler(async () => {
+	const { env } = await envOf()
+	const ctx = apiContext(env)
+	const { documents } = await listDocuments.handler({}, ctx)
+	return documents
+		.filter((d) => d.kind === 'pathway' && d.audience === 'population')
+		.map((d) => ({ slug: d.slug, title: d.title, subject: d.subject }))
+})

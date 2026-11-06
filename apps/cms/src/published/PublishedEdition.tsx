@@ -12,7 +12,14 @@ import type { NumberedReference } from '#/api/published.ts'
 import type { SectionNote } from '#/content/notes.ts'
 import type { JsonNode } from '#/content/schema.ts'
 import { imprintDate } from '#/lib/labels.ts'
-import { editionLink, guideLink, guidePdfHref, pdfHref, publishedLink } from '#/lib/links.ts'
+import {
+	composedLink,
+	editionLink,
+	guideLink,
+	guidePdfHref,
+	pdfHref,
+	publishedLink,
+} from '#/lib/links.ts'
 import { ReadingDocument } from './ReadingDocument.tsx'
 import { CopyLink } from './ReadingFrame.tsx'
 
@@ -51,6 +58,8 @@ export interface PublishedEditionData {
 	citationStyle?: 'numbered' | 'author-date'
 	accent: string | null
 	editions: EditionEntry[]
+	/** For a cancer pathway: the published population pathways it reads with (P-1). */
+	readWith?: { slug: string; title: string }[]
 }
 
 /** What a document is, in the words its readers use. */
@@ -110,6 +119,20 @@ export function PublishedEdition(props: {
 			}
 			aside={
 				<>
+					{/* A cancer pathway read with a population pathway, block by block (P-1). */}
+					<Show when={!earlier() && (props.data.readWith?.length ?? 0) > 0}>
+						<p class="ocp-imprint-note">
+							Read with:{' '}
+							<For each={props.data.readWith ?? []}>
+								{(p, i) => (
+									<>
+										{i() > 0 ? ' · ' : ''}
+										<Link {...composedLink(doc().slug, [p.slug])}>{p.title}</Link>
+									</>
+								)}
+							</For>
+						</p>
+					</Show>
 					<Show when={earlier() ? current() : null}>
 						{(now) => (
 							<p class="ocp-imprint-note" role="note">

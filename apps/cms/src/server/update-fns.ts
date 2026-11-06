@@ -145,6 +145,23 @@ export const shownBlock = createServerFn({ method: 'GET' })
 		return r.shownBlock(await lifecycleOf(), { ...data, userId: requireUser(context.userId) })
 	})
 
+/** A section's core blocks left out or worded its own way, with its words to readers (P-3). */
+export const readerNotes = createServerFn({ method: 'GET' })
+	.inputValidator(z.object({ sectionId: id }))
+	.handler(async ({ data, context }) => {
+		const r = await import('#/update/reader-notes.ts')
+		return r.readerNotes(await lifecycleOf(), { ...data, userId: requireUser(context.userId) })
+	})
+
+export const setReaderNote = createServerFn({ method: 'POST' })
+	.inputValidator(
+		z.object({ sectionId: id, blockId: z.string().min(1).max(80), text: z.string().max(1000) }),
+	)
+	.handler(async ({ data, context }) => {
+		const r = await import('#/update/reader-notes.ts')
+		return r.setReaderNote(await lifecycleOf(), { ...data, userId: requireUser(context.userId) })
+	})
+
 /** The central migration rules, for /admin (U-4, decision 194). */
 export const centralRules = createServerFn({ method: 'GET' }).handler(async ({ context }) => {
 	const r = await import('#/update/rules-admin.ts')

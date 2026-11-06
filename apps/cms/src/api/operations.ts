@@ -24,6 +24,8 @@ import { parseNotes } from '#/content/notes.ts'
 import { renderBodyHtml } from '#/content/render-html.tsx'
 import type { JsonNode } from '#/content/schema.ts'
 import { schema } from '#/db/index.ts'
+import { composeReading } from './compose.ts'
+import { readingOf } from './compose-read.ts'
 import {
 	type ApiContext,
 	documentUrl,
@@ -527,29 +529,64 @@ export const listVersions = define({
 	},
 })
 
+const composedBlock = z.object({
+	blockId: z.string().nullable().describe('The block’s id in the pathway it is read from'),
+	source: z
+		.enum(['core', 'pathway'])
+		.describe('core = the template’s words; pathway = written by the pathway in `from`'),
+	from: z.string().describe('The pathway it is read from, by slug'),
+	alsoIn: z
+		.array(z.string())
+		.describe('The other pathways that hold the same block, word for word, by slug'),
+	notes: z
+		.array(
+			z.object({
+				from: z.string().describe('The population pathway that says so, by slug'),
+				kind: z
+					.enum(['not-relevant', 'differs'])
+					.describe(
+						'not-relevant = that pathway leaves the block out; differs = it has its own words for it (the next block)',
+					),
+				text: z
+					.string()
+					.nullable()
+					.describe('That pathway’s words to readers, where it wrote them'),
+			}),
+		)
+		.describe('What population pathways say about the block for their group'),
+})
+
 const composedSection = section.extend({
 	source: z
-		.enum(['shared', 'cancer', 'population'])
+		.enum(['cancer', 'population'])
 		.describe(
-			'shared = core content both pathways render; cancer/population = that pathway’s own section',
+			'cancer = the cancer pathway’s section, with every population pathway’s blocks laid in; population = a population pathway’s section the cancer pathway has none at the address of',
 		),
+	from: z.string().describe('Whose section it is, by slug'),
+	blocks: z
+		.array(composedBlock)
+		.describe('Each top-level block of `content`, in order, with its source (A-2)'),
 })
 
 export const getComposed = define({
 	name: 'get_composed',
-	summary: 'Compose a cancer pathway with a population pathway',
+	summary: 'Read a cancer pathway with population pathways, block by block',
 	description:
-		'The cancer-type pathway and the population-group pathway read together (decision 14): the cancer pathway’s sections in order, each followed by the population pathway’s own section at the same address when it has one; shared core content appears once. Population sections with no cancer counterpart come last. Bodies come in one form (Markdown unless `format` says html or json); pass `part` for one part of both documents, omit it for everything.',
+		'A cancer-type pathway read with one or more population-group pathways (decisions 14, 197; P-1): the cancer pathway’s sections in order, each block labelled by its source. A population pathway’s block the reading already has word for word is shown once, marked as in that pathway too; any other stands after the block it follows, labelled by its pathway. A core block a population pathway leaves out carries a "not relevant" note, its own copy of a core block stands beside it with a "differs" note. Population sections the cancer pathway has no counterpart of come last. References are numbered once across the whole reading. Pass several population slugs separated by commas. Bodies come in one form (Markdown unless `format` says html or json); pass `part` for one part, omit it for everything.',
 	tags: ['documents'],
 	input: z.object({
 		cancer: slug.describe('The cancer-type pathway’s slug'),
-		population: slug.describe('The population-group pathway’s slug'),
+		population: z
+			.string()
+			.min(1)
+			.max(600)
+			.describe('The population-group pathways’ slugs, separated by commas'),
 		format,
 		part,
 	}),
 	output: z.object({
 		cancer: documentSummary,
-		population: documentSummary,
+		populations: z.array(documentSummary),
 		format: formatOut,
 		part: partOut,
 		sections: z.array(composedSection),
@@ -557,50 +594,82 @@ export const getComposed = define({
 	}),
 	rest: { method: 'GET', path: '/composed/{cancer}/{population}' },
 	handler: async ({ cancer, population, format: form, part: partValue }, ctx) => {
+		const slugs = [
+			...new Set(
+				population
+					.split(',')
+					.map((s) => s.trim())
+					.filter(Boolean),
+			),
+		]
 		const c = await versionOf(ctx.d, cancer)
-		const p = await versionOf(ctx.d, population)
+		const ps = await Promise.all(slugs.map((s) => versionOf(ctx.d, s)))
 		const cAll = await sectionsOf(ctx.d, c.versionId)
-		const pAll = await sectionsOf(ctx.d, p.versionId)
-		const cs = sectionsInPart(cAll, partValue)
-		const ps = sectionsInPart(pAll, partValue)
-		const populationOwned = new Map(
-			ps.filter((s) => s.ownership === 'owned').map((s) => [s.address, s]),
+		const pAlls = await Promise.all(ps.map((p) => sectionsOf(ctx.d, p.versionId)))
+		// The whole reading is composed, so its citations are numbered once across it; the part
+		// asked for is what is returned.
+		const reading = composeReading(
+			await readingOf(ctx.d, c, cAll),
+			await Promise.all(ps.map((p, i) => readingOf(ctx.d, p, pAlls[i] ?? []))),
 		)
-		const ordered: {
-			section: FrozenSection
-			slug: string
-			source: 'shared' | 'cancer' | 'population'
-		}[] = []
-		for (const s of cs) {
-			ordered.push({
-				section: s,
-				slug: c.slug,
-				source: s.ownership === 'shared' ? 'shared' : 'cancer',
-			})
-			const own = populationOwned.get(s.address)
-			if (own) {
-				ordered.push({ section: own, slug: p.slug, source: 'population' })
-				populationOwned.delete(s.address)
-			}
+		const bodies = reading.map((s) => ({
+			titleCitations: [] as string[],
+			bodyJson: { type: 'doc', content: s.blocks.map((b) => b.node) } as JsonNode,
+		}))
+		const derived: DerivedView = {
+			...derivedFor(cAll),
+			referenceNumbers: citationNumbers(bodies.map((b) => citedBody([], b.bodyJson))),
 		}
-		for (const own of populationOwned.values())
-			ordered.push({ section: own, slug: p.slug, source: 'population' })
-		// Numbered across the whole composed reading, filtered to the part when one is asked.
-		const wholeReading = [...cAll, ...pAll.filter((s) => s.ownership === 'owned')]
+		const frozen = new Map<string, FrozenSection>()
+		for (const s of cAll) frozen.set(`${c.slug} ${s.address}`, s)
+		ps.forEach((p, i) => {
+			for (const s of pAlls[i] ?? []) frozen.set(`${p.slug} ${s.address}`, s)
+		})
+		const inPart = new Set(
+			[...sectionsInPart(cAll, partValue).map((s) => `${c.slug} ${s.address}`)].concat(
+				ps.flatMap((p, i) =>
+					sectionsInPart(pAlls[i] ?? [], partValue).map((s) => `${p.slug} ${s.address}`),
+				),
+			),
+		)
+		const chosen = reading
+			.map((s, i) => ({ s, body: bodies[i]?.bodyJson ?? null }))
+			.filter(({ s }) => inPart.has(`${s.from} ${s.section.address}`))
+		const contentOf = (body: JsonNode) =>
+			form === 'json'
+				? wireBody(body)
+				: form === 'html'
+					? renderBodyHtml(body, derived)
+					: bodyToMarkdown(body, derived)
+		const numbered = wireReferences(await referencesFor(ctx.d, bodies))
+		const cited = new Set(
+			Object.keys(citationNumbers(chosen.map(({ body }) => citedBody([], body)))),
+		)
 		return {
 			cancer: summaryOf(ctx, c),
-			population: summaryOf(ctx, p),
+			populations: ps.map((p) => summaryOf(ctx, p)),
 			format: form,
 			part: partValue ?? null,
-			sections: ordered.map((o) => ({
-				...sectionOf(ctx, o.slug, o.section, form),
-				source: o.source,
-			})),
-			references: await referencesCitedBy(
-				ctx,
-				wholeReading,
-				ordered.map((o) => o.section),
-			),
+			sections: chosen.flatMap(({ s, body }) => {
+				const row = frozen.get(`${s.from} ${s.section.address}`)
+				if (!row || !body) return []
+				return [
+					{
+						...outlineOf(ctx, s.from, row),
+						content: contentOf(body),
+						source: s.source,
+						from: s.from,
+						blocks: s.blocks.map((b) => ({
+							blockId: typeof b.node.attrs?.blockId === 'string' ? b.node.attrs.blockId : null,
+							source: b.source,
+							from: b.from,
+							alsoIn: b.alsoIn,
+							notes: b.notes,
+						})),
+					},
+				]
+			}),
+			references: numbered.filter((r) => cited.has(r.id)),
 		}
 	},
 })

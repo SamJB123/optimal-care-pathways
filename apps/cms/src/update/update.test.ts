@@ -626,6 +626,50 @@ describe('what changed since the migration, beside what the printed edition said
 	})
 })
 
+describe('a population pathway’s words to readers on core blocks (P-3)', () => {
+	it('keeps a note on a block the section leaves out, never on any other', async () => {
+		// The shared section leaves core's block out.
+		await db(env.DB)
+			.update(schema.sections)
+			.set({ layersJson: { omitted: ['blk_c1'], copies: [], inserts: [] } })
+			.where(eq(schema.sections.id, Q_SHARED))
+		const notes = await import('./reader-notes.ts')
+		await notes.setReaderNote(lifecycle(), {
+			sectionId: Q_SHARED,
+			blockId: 'blk_c1',
+			text: '  Referral runs through the geriatric service.  ',
+			userId: MEMBER,
+		})
+		expect(parseLayers((await rowOf(Q_SHARED))?.layersJson).forReaders).toEqual({
+			blk_c1: 'Referral runs through the geriatric service.',
+		})
+		expect(await notes.readerNotes(lifecycle(), { sectionId: Q_SHARED, userId: MEMBER })).toEqual([
+			{
+				blockId: 'blk_c1',
+				kind: 'left out',
+				words: 'Refer within two weeks.',
+				note: 'Referral runs through the geriatric service.',
+			},
+		])
+		await expect(
+			notes.setReaderNote(lifecycle(), {
+				sectionId: Q_SHARED,
+				blockId: 'blk_other',
+				text: 'No.',
+				userId: MEMBER,
+			}),
+		).rejects.toThrow(/not one this section leaves out/)
+		// Cleared, it is gone.
+		await notes.setReaderNote(lifecycle(), {
+			sectionId: Q_SHARED,
+			blockId: 'blk_c1',
+			text: '',
+			userId: MEMBER,
+		})
+		expect(parseLayers((await rowOf(Q_SHARED))?.layersJson).forReaders).toBeUndefined()
+	})
+})
+
 describe('the central migration rules (U-4)', () => {
 	const CENTRAL_MEMBER = `member@${CENTRAL}`
 	it('is the central team’s: others may not read or record rules', async () => {

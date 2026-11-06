@@ -918,6 +918,28 @@ PDFs. Where a decision below changes an earlier one, the earlier entry says so.
      type]" filled in a population pathway would read wrong), the composed reading (P-1)
      recognises it at read time and shows it once.
 - Process (owner, 2026-11-06): the meeting deferred, milestone 3 goes through comprehensively.
+- Applied in building milestone 3 (2026-11-06):
+  - THE LAYERED READING (P-1, P-3, A-2; within 14, 197) is the cancer pathway's sections in
+    order, each block labelled by its source (the template's, or which pathway's). A population
+    pathway's block the reading already has word for word (normalWords; a block with no words is
+    never another) is shown once and marked as in that pathway too: core text both templates
+    print, and text two pathways' own sections both hold, which the section-level reading
+    printed twice. Any other stands after the last of its section's blocks already in the
+    reading; one whose section has none yet follows the words of the section of its address, or
+    reads as a section of its own after the spine. Any number of population pathways (the API
+    takes their slugs separated by commas; the page is /p/{cancer}/with/{population,…}, linked
+    from the cancer pathway's page). References are numbered once across the reading.
+  - "NOT RELEVANT HERE" IS A LEFT-OUT CORE BLOCK (P-3): the population template says "where core
+    content is not relevant for a population group, it can be deleted", so a core block a
+    population pathway leaves out is noted on the block in the layered reading; its own copy of a
+    core block stands beside it, noted as different. The pathway's words to readers on either
+    (`forReaders`, by the core block's id, in its layers) are written in the margin of a section
+    shared with the template, and print nowhere in its own reading.
+  - A BLOCK SHOWN BY REFERENCE (L-8) names a block the document holds of its own (never core's,
+    never a reference), reads as it wherever it is shown, and is resolved before any reader, the
+    API or Word gets the body; a reference whose block is gone holds publishing back. The
+    redrafts' repeats stay as their drafters wrote them (187): references are for the drafting
+    from here on.
 
 ## How the owner wants the work done
 

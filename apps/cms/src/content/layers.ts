@@ -76,6 +76,13 @@ export interface Layers {
 	 * the box was, the frame is gone, as its drafters left it.
 	 */
 	unwrapped?: string[]
+	/**
+	 * The pathway's words to readers on a core block it left out or took its own copy of
+	 * (P-3), by the core block's id: why it is not relevant, or how it differs, for its group.
+	 * The layered reading shows them on that block. What readers see, not what the pathway
+	 * prints: its own reading has the block out, or its copy, as ever.
+	 */
+	forReaders?: Record<string, string>
 }
 
 export const noLayers = (): Layers => ({ omitted: [], copies: [], inserts: [] })
@@ -86,7 +93,8 @@ export const hasLayers = (layers: Layers | null | undefined): boolean =>
 		layers.copies.length +
 		layers.inserts.length +
 		Object.keys(layers.sources ?? {}).length +
-		(layers.unwrapped?.length ?? 0) >
+		(layers.unwrapped?.length ?? 0) +
+		Object.keys(layers.forReaders ?? {}).length >
 		0
 
 /** Layers as stored (`sections.layers_json`), checked; anything else is none. */
@@ -104,12 +112,21 @@ export function parseLayers(value: unknown): Layers {
 	const unwrapped = Array.isArray(v.unwrapped)
 		? v.unwrapped.filter((id) => typeof id === 'string')
 		: []
+	const forReaders =
+		v.forReaders && typeof v.forReaders === 'object'
+			? Object.fromEntries(
+					Object.entries(v.forReaders).filter(
+						(e): e is [string, string] => typeof e[1] === 'string' && e[1].trim() !== '',
+					),
+				)
+			: {}
 	return {
 		omitted: Array.isArray(v.omitted) ? v.omitted.filter((id) => typeof id === 'string') : [],
 		copies: Array.isArray(v.copies) ? v.copies.filter((c) => c && typeof c.of === 'string') : [],
 		inserts: Array.isArray(v.inserts) ? v.inserts.filter((i) => i && Array.isArray(i.nodes)) : [],
 		...(Object.keys(sources).length > 0 ? { sources } : {}),
 		...(unwrapped.length > 0 ? { unwrapped } : {}),
+		...(Object.keys(forReaders).length > 0 ? { forReaders } : {}),
 	}
 }
 
@@ -411,6 +428,12 @@ export function layersOf(live: JsonNode, core: JsonNode, previous: Layers): Laye
 	})
 	const unwrapped = (previous.unwrapped ?? []).filter((id) => coreById.has(id) && !liveIds.has(id))
 	if (unwrapped.length > 0) out.unwrapped = unwrapped
+	// The words to readers (P-3) stay with the blocks still left out or copied.
+	const qualified = new Set([...out.omitted, ...out.copies.map((c) => c.of)])
+	const forReaders = Object.fromEntries(
+		Object.entries(previous.forReaders ?? {}).filter(([id]) => qualified.has(id)),
+	)
+	if (Object.keys(forReaders).length > 0) out.forReaders = forReaders
 	return out
 }
 

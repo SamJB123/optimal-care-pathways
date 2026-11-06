@@ -1,0 +1,49 @@
+/* The layered reading: each block beside its source. The template's words read plain; a
+   pathway's own carry a rule in its family colour and its name under them. */
+.ocp-composed-legend {
+	list-style: none;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.4rem 1.25rem;
+	margin: 0 0 1.5rem;
+	padding: 0;
+	font-size: var(--t-sm);
+	color: var(--color-base-content-muted);
+}
+.ocp-composed-legend li::before {
+	content: "";
+	display: inline-block;
+	inline-size: 0.75rem;
+	block-size: 0.75rem;
+	margin-inline-end: 0.4rem;
+	vertical-align: -0.05rem;
+	border-radius: 2px;
+	border: 1px solid var(--hair-strong);
+}
+.ocp-composed-legend li[data-source="pathway"]::before {
+	background: var(--family, var(--color-primary));
+	border-color: transparent;
+}
+.ocp-composed-block {
+	margin-block: 0.35rem;
+}
+.ocp-composed-block[data-source="pathway"] {
+	padding-inline-start: 0.75rem;
+	border-inline-start: 3px solid var(--family, var(--color-primary));
+}
+.ocp-composed-label {
+	margin: 0.1rem 0 0;
+	font-size: var(--t-xs);
+	color: var(--color-base-content-muted);
+}
+.ocp-composed-note {
+	margin: 0.2rem 0 0;
+	padding: 0.3rem 0.6rem;
+	font-size: var(--t-sm);
+	border-radius: 0.3rem;
+	background: color-mix(in oklab, var(--color-warning, #b45309) 10%, transparent);
+}
+.ocp-composed-from {
+	font-weight: 400;
+	color: var(--color-base-content-muted);
+}

@@ -69,6 +69,23 @@ const core = doc(
 const roundTrip = (layers: Layers): Layers =>
 	layersOf(overlay(core, layers, 'edit').body, core, layers)
 
+describe('a pathway’s words to readers on core blocks (P-3)', () => {
+	it('survive the editor while the block stays left out, and go when it returns', () => {
+		const layers: Layers = {
+			...noLayers(),
+			omitted: ['blk_rate'],
+			forReaders: { blk_rate: 'Not measured for this group.', blk_gone: 'Stale.' },
+		}
+		expect(roundTrip(layers).forReaders).toEqual({ blk_rate: 'Not measured for this group.' })
+		// Restored to core, the block carries no note.
+		expect(roundTrip({ ...layers, omitted: [] }).forReaders).toBeUndefined()
+		// What a reader of the pathway sees is unchanged by a note.
+		expect(overlay(core, layers, 'read').body).toEqual(
+			overlay(core, { ...layers, forReaders: undefined }, 'read').body,
+		)
+	})
+})
+
 describe('laying a pathway over core', () => {
 	it('with no layers, reads as core and edits as core, every block locked', () => {
 		expect(overlay(core, noLayers(), 'read').body).toEqual(core)
