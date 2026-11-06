@@ -53,6 +53,9 @@ export const fidelityLink = (documentId: string) =>
 	linkOptions({ to: '/review/$documentId', params: { documentId } })
 export const suggestionsLink = (documentId: string) =>
 	linkOptions({ to: '/d/$documentId/suggestions', params: { documentId } })
+/** The change requests on core's blocks (V-3): every pathway's on a core, one pathway's own. */
+export const changeRequestsLink = (documentId: string) =>
+	linkOptions({ to: '/d/$documentId/change-requests', params: { documentId } })
 export const teamLink = (documentId: string) =>
 	linkOptions({ to: '/d/$documentId/team', params: { documentId } })
 export const editionsLink = (documentId: string) =>

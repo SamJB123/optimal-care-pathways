@@ -206,3 +206,15 @@ export const startUpdate = createServerFn({ method: 'POST' })
 			userId: requireUser(context.userId),
 		})
 	})
+
+/** The change requests on core's blocks (V-3): every pathway's, on a core document; one
+ *  pathway's own, on that pathway. */
+export const changeRequests = createServerFn({ method: 'GET' })
+	.inputValidator(z.object({ documentId: id }))
+	.handler(async ({ data, context }) => {
+		const r = await import('#/update/change-requests.ts')
+		return r.coreChangeRequests(await lifecycleOf(), {
+			documentId: data.documentId,
+			userId: requireUser(context.userId),
+		})
+	})

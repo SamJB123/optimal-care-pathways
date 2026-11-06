@@ -19,7 +19,14 @@ import {
 import { useLocation, useNavigate, useParams } from '@tanstack/solid-router'
 import { createMemo, createSignal, For, Show, useContext } from 'solid-js'
 import { documentName, numberLabel } from '#/lib/labels.ts'
-import { fidelityLink, partLink, previewLink, publishedLink, sectionAnchor } from '#/lib/links.ts'
+import {
+	changeRequestsLink,
+	fidelityLink,
+	partLink,
+	previewLink,
+	publishedLink,
+	sectionAnchor,
+} from '#/lib/links.ts'
 import type { SectionWireRow } from '#/lib/live-topics.ts'
 import { printedLine } from '#/lib/printed-edition.ts'
 import { moveSection } from '#/server/structure-fns.ts'
@@ -110,7 +117,11 @@ export function Spine(props: { onRequestReview: () => void }) {
 		const p = params()
 		if ('part' in p && typeof p.part === 'string') return p.part
 		const page = location().pathname.split('/').at(-1)
-		return page === 'versions' || page === 'references' || page === 'suggestions' || page === 'team'
+		return page === 'versions' ||
+			page === 'references' ||
+			page === 'suggestions' ||
+			page === 'change-requests' ||
+			page === 'team'
 			? page
 			: null
 	}
@@ -286,6 +297,15 @@ export function Spine(props: { onRequestReview: () => void }) {
 						onSelect={() => void navigate(publishedLink(workspace.document.slug))}
 					/>
 				</Show>
+				{/* What this pathway asks of core, the list it submits with its draft (V-3). */}
+				<Show when={workspace.document.kind === 'pathway'}>
+					<WorkspaceNavigationItem
+						label="Requests to core"
+						mark="⇄"
+						current={current() === 'change-requests'}
+						onSelect={() => void navigate(changeRequestsLink(workspace.documentId))}
+					/>
+				</Show>
 				<Show when={workspace.document.kind === 'core' && state().central}>
 					<WorkspaceNavigationItem
 						label="Suggestions from pathways"
@@ -297,6 +317,12 @@ export function Spine(props: { onRequestReview: () => void }) {
 								params: { documentId: workspace.documentId },
 							})
 						}
+					/>
+					<WorkspaceNavigationItem
+						label="Change requests, block by block"
+						mark="⇄"
+						current={current() === 'change-requests'}
+						onSelect={() => void navigate(changeRequestsLink(workspace.documentId))}
 					/>
 					<WorkspaceNavigationItem
 						label="Against the template PDF"

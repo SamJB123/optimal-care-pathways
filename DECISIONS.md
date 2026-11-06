@@ -1005,6 +1005,14 @@ PDFs. Where a decision below changes an earlier one, the earlier entry says so.
     section is marked "Timeframes changed" and publishing warns, until the drafter checks its
     rows and chooses "Snapshot checked". Colorectal's redraft, which left the derived snapshot
     out and wrote its own table, stands as drafted (187).
+  - CHANGE REQUESTS TO CORE, BLOCK BY BLOCK (V-3; 26). The templates ask drafters to "list
+    [changes to core content] separately when submitting draft OCP content" for a centralised
+    review. The CMS keeps that list as the drafting happens: per core block, each pathway's
+    suggestion on it, its own copy of it (its words) or its leaving it out; a suggestion about
+    a whole section stands for the section. The central team sees every pathway's on a core
+    document ("Change requests, block by block"), the blocks most pathways asked about first;
+    a pathway's team sees its own ("Requests to core"); either downloads as a spreadsheet
+    (section, core's words, pathways asking, pathway, request, their words, status).
 
 ## How the owner wants the work done
 

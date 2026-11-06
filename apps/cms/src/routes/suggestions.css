@@ -71,4 +71,20 @@
 		flex-wrap: wrap;
 		gap: 0.4rem;
 	}
+	/* Change requests to core (V-3): core's words, then what each pathway asks of them. */
+	.ocp-request-core {
+		margin: 0.4rem 0;
+		padding: 0.3rem 0.75rem;
+		border-inline-start: 3px solid var(--color-base-300);
+		color: var(--color-base-content-muted);
+	}
+	.ocp-request-list {
+		display: grid;
+		gap: 0.5rem;
+		margin: 0;
+		padding-inline-start: 1.1rem;
+	}
+	.ocp-request-list p {
+		margin: 0.15rem 0 0;
+	}
 }

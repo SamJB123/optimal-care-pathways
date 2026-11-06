@@ -995,3 +995,148 @@ describe('a pathway’s own copy of the snapshot (Q-5)', () => {
 		})
 	})
 })
+
+describe('change requests to core, block by block (V-3)', () => {
+	const CR_CORE = `core-cr-${run}`
+	const CR_SECTION = `s-cr-${run}`
+	const ONE = { id: `p-cr1-${run}`, org: `org-cr1-${run}`, section: `p-cr1-s-${run}` }
+	const TWO = { id: `p-cr2-${run}`, org: `org-cr2-${run}`, section: `p-cr2-s-${run}` }
+	const refer = p('blk_cra', text('Refer within two weeks.'))
+	const discuss = p('blk_crb', text('Discuss fertility before treatment.'))
+
+	beforeAll(async () => {
+		const d = db(env.DB)
+		await d.insert(schema.documents).values([
+			{
+				id: CR_CORE,
+				kind: 'core',
+				templateId: 'cancer-test',
+				orgId: CENTRAL,
+				slug: `core-cr-${run}`,
+				title: 'Core content',
+				subject: 'cancer',
+				audience: 'cancer',
+			},
+			...[ONE, TWO].map((x, i) => ({
+				id: x.id,
+				kind: 'pathway' as const,
+				templateId: 'cancer-test',
+				orgId: x.org,
+				slug: `pcr${i}-${run}`,
+				title: i === 0 ? 'Bowel cancer' : 'Lung cancer',
+				subject: i === 0 ? 'bowel cancer' : 'lung cancer',
+				audience: 'cancer' as const,
+			})),
+		])
+		await d.insert(schema.sections).values({
+			id: CR_SECTION,
+			documentId: CR_CORE,
+			address: '2.3',
+			canonical: true,
+			printedNumber: '2.3',
+			title: 'Initial referral',
+			orderIndex: 1,
+			ownership: 'owned',
+			pathwayOwnership: 'shared',
+			bodyJson: doc(refer, discuss),
+		})
+		// Bowel takes its own copy of the referral block; lung leaves it out.
+		await d.insert(schema.sections).values([
+			{
+				id: ONE.section,
+				documentId: ONE.id,
+				address: '2.3',
+				canonical: true,
+				title: 'Initial referral',
+				orderIndex: 1,
+				ownership: 'shared',
+				coreSectionId: CR_SECTION,
+				layersJson: {
+					omitted: [],
+					copies: [
+						{
+							of: 'blk_cra',
+							kind: 'copy',
+							node: p('blk_cra', text('Refer within ten days.')),
+							base: refer,
+							parent: null,
+							after: null,
+						},
+					],
+					inserts: [],
+				},
+			},
+			{
+				id: TWO.section,
+				documentId: TWO.id,
+				address: '2.3',
+				canonical: true,
+				title: 'Initial referral',
+				orderIndex: 1,
+				ownership: 'shared',
+				coreSectionId: CR_SECTION,
+				layersJson: { omitted: ['blk_cra'], copies: [], inserts: [] },
+			},
+		])
+		// Bowel suggests a change to the fertility block.
+		await d.insert(schema.comments).values({
+			id: `c-cr-${run}`,
+			documentId: ONE.id,
+			sectionId: ONE.section,
+			kind: 'suggestion',
+			body: 'Say "before any treatment".',
+			authorId: `member@${ONE.org}`,
+			authorName: 'A drafter',
+			anchor: 'blk_crb',
+		})
+	})
+
+	it('gathers every pathway’s requests per core block for the central team, most asked first', async () => {
+		const { requestsOf } = await import('./change-requests.ts').then((m) => ({
+			requestsOf: m.coreChangeRequests,
+		}))
+		const { blocks } = await requestsOf(lifecycle(), {
+			documentId: CR_CORE,
+			userId: `member@${CENTRAL}`,
+		})
+		expect(
+			blocks.map((b) => [
+				b.blockId,
+				b.pathways,
+				b.requests.map((r) => [r.pathway.name, r.kind, r.words]),
+			]),
+		).toEqual([
+			[
+				'blk_cra',
+				2,
+				[
+					['Bowel cancer', 'copy', 'Refer within ten days.'],
+					['Lung cancer', 'omitted', null],
+				],
+			],
+			['blk_crb', 1, [['Bowel cancer', 'suggestion', 'Say "before any treatment".']]],
+		])
+		await expect(
+			requestsOf(lifecycle(), { documentId: CR_CORE, userId: `member@${ONE.org}` }),
+		).rejects.toThrow(/central organisation/)
+	})
+
+	it('lists one pathway’s own requests for its team, and writes the list as a spreadsheet', async () => {
+		const m = await import('./change-requests.ts')
+		const { blocks } = await m.coreChangeRequests(lifecycle(), {
+			documentId: ONE.id,
+			userId: `member@${ONE.org}`,
+		})
+		expect(blocks.map((b) => [b.blockId, b.requests.map((r) => r.kind)])).toEqual([
+			['blk_cra', ['copy']],
+			['blk_crb', ['suggestion']],
+		])
+		const csv = m.changeRequestsCsv(blocks)
+		expect(csv.split('\r\n')[0]).toBe(
+			'Section,Core words,Pathways asking,Pathway,Request,Their words,Status',
+		)
+		expect(csv).toContain(
+			'2.3 Initial referral,Discuss fertility before treatment.,1,Bowel cancer,Suggested change,"Say ""before any treatment"".",Open',
+		)
+	})
+})
