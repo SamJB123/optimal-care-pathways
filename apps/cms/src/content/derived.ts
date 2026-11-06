@@ -6,6 +6,7 @@
  * computes them for a page load and the client re-uses them when it renders a body.
  */
 
+import { inQrgPart } from '#/template/templates.ts'
 import type { BlockTarget } from './block-refs.ts'
 import type { SectionNote } from './notes.ts'
 import { citationAsSet, type JsonNode } from './schema.ts'
@@ -100,6 +101,9 @@ export interface DerivedView {
 	principles?: PrincipleAddresses | null
 	/** The blocks a cross-reference lands on (P-5), by id: each draws an anchor. */
 	anchors?: readonly string[]
+	/** In a pathway's workspace, where each guide timeframe box draws its words from (Q-2), by
+	 *  the box's block id: the section of the pathway that holds its timeframe. */
+	drawnFrom?: Record<string, { address: string; title: string | null }>
 }
 
 /** One population pathway's considerations for a principle, as its panel lists them (P-4). */
@@ -415,7 +419,9 @@ export function timeframeRows(
 ): TimeframeRow[] {
 	const rows: TimeframeRow[] = []
 	for (const s of sections) {
-		if (!s.body) continue
+		// The guide's boxes repeat, or are drawn from, the steps' (Q-2): the snapshot is the
+		// steps' alone.
+		if (!s.body || inQrgPart(s.address)) continue
 		walkNodes(s.body, (n) => {
 			if (n.type !== 'timeframe') return
 			const [carePoint, ...rest] = n.content ?? []

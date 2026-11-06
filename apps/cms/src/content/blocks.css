@@ -495,6 +495,14 @@
 	cursor: pointer;
 }
 
+/* Where a pathway's guide timeframe box draws its words from (Q-2), in the workspace. */
+.ocp-body .ocp-timeframe-drawn {
+	margin: 0 0 0.4rem;
+	font-size: var(--t-xs);
+	color: var(--color-base-content-muted);
+	user-select: none;
+}
+
 /* A principle's population panel (P-4): the population pathways' considerations for it,
    each under its pathway's name, in the population family's purple as the theme pairs it
    for each ground (--color-accent), so its words stay legible by night too. */

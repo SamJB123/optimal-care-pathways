@@ -214,7 +214,11 @@ function GuidanceInline(props: BlockProps<GuidanceAttrs>) {
 	)
 }
 
-export function TimeframeBlock(props: BlockProps<Record<string, never>>) {
+export function TimeframeBlock(props: BlockProps<{ blockId?: string | null }>) {
+	const derived = useContext(DerivedContext)
+	// A pathway's guide box drawn from its own timeframe (Q-2): said in the workspace, so the
+	// words are not typed again.
+	const drawn = () => (props.attrs.blockId ? derived().drawnFrom?.[props.attrs.blockId] : undefined)
 	return (
 		<Callout
 			as="aside"
@@ -223,6 +227,14 @@ export function TimeframeBlock(props: BlockProps<Record<string, never>>) {
 			class="ocp-timeframe"
 			data-ocp="timeframe"
 		>
+			<Show when={drawn()}>
+				{(from) => (
+					<p class="ocp-timeframe-drawn" contenteditable={false}>
+						Reads as the timeframe in {from().title ?? from().address} when published. Write here
+						only for words of this guide’s own.
+					</p>
+				)}
+			</Show>
 			{props.children}
 		</Callout>
 	)

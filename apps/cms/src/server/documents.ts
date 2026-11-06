@@ -35,6 +35,7 @@ import {
 import { outlineOrder } from '#/lib/outline.ts'
 import { OCP_NAMESPACE, organisationNameOf, ROLE_LADDER, type Role, roles } from '#/lib/roles.ts'
 import type { WordSection } from '#/template/extract/word-source.ts'
+import { guideSources } from '#/template/guide-drawn.ts'
 import { TEMPLATES, templateById } from '#/template/templates.ts'
 import { ownBlocks } from '#/update/review-state.ts'
 import * as access from './access.ts'
@@ -221,7 +222,7 @@ async function principlesCards(): Promise<{
  *  over the RESOLVED bodies — a shared section counts its core section's citations and
  *  timeframes — in outline order. */
 async function derivedFor(
-	document: { id: string; templateId: string },
+	document: { id: string; templateId: string; kind: 'core' | 'pathway'; audience: string },
 	rows: SectionRow[],
 ): Promise<DerivedView> {
 	const { d } = await envOf()
@@ -292,6 +293,8 @@ async function derivedFor(
 		documentId: document.id,
 		// A link to a Principle goes where the Principles have it now (P-5).
 		principles: await principleAddresses(d),
+		// Where a pathway's guide timeframe boxes draw their words from (Q-2).
+		...(document.kind === 'pathway' ? { drawnFrom: guideSources(document.audience, ordered) } : {}),
 		// One style for the whole document, its template revision's (V-8).
 		...(await citationView(d, document.templateId, Object.keys(referenceNumbers))),
 	}

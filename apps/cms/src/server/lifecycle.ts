@@ -62,6 +62,7 @@ import { outlineOrder } from '#/lib/outline.ts'
 import type { PrintedEdition } from '#/lib/printed-edition.ts'
 import { OCP_NAMESPACE, ROLE_LADDER, type Role } from '#/lib/roles.ts'
 import { documentRoomName } from '#/rooms/document-room.ts'
+import { drawGuide } from '#/template/guide-drawn.ts'
 import { blockStates, decidedSlots, ownBlocks, withoutBlocks } from '#/update/review-state.ts'
 import { documentRole, type MembershipAuth } from './access.ts'
 import { restingBodiesOf } from './bodies.ts'
@@ -319,6 +320,17 @@ export async function resolveSections(
 				: (row.bodyJson ?? null)
 		return { row, shared, body }
 	})
+	// A pathway's guide draws its timeframes and key definitions from the pathway (Q-2,
+	// decision 168): a guide box it has not written reads as its own timeframe.
+	if (document.kind === 'pathway') {
+		const drawn = drawGuide(
+			document.audience,
+			ordered.map(({ row, body }) => ({ address: row.address, body })),
+		)
+		ordered.forEach((entry, i) => {
+			entry.body = drawn[i] ?? entry.body
+		})
+	}
 	// A block the document shows by reference in another of its sections reads as that block
 	// there (L-8): its words, wherever the block's are.
 	const targets = blockTargets(

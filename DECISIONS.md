@@ -976,6 +976,17 @@ PDFs. Where a decision below changes an earlier one, the earlier entry says so.
     treat) to the Principle's section. Matched by words, never by formatting; each outcome is
     in the resolution list. A pathway's own See also entry inside a shared section is an insert
     in the core box (163), as before.
+  - THE GUIDE DRAWS ITS TIMEFRAMES AND KEY DEFINITIONS FROM THE PATHWAY (Q-2; 168). Each guide
+    template leaves a step's timeframe boxes empty under their headings ("Insert timeframe
+    content from full OCP"); each is paired, by block id, with the full template's one
+    timeframe of the same step and heading (five per guide), and the cancer guide's four Key
+    definitions with 6.1's four (6.1's closing paragraph is its own). In a pathway, a guide box
+    it has not written in reads as its own timeframe as resolved, and a paired definition it
+    has not copied reads as its own 6.1's; where it wrote, its words stand. The template's own
+    guide and its Word file keep the boxes as the template has them; the snapshot reads the
+    steps' timeframes alone. The workspace says beside each such box where it reads from.
+    The cancer guide's Step 5 and Step 7 boxes, which the template words itself, are the
+    template's (registry: template/guide-drawn.ts, tested against the seeds).
 
 ## How the owner wants the work done
 
