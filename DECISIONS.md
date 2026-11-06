@@ -997,6 +997,14 @@ PDFs. Where a decision below changes an earlier one, the earlier entry says so.
     guide (the layered reading with `?guide`, get_composed part "guide"): the guides meet step
     by step, each section at its address below the guide's own title with each step by its
     number, so the words both print show once.
+  - THE SNAPSHOT'S OWN COPY (Q-5; 169). The snapshot stays derived from the step timeframe
+    boxes. "Take own copy" on it (the block selected) puts in its place a table of its rows as
+    they stand, under the snapshot's identity: the pathway's ◐ copy to reword and add rows to,
+    as colorectal did; "Return to core" puts the derived snapshot back. The table remembers
+    the rows' fingerprint it was taken at: when the step timeframes change after it, the
+    section is marked "Timeframes changed" and publishing warns, until the drafter checks its
+    rows and chooses "Snapshot checked". Colorectal's redraft, which left the derived snapshot
+    out and wrote its own table, stands as drafted (187).
 
 ## How the owner wants the work done
 
