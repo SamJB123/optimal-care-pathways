@@ -36,7 +36,7 @@ import {
 	VariantBlock,
 	VariantsBlock,
 } from './blocks.tsx'
-import { type DerivedView, emptyDerived } from './derived.ts'
+import { type DerivedView, emptyDerived, type PopulationConsideration } from './derived.ts'
 import type { SectionNote } from './notes.ts'
 import {
 	boxAttrsOf,
@@ -100,16 +100,57 @@ const NotesContext = createContext<PlacedNotes>(new Map())
 /** A template's notes, printed as its guidance. A note inside its block (a prompt, or the
  *  only thing in a box) prints just before the block. */
 function NoteBlocks(props: { notes: readonly SectionNote[] }) {
+	const derived = useContext(DerivedContext)
 	return (
 		<For each={props.notes}>
 			{(n) => (
-				<GuidanceBlock
-					attrs={guidanceAttrsOf({ done: n.done, doneBy: n.doneBy, doneAt: n.doneAt })}
+				// The Principles' note that marks a population panel stands as the panel (P-4).
+				<Show
+					when={derived().panels?.[n.id]}
+					fallback={
+						<GuidanceBlock
+							attrs={guidanceAttrsOf({ done: n.done, doneBy: n.doneBy, doneAt: n.doneAt })}
+						>
+							<Blocks nodes={n.content} />
+						</GuidanceBlock>
+					}
 				>
-					<Blocks nodes={n.content} />
-				</GuidanceBlock>
+					{(entries) => <PopulationPanel entries={entries()} />}
+				</Show>
 			)}
 		</For>
+	)
+}
+
+/**
+ * A principle's population panel (P-4): each published population pathway's considerations
+ * for the principle, headed by the pathway and linked to its section. A new population
+ * pathway joins at its first publish.
+ */
+function PopulationPanel(props: { entries: PopulationConsideration[] }) {
+	return (
+		<aside class="ocp-population-panel" aria-label="Population-based considerations">
+			<p class="ocp-population-panel-title">Population-based considerations</p>
+			<Show
+				when={props.entries.length > 0}
+				fallback={
+					<p class="ocp-population-panel-empty">
+						Each population pathway’s considerations for this principle appear here as it publishes.
+					</p>
+				}
+			>
+				<For each={props.entries}>
+					{(e) => (
+						<section class="ocp-population-panel-entry">
+							<p class="ocp-population-panel-pathway">
+								<a href={e.href}>{e.title}</a>
+							</p>
+							<Show when={e.body}>{(b) => <Blocks nodes={b().content ?? []} />}</Show>
+						</section>
+					)}
+				</For>
+			</Show>
+		</aside>
 	)
 }
 

@@ -24,8 +24,10 @@ import { parseNotes } from '#/content/notes.ts'
 import { renderBodyHtml } from '#/content/render-html.tsx'
 import type { JsonNode } from '#/content/schema.ts'
 import { schema } from '#/db/index.ts'
+import { PRINCIPLE_PANELS } from '#/template/principle-panels.ts'
 import { composeReading } from './compose.ts'
 import { readingOf } from './compose-read.ts'
+import { populationPanels } from './principle-panels.ts'
 import {
 	type ApiContext,
 	documentUrl,
@@ -399,18 +401,47 @@ export const getDocumentFull = define({
 		part: partOut,
 		sections: z.array(section),
 		references: z.array(reference),
+		populationConsiderations: z
+			.array(
+				z.object({
+					principle: z.string(),
+					note: z.string().describe('The note of the Principles the panel stands in place of'),
+					pathways: z.array(
+						z.object({ slug: z.string(), title: z.string(), address: z.string(), url: z.string() }),
+					),
+				}),
+			)
+			.optional()
+			.describe(
+				'The Principles only (P-4): for each principle, the published population pathways’ sections of considerations for it',
+			),
 	}),
 	rest: { method: 'GET', path: '/documents/{slug}/full' },
 	handler: async ({ slug: slugValue, version: versionNo, format: form, part: partValue }, ctx) => {
 		const v = await versionOf(ctx.d, slugValue, versionNo)
 		const all = await sectionsOf(ctx.d, v.versionId)
 		const chosen = sectionsInPart(all, partValue)
+		const panels = v.audience === 'principles' ? await populationPanels(ctx.d) : null
 		return {
 			document: summaryOf(ctx, v),
 			format: form,
 			part: partValue ?? null,
 			sections: chosen.map((s) => sectionOf(ctx, v.slug, s, form)),
 			references: await referencesCitedBy(ctx, all, chosen),
+			...(panels
+				? {
+						populationConsiderations: PRINCIPLE_PANELS.map((p) => ({
+							principle: p.principle,
+							note: p.note,
+							pathways: (panels[p.note] ?? []).map((e) => ({
+								slug: e.slug,
+								title: e.title,
+								address: e.address,
+								url: sectionUrl(ctx.origin, e.slug, e.address),
+							})),
+						})),
+					}
+				: {}),
 		}
 	},
 })

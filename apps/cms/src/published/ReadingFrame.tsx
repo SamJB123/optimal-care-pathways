@@ -13,7 +13,7 @@
  * each with an id; the nav's in-page hrefs name the h2 ids.
  */
 
-import { DocsShell, type DocsNavItem, Eyebrow } from '@aicolab/ui-solid'
+import { type DocsNavItem, DocsShell, Eyebrow } from '@aicolab/ui-solid'
 import type { JSX } from '@solidjs/web'
 import { children, createSignal, Show } from 'solid-js'
 import { familyStyle } from '#/lib/family.ts'

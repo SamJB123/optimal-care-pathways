@@ -19,6 +19,7 @@ import {
 	listDocuments,
 	listVersions,
 } from './operations.ts'
+import { populationPanels } from './principle-panels.ts'
 import { apiContext } from './server.ts'
 
 /** References with their Word-set words as typed nodes (V-8), checked as bodies are. */
@@ -88,6 +89,8 @@ export const publishedDocumentFull = createServerFn({ method: 'GET' })
 			references: typedReferences(full.references),
 			accent: row[0]?.accent ?? null,
 			editions: versions.versions.filter((v) => v.status !== 'draft'),
+			// The Principles gather every published population pathway's considerations (P-4).
+			...(full.document.audience === 'principles' ? { panels: await populationPanels(ctx.d) } : {}),
 			// A cancer pathway reads with any published population pathway (P-1).
 			readWith:
 				full.document.kind === 'pathway' && full.document.audience === 'cancer'

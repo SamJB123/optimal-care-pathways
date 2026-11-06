@@ -91,6 +91,20 @@ export interface DerivedView {
 	/** The document the view is of, where it is a draft's (the workspace): what a reference
 	 *  the view lacks the block of reads it from. */
 	documentId?: string
+	/** The Principles' population panels (P-4), by the note each stands in place of: every
+	 *  published population pathway's considerations for that principle. */
+	panels?: Record<string, PopulationConsideration[]>
+}
+
+/** One population pathway's considerations for a principle, as its panel lists them (P-4). */
+export interface PopulationConsideration {
+	slug: string
+	/** The pathway, as the library names it ("Older people with cancer"). */
+	title: string
+	/** Its section's address and its link on the pathway's published page. */
+	address: string
+	href: string
+	body: JsonNode | null
 }
 
 /** The author–date label a citation prints, when the document prints author–date. */

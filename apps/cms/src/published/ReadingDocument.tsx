@@ -15,6 +15,7 @@ import type { NumberedReference } from '#/api/published.ts'
 import { CitationInline, DerivedContext } from '#/content/blocks.tsx'
 import {
 	type DerivedView,
+	type PopulationConsideration,
 	sectionLabels,
 	stepNumberOfAddress,
 	timeframeRows,
@@ -52,6 +53,8 @@ export interface ReadingModel {
 	references: NumberedReference[]
 	/** How the document prints its citations (V-8); numbered when absent. */
 	citationStyle?: 'numbered' | 'author-date'
+	/** The Principles' population panels (P-4), by the note each stands in place of. */
+	panels?: Record<string, PopulationConsideration[]>
 }
 
 /** How many ancestors a section has, by its parent's address. */
@@ -109,6 +112,7 @@ export function ReadingDocument(props: {
 			map: null,
 			sections: sectionLabels(props.document.sections),
 			pathway: props.pathway ?? null,
+			...(props.document.panels ? { panels: props.document.panels } : {}),
 		}),
 	)
 	const spine = createMemo((): DocsNavItem[] => [

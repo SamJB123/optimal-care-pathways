@@ -9,6 +9,7 @@
 import { Link } from '@tanstack/solid-router'
 import { For, Show } from 'solid-js'
 import type { NumberedReference } from '#/api/published.ts'
+import type { PopulationConsideration } from '#/content/derived.ts'
 import type { SectionNote } from '#/content/notes.ts'
 import type { JsonNode } from '#/content/schema.ts'
 import { imprintDate } from '#/lib/labels.ts'
@@ -60,6 +61,8 @@ export interface PublishedEditionData {
 	editions: EditionEntry[]
 	/** For a cancer pathway: the published population pathways it reads with (P-1). */
 	readWith?: { slug: string; title: string }[]
+	/** For the Principles: each principle's population panel, by its note (P-4). */
+	panels?: Record<string, PopulationConsideration[]>
 }
 
 /** What a document is, in the words its readers use. */
@@ -102,6 +105,7 @@ export function PublishedEdition(props: {
 				sections: props.data.sections,
 				references: props.data.references,
 				citationStyle: props.data.citationStyle ?? 'numbered',
+				...(props.data.panels ? { panels: props.data.panels } : {}),
 			}}
 			links={
 				<>

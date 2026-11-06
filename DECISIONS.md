@@ -940,6 +940,15 @@ PDFs. Where a decision below changes an earlier one, the earlier entry says so.
     API or Word gets the body; a reference whose block is gone holds publishing back. The
     redrafts' repeats stay as their drafters wrote them (187): references are for the drafting
     from here on.
+  - THE PRINCIPLES' POPULATION PANELS (P-4; decisions 50, 63) stand where the Principles' own
+    notes ask for them: each principle's "<Links to population-specific considerations …>" note
+    reads as a panel of every published population pathway's section for that principle, found
+    by the population template's stable key, with a link to it. The pairs of note and key are a
+    reviewed registry (template/principle-panels.ts), tested against the seeds. A population
+    pathway joins every panel at its first publish, with no edit to the Principles; the API's
+    get_document_full gives the Principles' `populationConsiderations`. The note under
+    Navigation and care coordination names supportive care; it stands in Navigation's section,
+    so its panel is Navigation's (Supportive care has its own note).
 
 ## How the owner wants the work done
 

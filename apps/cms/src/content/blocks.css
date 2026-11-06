@@ -494,3 +494,32 @@
 	padding: 0.1em 0.5em;
 	cursor: pointer;
 }
+
+/* A principle's population panel (P-4): the population pathways' considerations for it,
+   each under its pathway's name, in the population family's purple as the theme pairs it
+   for each ground (--color-accent), so its words stay legible by night too. */
+.ocp-body .ocp-population-panel {
+	margin-block: 1rem;
+	padding: 0.75rem 1rem;
+	border: 1px solid color-mix(in oklab, var(--color-accent) 40%, transparent);
+	border-inline-start: 4px solid var(--color-accent);
+	border-radius: 0.4rem;
+	background: color-mix(in oklab, var(--color-accent) 5%, transparent);
+}
+.ocp-body .ocp-population-panel-title {
+	margin: 0 0 0.5rem;
+	font-size: var(--t-xs);
+	font-weight: 600;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	color: var(--color-accent);
+}
+.ocp-body .ocp-population-panel-pathway {
+	margin: 0.5rem 0 0.25rem;
+	font-weight: 600;
+}
+.ocp-body .ocp-population-panel-empty {
+	margin: 0;
+	color: var(--color-base-content-muted);
+	font-size: var(--t-sm);
+}
