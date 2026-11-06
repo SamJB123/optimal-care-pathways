@@ -42,6 +42,7 @@ import {
 	nodesAsAttr,
 } from '#/content/schema.ts'
 import { addressSegment } from '../../lib/outline.ts'
+import { keyFromMap, type SectionMap } from '../revisions/section-map.ts'
 import type { DocumentRow, ReferenceRow, SectionRow, SeedResult, TemplateRow } from '../rows.ts'
 import { guideTemplate, mediaUrl, QRG_PART, type TemplateInfo } from '../templates.ts'
 import {
@@ -80,6 +81,10 @@ export interface MapInput {
 	/** Where the authors' "<hyperlink to be added>" notes point (hyperlinks.ts). Without
 	 *  it the notes stay as printed. */
 	hyperlinks?: HyperlinkTargets
+	/** For a revision after the first (T-3): the reviewed map from the revision before, by
+	 *  which each section continuing an earlier one keeps its key and each new one has a key
+	 *  of its own revision's. */
+	sectionMap?: SectionMap
 	/** The instruction colour of the template a document was written in (decision 176
 	 *  addendum), for a document that is not the template itself: a redraft. Its text is
 	 *  drafted, so its own instruction-styled paragraphs cannot name the colour (a redraft
@@ -2631,7 +2636,14 @@ export function mapTemplate(input: MapInput): MappedTemplate {
 	// address it has in the issue it was first seeded from, and kept from then on. Where
 	// it came from (the heading's Word id) is its `source`, by which a later issue's
 	// sections are matched to these (T-3).
-	const keyOf = (p: Placed) => id('key', `core:${template.kind}:${at(p.address)}`)
+	// A later revision's section keeps the key of the earlier section its map says it
+	// continues (T-3); a new one's is made from its revision and its address.
+	const keyOf = (p: Placed) =>
+		input.sectionMap
+			? keyFromMap(input.sectionMap, at(p.address), () =>
+					id('key', `core:${template.kind}:${template.issue}:${at(p.address)}`),
+				)
+			: id('key', `core:${template.kind}:${at(p.address)}`)
 	/** Every block's identity (F-1): opaque, from the section's key and its place. */
 	const mintOf = (key: string) => (place: number) =>
 		`blk_${id('block', `${key}:${place}`).replace(/[^A-Za-z0-9]/g, '')}`

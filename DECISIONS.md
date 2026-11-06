@@ -1017,6 +1017,15 @@ PDFs. Where a decision below changes an earlier one, the earlier entry says so.
     get_section (REST, MCP, the RPC door) and fetch take a section by its address, by its key,
     or by an address it had in an earlier edition of the document, found through the key it
     carried there; an edition asked for by number answers in that edition's own numbering.
+  - THE SECTION MAP BETWEEN REVISIONS (T-3; 12, 174, 175). When a new revision is registered,
+    scripts/section-map.ts proposes, per kind, which earlier section each new section
+    continues (the heading's Word paragraph id, which a revised Word file keeps) or that it is
+    new, and which earlier sections are removed, each row with its why; a reviewer corrects
+    what Word's ids cannot say ('decided', with the why) and commits it as
+    src/template/revisions/<kind>-<from>-to-<to>.ts. The seed maps the revision with it: a
+    continued section keeps its key, a new one has its revision's own. sectionMapProblems
+    names every section unmapped, mapped twice, unaccounted for or unexplained; the core
+    migration (T-4) refuses to run while it names any.
   - LAST UPDATED FOLLOWS CORE (A-3; 6): a pathway section's last change is the edition that
     first published its words as they read, so a core change it shows moves it at the
     pathway's next publish, and its own unchanged sections keep theirs (publish compares the
