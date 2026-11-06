@@ -497,6 +497,7 @@ describe('MCP', () => {
 		expect(names).toEqual(
 			[
 				'fetch',
+				'get_change_log',
 				'get_composed',
 				'get_document',
 				'get_document_full',

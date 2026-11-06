@@ -69,6 +69,16 @@ const createdAt = () =>
 export const TEMPLATE_KINDS = ['cancer', 'population', 'principles'] as const
 export type TemplateKind = (typeof TEMPLATE_KINDS)[number]
 
+/** Open only while a template migration moves the documents to a new revision (T-4): the
+ *  one door past the fixed numbered spine (`sections_canonical_fixed`), opened and shut in
+ *  the same batch as the migration's own writes. Empty at every other moment. */
+export const templateMigrationGate = sqliteTable('template_migration_gate', {
+	id: text('id').primaryKey(),
+	/** The revision the documents move to. */
+	toTemplateId: text('to_template_id').notNull(),
+	openedAt: integer('opened_at').notNull(),
+})
+
 /** One row per template revision Cancer Australia issues. The core-content document
  *  for a kind follows its template; a pathway pins the template it was seeded from and
  *  moves to a newer one only by an explicit, reported migration. */

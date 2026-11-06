@@ -43,6 +43,7 @@ import {
 	PARTS,
 	type PublishedVersion,
 	referencesFor,
+	revisionChanges,
 	searchPublished,
 	sectionNamed,
 	sectionsInPart,
@@ -782,6 +783,37 @@ export const fetchItem = define({
 })
 
 /** The table, in the order the reference lists it. */
+const revisionChange = z.object({
+	key: z.string().nullable().describe('The section’s stable key, the same before and after'),
+	address: z.string().describe('Its address in the revision (before, for a removed section)'),
+	was: z.string().nullable().describe('Its address before; null for a new section'),
+	title: z.string().nullable(),
+	change: z.enum(['new', 'removed', 'renumbered', 'retitled', 'reworded']),
+})
+
+export const getChangeLog = define({
+	name: 'get_change_log',
+	summary: 'What a template revision changed',
+	description:
+		'For a template kind (cancer, population, principles), what its core document changed section by section when it moved to a template revision and published (T-4, A-4): sections new, removed, renumbered, retitled or reworded, each by its stable key with its address before and after. For partners keeping their copies in step and for planning. Omit `revision` for the newest revision the core has published under; `from` is null where the core has published under one revision only.',
+	tags: ['documents'],
+	input: z.object({
+		kind: z.enum(['cancer', 'population', 'principles']),
+		revision: z.string().min(1).max(80).optional(),
+	}),
+	output: z.object({
+		kind: z.string(),
+		from: z.string().nullable().describe('The revision before, by its template id'),
+		to: z.string().nullable().describe('The revision, by its template id'),
+		changes: z.array(revisionChange),
+	}),
+	rest: { method: 'GET', path: '/change-log/{kind}' },
+	handler: async ({ kind, revision }, ctx) => ({
+		kind,
+		...(await revisionChanges(ctx.d, kind, revision)),
+	}),
+})
+
 export const operations = [
 	listDocuments,
 	getDocument,
@@ -790,6 +822,7 @@ export const operations = [
 	getQuickReferenceGuide,
 	listVersions,
 	getComposed,
+	getChangeLog,
 	search,
 	fetchItem,
 ] as const

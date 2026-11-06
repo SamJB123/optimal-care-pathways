@@ -308,6 +308,92 @@ export async function sectionNamed(
 	return sections.find((s) => s.key !== null && keys.has(s.key))
 }
 
+/**
+ * What a kind's core document changed, section by section, when it moved to a template
+ * revision (A-4): its first edition published under the revision against its last edition
+ * under the one before, by the sections' stable keys. `revision` omitted: the newest the core
+ * has published under.
+ */
+export async function revisionChanges(
+	d: Db,
+	kind: 'cancer' | 'population' | 'principles',
+	revision: string | undefined,
+): Promise<{
+	from: string | null
+	to: string | null
+	changes: {
+		key: string | null
+		address: string
+		was: string | null
+		title: string | null
+		change: 'new' | 'removed' | 'renumbered' | 'retitled' | 'reworded'
+	}[]
+}> {
+	const core = (
+		await d
+			.select({ id: schema.documents.id })
+			.from(schema.documents)
+			.where(and(eq(schema.documents.kind, 'core'), eq(schema.documents.audience, kind)))
+			.limit(1)
+	)[0]
+	if (!core) return { from: null, to: null, changes: [] }
+	const editions = (
+		await d
+			.select({
+				id: schema.versions.id,
+				versionNo: schema.versions.versionNo,
+				templateId: schema.versions.templateId,
+			})
+			.from(schema.versions)
+			.where(
+				and(
+					eq(schema.versions.documentId, core.id),
+					inArray(schema.versions.status, ['published', 'archived']),
+				),
+			)
+	).sort((a, b) => a.versionNo - b.versionNo)
+	const to = revision ?? editions.at(-1)?.templateId ?? null
+	const first = editions.find((e) => e.templateId === to)
+	const before = first
+		? editions.filter((e) => e.versionNo < first.versionNo && e.templateId !== to).at(-1)
+		: undefined
+	if (!first || !before) return { from: before?.templateId ?? null, to, changes: [] }
+	const [was, now] = await Promise.all([sectionsOf(d, before.id), sectionsOf(d, first.id)])
+	const wasByKey = new Map(was.flatMap((s) => (s.key ? [[s.key, s] as const] : [])))
+	const nowKeys = new Set(now.flatMap((s) => (s.key ? [s.key] : [])))
+	const changes: Awaited<ReturnType<typeof revisionChanges>>['changes'] = []
+	for (const s of now) {
+		const old = s.key ? wasByKey.get(s.key) : undefined
+		const change = !old
+			? 'new'
+			: old.address !== s.address
+				? 'renumbered'
+				: (old.title ?? '') !== (s.title ?? '')
+					? 'retitled'
+					: old.bodyHash !== s.bodyHash
+						? 'reworded'
+						: null
+		if (change)
+			changes.push({
+				key: s.key,
+				address: s.address,
+				was: old?.address ?? null,
+				title: s.title,
+				change,
+			})
+	}
+	for (const s of was)
+		if (s.key && !nowKeys.has(s.key))
+			changes.push({
+				key: s.key,
+				address: s.address,
+				was: s.address,
+				title: s.title,
+				change: 'removed',
+			})
+	return { from: before.templateId, to, changes }
+}
+
 /** The version's sections in reading order, hidden ones left out. */
 export async function sectionsOf(d: Db, versionId: string): Promise<FrozenSection[]> {
 	const rows = await d

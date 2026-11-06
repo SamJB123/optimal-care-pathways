@@ -11,6 +11,7 @@ import { RpcTarget } from 'capnweb-experimental-hibernation'
 import type { z } from 'zod'
 import {
 	fetchItem,
+	getChangeLog,
 	getComposed,
 	getDocument,
 	getDocumentFull,
@@ -58,6 +59,10 @@ export class PublishedApi extends RpcTarget {
 
 	get_composed(input: In<typeof getComposed>) {
 		return callOperation(getComposed, input, this.#ctx)
+	}
+
+	get_change_log(input: In<typeof getChangeLog>) {
+		return callOperation(getChangeLog, input, this.#ctx)
 	}
 
 	search(input: In<typeof search>) {

@@ -1026,6 +1026,22 @@ PDFs. Where a decision below changes an earlier one, the earlier entry says so.
     continued section keeps its key, a new one has its revision's own. sectionMapProblems
     names every section unmapped, mapped twice, unaccounted for or unexplained; the core
     migration (T-4) refuses to run while it names any.
+  - DOCUMENTS MOVE TO A NEW REVISION BY THE MAP (T-4, T-5; 12). The numbered spine stays fixed
+    except through the template migration's gate (template_migration_gate), which
+    scripts/migrate-template.ts's SQL opens first and shuts last in one batch. The core takes
+    the new revision as its draft: a continued section keeps its row, id and key and takes its
+    new place, heading and words; a new one is added; a removed one is hidden at a retired
+    address (earlier editions keep theirs, and A-1 finds them). Its draft follows the new
+    revision (F-3). The central team reviews the draft section by section against the
+    published edition and publishes: that diff is the change report. Each pathway with an
+    update under way follows core in the same SQL, and its report names the sections that
+    moved and its own fills, copies, omissions and insertions whose core block the revision no
+    longer has; a pathway with no update under way starts its next on the new revision. The
+    script writes the SQL and the report; applying it to the live database waits on the
+    owner's word. A migration refuses a map that is not whole.
+  - A CHANGE LOG PER REVISION (A-4): get_change_log gives, for a kind, what its core changed
+    section by section when it moved to a revision and published (new, removed, renumbered,
+    retitled, reworded), by stable key with the address before and after, on every door.
   - LAST UPDATED FOLLOWS CORE (A-3; 6): a pathway section's last change is the edition that
     first published its words as they read, so a core change it shows moves it at the
     pathway's next publish, and its own unchanged sections keep theirs (publish compares the
