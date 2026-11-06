@@ -194,4 +194,37 @@
 	.ocp-compare-entry > p {
 		margin: 0;
 	}
+	/* Against the opening: what the printed edition said in the section, passage by passage. */
+	.ocp-compare-printed {
+		margin-block-start: 0.5rem;
+		padding: 0.5rem 0.75rem;
+		border: 1px solid var(--hair);
+		border-radius: 0.35rem;
+		font-size: var(--t-sm);
+	}
+	.ocp-compare-printed summary {
+		cursor: pointer;
+		font-weight: 600;
+	}
+	.ocp-compare-printed ol {
+		list-style: none;
+		margin: 0.5rem 0 0;
+		padding: 0;
+		display: grid;
+		gap: 0.6rem;
+	}
+	.ocp-compare-printed-head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 0.25rem 0.6rem;
+		margin: 0 0 0.25rem;
+	}
+	.ocp-compare-printed blockquote {
+		margin: 0;
+		padding-inline-start: 0.75rem;
+		border-inline-start: 3px solid var(--hair-strong);
+		white-space: pre-line;
+		max-inline-size: 70ch;
+	}
 }

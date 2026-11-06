@@ -24,6 +24,7 @@ import type {
 	Comparison,
 	EditionEntry,
 	EditionRef,
+	PrintedPassage,
 } from '#/server/editions.ts'
 import { compareEditions, editionsOf } from '#/server/editions-fns.ts'
 import './editions.css'
@@ -50,9 +51,19 @@ const editionName = (e: Pick<EditionEntry, 'label' | 'versionNo'>): string =>
 const optionName = (e: EditionEntry): string =>
 	e.status === 'draft'
 		? `Draft of edition ${e.versionNo}`
-		: e.label
-			? `${e.label} (edition ${e.versionNo})`
-			: `Edition ${e.versionNo}`
+		: e.status === 'baseline'
+			? 'The opening: the printed edition as migrated'
+			: e.label
+				? `${e.label} (edition ${e.versionNo})`
+				: `Edition ${e.versionNo}`
+
+/** What became of a printed passage's block since the opening (U-6). */
+const SINCE_WORDS: Record<PrintedPassage['since'], string> = {
+	'as-migrated': 'As migrated',
+	changed: 'Changed since',
+	'moved-here': 'Moved here since',
+	gone: 'No longer here',
+}
 
 const KIND_WORDS: Record<CompareKind, string> = {
 	added: 'Added',
@@ -83,7 +94,12 @@ function EditionsPage() {
 	const navigate = useNavigate()
 	const draft = createMemo(() => editions().find((e) => e.status === 'draft') ?? null)
 	const published = createMemo(() => editions().find((e) => e.status === 'published') ?? null)
-	const issued = createMemo(() => editions().filter((e) => e.status !== 'draft'))
+	// The update's opening (U-6) is no edition: never published, it is what the draft is
+	// compared with to see what changed since the migration.
+	const opening = createMemo(() => editions().find((e) => e.status === 'baseline') ?? null)
+	const issued = createMemo(() =>
+		editions().filter((e) => e.status !== 'draft' && e.status !== 'baseline'),
+	)
 	const firstNo = createMemo(() => issued().at(-1)?.versionNo ?? null)
 
 	/** Open a comparison in place: the page stays, the search params move. */
@@ -138,6 +154,15 @@ function EditionsPage() {
 								</p>
 							)}
 						</Show>
+						<Show when={opening()}>
+							{(o) => (
+								<p class="ocp-editions-links">
+									<a {...compareLink(o().versionNo, 'draft')}>
+										What changed since the migration, beside what the printed edition said
+									</a>
+								</p>
+							)}
+						</Show>
 					</section>
 				)}
 			</Show>
@@ -184,7 +209,7 @@ function EditionsPage() {
 				</ol>
 			</Show>
 
-			<Show when={issued().length > 0}>
+			<Show when={issued().length > 0 || opening()}>
 				<CompareTwo editions={editions()} />
 			</Show>
 		</div>
@@ -207,7 +232,9 @@ function CompareTwo(props: { editions: EditionEntry[] }) {
 	const otherThan = (ref: EditionRef): EditionRef | null =>
 		ref !== 'draft'
 			? 'draft'
-			: (props.editions.find((e) => e.status === 'published')?.versionNo ?? null)
+			: (props.editions.find((e) => e.status === 'published')?.versionNo ??
+				props.editions.find((e) => e.status === 'baseline')?.versionNo ??
+				null)
 	const choose = (side: 'from' | 'to', value: string) => {
 		const ref = refOf(value)
 		if (ref === null) return
@@ -355,6 +382,7 @@ function CompareResult(props: {
 											entry={entry}
 											to={props.comparison.to.label}
 											clean={props.view === 'clean'}
+											pdfUrl={props.comparison.printedPdfUrl}
 										/>
 									)}
 								</For>
@@ -369,7 +397,12 @@ function CompareResult(props: {
 
 /** One section that reads differently: its heading into the workspace, what happened to
  *  it, and its body annotated. */
-function CompareItem(props: { entry: CompareEntry; to: string; clean: boolean }) {
+function CompareItem(props: {
+	entry: CompareEntry
+	to: string
+	clean: boolean
+	pdfUrl: string | null
+}) {
 	const workspace = useContext(DocumentContext)
 	const gone = () => props.entry.kind === 'removed' || props.entry.kind === 'hidden'
 	return (
@@ -410,6 +443,52 @@ function CompareItem(props: { entry: CompareEntry; to: string; clean: boolean })
 					derived={workspace.derived}
 					guidance={workspace.guidance}
 				/>
+			</Show>
+			{/* Against the opening (U-6): what the printed edition said here, passage by passage. */}
+			<Show when={props.entry.printed?.length}>
+				<details class="ocp-compare-printed">
+					<summary>
+						What the printed edition said here: {props.entry.printed?.length}{' '}
+						{props.entry.printed?.length === 1 ? 'passage' : 'passages'}
+					</summary>
+					<ol>
+						<For each={props.entry.printed}>
+							{(p) => (
+								<li data-since={p.since}>
+									<p class="ocp-compare-printed-head">
+										<Chip
+											variant="soft"
+											colorBase={
+												p.since === 'as-migrated'
+													? 'success'
+													: p.since === 'gone'
+														? 'error'
+														: 'primary'
+											}
+										>
+											{SINCE_WORDS[p.since]}
+										</Chip>
+										<Show when={p.page}>
+											{(n) => (
+												<Show when={props.pdfUrl} fallback={<span>p. {n()}</span>}>
+													{(url) => (
+														<a href={`${url()}#page=${n()}`} target="_blank" rel="noopener">
+															p. {n()}
+														</a>
+													)}
+												</Show>
+											)}
+										</Show>
+										<Show when={p.heading}>
+											{(h) => <span class="ocp-muted">under “{h()}”</span>}
+										</Show>
+									</p>
+									<blockquote>{p.text}</blockquote>
+								</li>
+							)}
+						</For>
+					</ol>
+				</details>
 			</Show>
 		</article>
 	)

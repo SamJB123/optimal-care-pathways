@@ -875,6 +875,26 @@ PDFs. Where a decision below changes an earlier one, the earlier entry says so.
     covered where core says it word for word, and otherwise placed for the team (and absent
     from the Word draft as printed); "moved" and "changed" passages read as reworded. Kept as
     tests (src/update/passages.node.test.ts), run where the confidential redrafts are.
+  - THE OPENING IS FROZEN AS AN EDITION IS (192, U-6): each section's body as it read then (a
+    shared section's core with its layers over it, the subject filled, the slots the import
+    already deferred out), so "what changed since the migration" is the draft against it on
+    the Editions page, each changed section beside what the printed edition said in it,
+    passage by passage, with what became of each passage's block (as migrated, changed, moved
+    here, no longer here) and its page. The opening is never an edition: not listed as one,
+    never served.
+  - A DIFF IS OF WHAT LIES BETWEEN THE BLOCKS THAT READ THE SAME at either end of a section:
+    the change set calls a whole range replaced past 2,500 tokens, so a small change to a
+    long section read as all of it, in review and in every comparison.
+  - A SLOT DECIDED IS THE BLOCK ITS DECISION NAMES, wherever it stands (a row of a box, a
+    cell of a table): colorectal's 13 deferrals sit inside boxes and tables, and the open
+    items and the proof sheet list each (the proof sheet: deferred with its reason, nothing
+    to add with when).
+  - THE CENTRAL TEAM'S RULES VIEW (194, U-4) is on /admin: each rule with what it leaves out,
+    who decided, when, why and where it is recorded, and what it has left out of the updates
+    started so far; a central drafter or above records one (the heading's words without its
+    number; the passage's opening words or its sentences, never both) or retires and restores
+    one. A rule applies to the migrations that start after; an update already started keeps
+    what its migration did.
 
 ## How the owner wants the work done
 

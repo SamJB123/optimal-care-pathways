@@ -6,16 +6,16 @@
  * known (a pathway's section shared with core, L-4: change-authors.ts), each mark carries
  * it, by the block the change sits in.
  *
- * prosemirror-changeset does the work: the whole old document is replaced by the whole
- * new one in a single step, and the changeset's token diff (nodes by name, text by
- * character) narrows that to the ranges that actually differ; `simplifyChanges` widens
- * mixed edits to word boundaries so a reviewer never reads half a word struck through.
+ * prosemirror-changeset does the work: the old document's blocks between the first and the
+ * last that differ are replaced by the new one's in a single step, and the changeset's token
+ * diff (nodes by name, text by character) narrows that to the ranges that actually differ;
+ * `simplifyChanges` widens mixed edits to word boundaries so a reviewer never reads half a
+ * word struck through.
  * Block ids are kept on both sides (the diff reads node names, never attributes) so a
  * change can be traced to its block; whether anything changed is judged on content alone.
  */
 
 import type { Node as PmNode } from '@prosekit/pm/model'
-import { Slice } from '@prosekit/pm/model'
 import { ReplaceStep, Transform } from '@prosekit/pm/transform'
 import { ChangeSet, simplifyChanges } from 'prosemirror-changeset'
 import {
@@ -71,7 +71,32 @@ export function annotateChanges(
 	)
 		return { body: jsonOf(newDoc), inserted: 0, deleted: 0, changed: false }
 
-	const step = new ReplaceStep(0, oldDoc.content.size, new Slice(newDoc.content, 0, 0))
+	// The blocks that read the same at either end are no change: the diff is of what lies
+	// between. The change set refuses a diff past 2,500 tokens and calls the whole range
+	// replaced, so without this a small change to a long section reads as all of it.
+	const a = oldDoc.content
+	const b = newDoc.content
+	const same = (x: PmNode, y: PmNode) =>
+		JSON.stringify(withoutIdentity(jsonOf(x))) === JSON.stringify(withoutIdentity(jsonOf(y)))
+	let head = 0
+	while (head < a.childCount && head < b.childCount && same(a.child(head), b.child(head))) head++
+	let tail = 0
+	while (
+		tail < a.childCount - head &&
+		tail < b.childCount - head &&
+		same(a.child(a.childCount - 1 - tail), b.child(b.childCount - 1 - tail))
+	)
+		tail++
+	const at = (fragment: typeof a, index: number) => {
+		let pos = 0
+		for (let k = 0; k < index; k++) pos += fragment.child(k).nodeSize
+		return pos
+	}
+	const step = new ReplaceStep(
+		at(a, head),
+		at(a, a.childCount - tail),
+		newDoc.slice(at(b, head), at(b, b.childCount - tail)),
+	)
 	const changes = simplifyChanges(
 		ChangeSet.create(oldDoc).addSteps(newDoc, [step.getMap()], 0).changes,
 		newDoc,

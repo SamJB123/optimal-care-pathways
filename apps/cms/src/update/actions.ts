@@ -18,7 +18,14 @@ import {
 	resolveSections,
 	roleOn,
 } from '#/server/lifecycle.ts'
-import { type BlockState, blockStates, capacitiesOf, ownBlocks, wordsHash } from './review-state.ts'
+import {
+	type BlockState,
+	blockStates,
+	capacitiesOf,
+	ownBlocks,
+	withoutBlocks,
+	wordsHash,
+} from './review-state.ts'
 import { textsOf } from './sentences.ts'
 
 const atLeast = (role: Role | null, floor: Role) =>
@@ -108,11 +115,14 @@ export async function slotItems(
 	const slots: SlotItem[] = []
 	for (const s of resolved) {
 		if (s.row.hidden || s.row.apparatus || !s.body) continue
-		for (const node of s.body.content ?? []) {
-			const blockId = typeof node.attrs?.blockId === 'string' ? node.attrs.blockId : null
-			if (!blockId) continue
-			const decision = decidedBy.get(`${s.row.id} ${blockId}`)
-			if (!decision && !hasSlot(node, document.subject)) continue
+		const decidedHere = new Set(
+			decisions.filter((d) => d.sectionId === s.row.id).map((d) => d.blockId),
+		)
+		const push = (
+			node: JsonNode,
+			blockId: string,
+			decision: (typeof decisions)[number] | undefined,
+		) =>
 			slots.push({
 				sectionId: s.row.id,
 				address: s.row.address,
@@ -128,7 +138,24 @@ export async function slotItems(
 						}
 					: null,
 			})
+		// In reading order. A slot decided is the block its decision names, wherever it stands
+		// (a row of a box, a cell of a table); a slot open is a top-level block still holding a
+		// placeholder, its decided blocks aside.
+		const visit = (node: JsonNode, top: boolean) => {
+			const blockId = typeof node.attrs?.blockId === 'string' ? node.attrs.blockId : null
+			const decision = blockId ? decidedBy.get(`${s.row.id} ${blockId}`) : undefined
+			if (blockId && decision) {
+				push(node, blockId, decision)
+				return
+			}
+			// The block as it stands with its decided slots out.
+			const rest = top
+				? withoutBlocks({ type: 'doc', content: [node] }, decidedHere)?.content?.[0]
+				: undefined
+			if (blockId && rest && hasSlot(rest, document.subject)) push(node, blockId, undefined)
+			if (decidedHere.size > 0) for (const child of node.content ?? []) visit(child, false)
 		}
+		for (const node of s.body.content ?? []) visit(node, true)
 	}
 	return slots
 }

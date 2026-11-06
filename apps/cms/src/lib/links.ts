@@ -51,6 +51,15 @@ export const openItemsLink = (documentId: string) =>
 	linkOptions({ to: '/d/$documentId/open-items', params: { documentId } })
 export const reconcileLink = (documentId: string) =>
 	linkOptions({ to: '/d/$documentId/reconcile', params: { documentId } })
+/** The draft against its update's opening (U-6): what changed since the migration, beside
+ *  what the printed edition said. The opening is the update's version 1. */
+export const sinceOpeningLink = (documentId: string) =>
+	linkOptions({
+		to: '/d/$documentId/versions',
+		params: { documentId },
+		search: { from: 1, to: 'draft' },
+		hash: 'compare',
+	})
 
 /* The plain paths live in hrefs.ts, which never touches the router, so the seed scripts
    and the extractor can use them; they are the same functions from here. */

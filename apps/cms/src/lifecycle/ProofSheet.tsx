@@ -26,6 +26,7 @@ import {
 import { bandLabel, type SpineBand, spineOf } from '#/lib/outline.ts'
 import type { GateItem } from '#/server/lifecycle.ts'
 import { publishDocument, publishReadiness } from '#/server/lifecycle-fns.ts'
+import { openItems } from '#/server/update-fns.ts'
 import { inQrgPart } from '#/template/templates.ts'
 import { LayerReportList } from './LayerReport.tsx'
 import { type ChangeEntry, DocumentContext, sectionLabel } from './workspace.ts'
@@ -197,6 +198,12 @@ export function ProofSheet(props: { onClose: () => void }) {
 							</section>
 						</Loading>
 
+						<Show when={workspace.document.kind === 'pathway'}>
+							<Loading fallback={null}>
+								<DecidedSlots onFollow={props.onClose} />
+							</Loading>
+						</Show>
+
 						<section aria-labelledby="ocp-proof-changes">
 							<h3 id="ocp-proof-changes">
 								What changes: {workspace.changeOrder().length}{' '}
@@ -278,6 +285,65 @@ export function ProofSheet(props: { onClose: () => void }) {
 				)}
 			</Show>
 		</div>
+	)
+}
+
+/**
+ * The slots this edition publishes without (V-2, decision 193): each deferred to the next
+ * review with its reason, and each the team recorded "Nothing to add" with when. Neither
+ * publishes; the proof lists them so the sign-off is of what readers will not get too.
+ */
+function DecidedSlots(props: { onFollow: () => void }) {
+	const workspace = useContext(DocumentContext)
+	const items = createMemo(() => openItems({ data: { documentId: workspace.documentId } }))
+	const deferred = createMemo(() => items().slots.filter((s) => s.decision?.kind === 'deferred'))
+	const nothing = createMemo(() => items().slots.filter((s) => s.decision?.kind === 'nothing'))
+	const by = (decidedBy: string) =>
+		decidedBy.startsWith('word:') ? 'in the Word draft' : 'recorded'
+	return (
+		<Show when={deferred().length + nothing().length > 0}>
+			<section class="ocp-proof-slots" aria-labelledby="ocp-proof-slots">
+				<h3 id="ocp-proof-slots">Slots this edition publishes without</h3>
+				<Show when={deferred().length > 0}>
+					<h4>
+						Deferred to the next review <span class="ocp-muted">{deferred().length}</span>
+					</h4>
+					<ul class="ocp-proof-slot-list">
+						<For each={deferred()}>
+							{(s) => (
+								<li>
+									<SectionLink address={s.address} onFollow={props.onFollow} />
+									<span class="ocp-proof-slot-words">{s.words}</span>
+									<span>
+										Why: “{s.decision?.reason}”{' '}
+										<span class="ocp-muted">· {by(s.decision?.decidedBy ?? '')}</span>
+									</span>
+								</li>
+							)}
+						</For>
+					</ul>
+				</Show>
+				<Show when={nothing().length > 0}>
+					<h4>
+						Nothing to add <span class="ocp-muted">{nothing().length}</span>
+					</h4>
+					<ul class="ocp-proof-slot-list">
+						<For each={nothing()}>
+							{(s) => (
+								<li>
+									<SectionLink address={s.address} onFollow={props.onFollow} />
+									<span class="ocp-proof-slot-words">{s.words}</span>
+									<span class="ocp-muted">
+										{by(s.decision?.decidedBy ?? '')}{' '}
+										{imprintDate(s.decision?.decidedAt ?? Date.now())}
+									</span>
+								</li>
+							)}
+						</For>
+					</ul>
+				</Show>
+			</section>
+		</Show>
 	)
 }
 

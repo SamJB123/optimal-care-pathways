@@ -9,11 +9,13 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { beforeAll, describe, expect, it } from 'vitest'
+import { bodyHash } from '#/content/diff.ts'
 import type { JsonNode } from '#/content/schema.ts'
 import { draftFromRedraft, redraftPath, seededCores } from '#/ingest/redrafts.ts'
 import { LEGACY_PATHWAYS } from '#/legacy/catalogue.ts'
 import { type LegacyImport, mapLegacy } from '#/legacy/map-legacy.ts'
 import { deterministicId } from '../../scripts/ids.ts'
+import { openingOf } from './opening.ts'
 import { passagesInDraft } from './passages.ts'
 import { Corpus, normalWords, sentencesOf } from './sentences.ts'
 
@@ -230,6 +232,65 @@ describe.skipIf(!redraftPath('colorectal-cancer'))('colorectal’s hand migratio
 		])
 			expect(find(opens).drafted).toMatchObject({ state: 'dropped', sectionId: null })
 	})
+})
+
+describe.skipIf(!redraftPath('colorectal-cancer'))('the opening, frozen (U-6)', () => {
+	it('freezes each section as the draft read it then: shared ones whole, deferred slots out', async () => {
+		const pathway = LEGACY_PATHWAYS.find((x) => x.pathwaySlug === 'colorectal-cancer')
+		const path = redraftPath('colorectal-cancer')
+		if (!pathway || !path) throw new Error('no redraft')
+		const { cores, hyperlinks } = seededCores(deterministicId)
+		const core = cores.get(pathway.audience)
+		if (!core) throw new Error('no core')
+		const model = JSON.parse(
+			readFileSync(join(appDir, 'legacy', 'extracted', `${pathway.slug}.model.json`), 'utf8'),
+		)
+		const migrated = mapLegacy({
+			model,
+			pathway,
+			core,
+			id: deterministicId,
+			orgId: 'x',
+			actorId: 'x',
+		})
+		const { drafted, imported } = draftFromRedraft({
+			pathway,
+			path,
+			core,
+			migrated,
+			id: deterministicId,
+			hyperlinks,
+		})
+		const decided = new Map<string, Set<string>>()
+		for (const s of imported.deferred)
+			decided.set(s.sectionId, new Set([...(decided.get(s.sectionId) ?? []), s.blockId]))
+		const opening = await openingOf({
+			result: { ...drafted, passages: passagesInDraft(migrated.passages, drafted) },
+			coreBodies: new Map(core.sections.map((s) => [s.id, s.bodyJson])),
+			decided,
+			actorId: 'x',
+			at: new Date(0),
+			id: deterministicId,
+		})
+		const byId = new Map(opening.sections.map((s) => [s.id, s]))
+		let shared = 0
+		for (const row of opening.baseline) {
+			const section = byId.get(row.sectionId)
+			if (section?.ownership === 'shared' && section.coreSectionId) {
+				shared++
+				// A shared section is frozen whole, core's words with its layers over them.
+				expect(row.bodyJson, row.address).not.toBeNull()
+			}
+			// What it froze is what the draft would publish then (its hash), but for the slots
+			// the import already deferred, which do not publish.
+			if (!decided.has(row.sectionId))
+				expect(await bodyHash(row.bodyJson ?? null), row.address).toBe(row.bodyHash)
+		}
+		expect(shared).toBeGreaterThan(50)
+		const frozen = JSON.stringify(opening.baseline.map((r) => r.bodyJson))
+		expect(imported.deferred).toHaveLength(13)
+		for (const s of imported.deferred) expect(frozen).not.toContain(s.blockId)
+	}, 120_000)
 })
 
 describe.skipIf(!redraftPath('older-people-with-cancer'))(

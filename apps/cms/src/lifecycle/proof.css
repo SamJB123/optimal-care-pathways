@@ -151,4 +151,23 @@
 		font-weight: 600;
 		color: var(--family-ink, var(--color-base-content));
 	}
+	/* The slots the edition publishes without: deferred with their reason, nothing to add. */
+	.ocp-proof-slot-list {
+		list-style: none;
+		margin: 0 0 1rem;
+		padding: 0;
+		display: grid;
+		gap: 0.5rem;
+		font-size: var(--t-sm);
+	}
+	.ocp-proof-slot-list li {
+		display: grid;
+		gap: 0.15rem;
+		padding-block-end: 0.5rem;
+		border-block-end: 1px solid var(--hair);
+	}
+	.ocp-proof-slot-words {
+		color: var(--color-base-content-muted);
+		max-inline-size: 70ch;
+	}
 }

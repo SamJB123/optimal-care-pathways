@@ -468,6 +468,39 @@ describe('review states, capacities and slot decisions (V-1, U-5, V-2)', () => {
 		expect((await gate('placeholders'))?.level).toBe('block')
 	})
 
+	it('lists a slot deferred inside a box, and its box is no longer an open slot', async () => {
+		const Q_BOX = `q-u-box-${run}`
+		await db(env.DB)
+			.insert(schema.sections)
+			.values({
+				id: Q_BOX,
+				documentId: STATES_ID,
+				address: '3',
+				canonical: true,
+				title: 'Staging',
+				orderIndex: 3,
+				ownership: 'owned',
+				pathwayOwnership: 'owned',
+				bodyJson: doc({
+					type: 'box',
+					attrs: { blockId: 'blk_box', kind: 'info', icon: '', family: '', variant: 'soft' },
+					content: [slot('blk_nested')],
+				}),
+			})
+		const open = (await items()).slots.filter((s) => s.sectionId === Q_BOX)
+		expect(open.map((s) => [s.blockId, s.decision])).toEqual([['blk_box', null]])
+		await actions.decideSlot(lifecycle(), {
+			documentId: STATES_ID,
+			sectionId: Q_BOX,
+			blockId: 'blk_nested',
+			kind: 'deferred',
+			reason: 'The staging system is chosen at the next review.',
+			userId: MEMBER,
+		})
+		const decided = (await items()).slots.filter((s) => s.sectionId === Q_BOX)
+		expect(decided.map((s) => [s.blockId, s.decision?.kind])).toEqual([['blk_nested', 'deferred']])
+	})
+
 	it('lists and counts a review of a block that is not one of the section’s own (core’s)', async () => {
 		// A comment asked for clinical review of core's words in a shared section.
 		await actions.raiseReview(lifecycle(), {
@@ -486,5 +519,178 @@ describe('review states, capacities and slot decisions (V-1, U-5, V-2)', () => {
 			reviews: [{ need: 'clinical', note: 'Is two weeks right here?' }],
 		})
 		expect(await gate('clinical')).toMatchObject({ level: 'block', sections: ['1'] })
+	})
+})
+
+describe('what changed since the migration, beside what the printed edition said (U-6)', () => {
+	const BASE_ID = `pathway-ub-${run}`
+	const B1 = `b-u-owned-${run}`
+	const BASELINE = `version-ub-${run}`
+	const bpid = (n: number) => `passage-ub-${run}-${n}`
+
+	beforeAll(async () => {
+		const d = db(env.DB)
+		await d.insert(schema.documents).values({
+			id: BASE_ID,
+			kind: 'pathway',
+			templateId: 'cancer-test',
+			orgId: ORG,
+			slug: `pub-${run}`,
+			title: 'Bowel cancer',
+			subject: 'bowel cancer',
+			audience: 'cancer',
+		})
+		await d.insert(schema.sections).values({
+			id: B1,
+			documentId: BASE_ID,
+			address: '2',
+			canonical: true,
+			title: 'Performance status',
+			orderIndex: 2,
+			ownership: 'owned',
+			bodyJson: doc(
+				p('blk_ba', text('Kept as migrated.')),
+				p('blk_bb', text('Changed since the opening.')),
+				p('blk_bc', text('Moved in since.')),
+			),
+		})
+		// The opening, frozen: the update's version 1.
+		await d.insert(schema.versions).values({
+			id: BASELINE,
+			documentId: BASE_ID,
+			status: 'baseline',
+			versionNo: 1,
+			label: 'The update’s baseline: the printed edition migrated into the template',
+			createdBy: 'test',
+		})
+		await d.insert(schema.versionSections).values({
+			versionId: BASELINE,
+			sectionId: B1,
+			address: '2',
+			title: 'Performance status',
+			orderIndex: 2,
+			ownership: 'owned',
+			hidden: false,
+			pointOfCare: false,
+			bodyJson: doc(
+				p('blk_ba', text('Kept as migrated.')),
+				p('blk_bb', text('As the edition printed it.')),
+				p('blk_bd', text('Gone since.')),
+			),
+			lastChangedVersionNo: 1,
+		})
+		const passage = (n: number, blockId: string, state: 'placed' | 'moved', t: string) => ({
+			id: bpid(n),
+			documentId: BASE_ID,
+			legacySectionId: `legacy-ub-${run}-${n}`,
+			orderIndex: n,
+			page: 20 + n,
+			heading: 'Performance status',
+			text: t,
+			state,
+			sectionId: B1,
+			blockId,
+		})
+		await d
+			.insert(schema.migrationPassages)
+			.values([
+				passage(0, 'blk_ba', 'placed', 'Kept as migrated.'),
+				passage(1, 'blk_bb', 'placed', 'As the edition printed it.'),
+				passage(2, 'blk_bc', 'moved', 'Moved in since.'),
+				passage(3, 'blk_bd', 'placed', 'Gone since.'),
+			])
+	})
+
+	it('compares the draft with the opening, each passage with what became of its block', async () => {
+		const { compareEditions, editionsOf } = await import('#/server/editions.ts')
+		// The opening is listed for the comparison, by its own status: it is no edition.
+		const editions = await editionsOf(lifecycle(), BASE_ID, MEMBER)
+		expect(editions.find((e) => e.versionNo === 1)?.status).toBe('baseline')
+		const c = await compareEditions(lifecycle(), {
+			documentId: BASE_ID,
+			from: 1,
+			to: 'draft',
+			userId: MEMBER,
+		})
+		expect(c.from.status).toBe('baseline')
+		const entry = c.groups.flatMap((g) => g.entries).find((e) => e.sectionId === B1)
+		expect(entry?.kind).toBe('changed')
+		expect(entry?.printed?.map((x) => [x.page, x.since])).toEqual([
+			[20, 'as-migrated'],
+			[21, 'changed'],
+			[22, 'moved-here'],
+			[23, 'gone'],
+		])
+		// This test pathway has no printed edition in the catalogue: no PDF to open a page of.
+		expect(c.printedPdfUrl).toBeNull()
+	})
+})
+
+describe('the central migration rules (U-4)', () => {
+	const CENTRAL_MEMBER = `member@${CENTRAL}`
+	it('is the central team’s: others may not read or record rules', async () => {
+		const rules = await import('./rules-admin.ts')
+		await expect(rules.centralRules(lifecycle(), MEMBER)).rejects.toThrow(/central team/)
+		await expect(
+			rules.addRule(lifecycle(), {
+				heading: 'Initial referral',
+				opens: 'Every patient',
+				sentences: null,
+				why: 'Because.',
+				decidedBy: 'Cancer Australia',
+				decidedOn: null,
+				recordedIn: null,
+				userId: `viewer@${CENTRAL}`,
+			}),
+		).rejects.toThrow(/drafter or above/)
+	})
+
+	it('records a rule by heading and opening words or sentences, never both, never numbered', async () => {
+		const rules = await import('./rules-admin.ts')
+		const add = (more: Partial<Parameters<typeof rules.addRule>[1]>) =>
+			rules.addRule(lifecycle(), {
+				heading: 'Prehabilitation',
+				opens: null,
+				sentences: null,
+				why: 'Covered by the population pathway.',
+				decidedBy: 'Cancer Australia',
+				decidedOn: '2026-11',
+				recordedIn: null,
+				userId: CENTRAL_MEMBER,
+				...more,
+			})
+		await expect(add({ heading: '3.6.1 Prehabilitation', opens: 'Every' })).rejects.toThrow(
+			/without its number/,
+		)
+		await expect(add({})).rejects.toThrow(/Say what it leaves out/)
+		await expect(add({ opens: 'Every', sentences: ['A sentence.'] })).rejects.toThrow(
+			/Say what it leaves out/,
+		)
+		const { id } = await add({ sentences: ['  Prehabilitation   is offered.  ', ''] })
+		const listed = (await rules.centralRules(lifecycle(), CENTRAL_MEMBER)).rules.find(
+			(r) => r.id === id,
+		)
+		expect(listed).toMatchObject({
+			heading: 'Prehabilitation',
+			opens: null,
+			sentences: ['Prehabilitation is offered.'],
+			retiredAt: null,
+			leftOut: [],
+		})
+		// Retired, no migration after applies it; restored, it applies again.
+		await rules.retireRule(lifecycle(), { ruleId: id, retired: true, userId: CENTRAL_MEMBER })
+		const retired = (await rules.centralRules(lifecycle(), CENTRAL_MEMBER)).rules.find(
+			(r) => r.id === id,
+		)
+		expect(retired?.retiredAt).not.toBeNull()
+		await rules.retireRule(lifecycle(), { ruleId: id, retired: false, userId: CENTRAL_MEMBER })
+	})
+
+	it('shows what a rule has left out of the updates started', async () => {
+		const rules = await import('./rules-admin.ts')
+		const listed = (await rules.centralRules(lifecycle(), CENTRAL_MEMBER)).rules.find(
+			(r) => r.id === RULE_ID,
+		)
+		expect(listed?.leftOut).toEqual([{ name: 'Bowel cancer', passages: 1 }])
 	})
 })

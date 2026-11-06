@@ -553,9 +553,13 @@ for (const pathway of targets) {
 		? { ...drafted, passages: passagesInDraft(migrated.passages, drafted) }
 		: drafted
 	if (underWay) {
+		const decided = new Map<string, Set<string>>()
+		for (const slot of deferredSlots)
+			decided.set(slot.sectionId, new Set([...(decided.get(slot.sectionId) ?? []), slot.blockId]))
 		const opening = await openingOf({
 			result,
 			coreBodies,
+			decided,
 			actorId: ACTOR,
 			at: seededAt,
 			id: deterministicId,

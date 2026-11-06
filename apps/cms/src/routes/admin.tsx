@@ -10,6 +10,7 @@ import { createFileRoute, Link, useRouter } from '@tanstack/solid-router'
 import { createMemo, createSignal, For, Show } from 'solid-js'
 import { AccentEditor } from '#/components/AccentEditor.tsx'
 import { Masthead } from '#/components/Masthead.tsx'
+import { MigrationRules } from '#/components/MigrationRules.tsx'
 import { TeamPanel } from '#/components/TeamPanel.tsx'
 import { familyStyle } from '#/lib/family.ts'
 import {
@@ -23,13 +24,18 @@ import { adminSnapshot } from '#/server/admin.ts'
 import { bootstrapCentral } from '#/server/documents.ts'
 import { finaliseLegacyImports } from '#/server/legacy-fns.ts'
 import { centralTeam } from '#/server/team-fns.ts'
+import { centralRules } from '#/server/update-fns.ts'
 import './admin.css'
 
 export const Route = createFileRoute('/admin')({
 	loader: async () => {
 		const admin = await adminSnapshot()
-		// The central team is the central organisation's own: shown to its members only.
-		return { admin, team: admin.central ? await centralTeam() : null }
+		// The central team and its migration rules are the central organisation's own: shown
+		// to its members only.
+		const [team, rules] = admin.central
+			? await Promise.all([centralTeam(), centralRules()])
+			: [null, null]
+		return { admin, team, rules }
 	},
 	component: AdminPage,
 })
@@ -211,6 +217,19 @@ function AdminPage() {
 							</For>
 						</ul>
 					</section>
+
+					<Show when={data().rules}>
+						{(rules) => (
+							<section class="ocp-admin-section" aria-labelledby="ocp-admin-rules">
+								<h2 id="ocp-admin-rules">Migration rules</h2>
+								<MigrationRules
+									rules={rules().rules}
+									may={rules().may}
+									onChanged={() => router.invalidate()}
+								/>
+							</section>
+						)}
+					</Show>
 
 					<section class="ocp-admin-section" aria-labelledby="ocp-admin-colours">
 						<h2 id="ocp-admin-colours">Family colours</h2>

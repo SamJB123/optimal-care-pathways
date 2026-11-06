@@ -21,6 +21,7 @@ import {
 	publishedLink,
 	reconcileLink,
 	sectionLink,
+	sinceOpeningLink,
 } from '#/lib/links.ts'
 import { printedLine } from '#/lib/printed-edition.ts'
 import { atLeast, type ChangeEntry, DocumentContext, sectionLabel } from '#/lifecycle/workspace.ts'
@@ -276,6 +277,10 @@ function OverviewPage() {
 								{' · '}
 								<Link {...reconcileLink(workspace.documentId)}>
 									The printed edition, passage by passage
+								</Link>
+								{' · '}
+								<Link {...sinceOpeningLink(workspace.documentId)}>
+									What changed since the migration
 								</Link>
 							</dd>
 						</div>

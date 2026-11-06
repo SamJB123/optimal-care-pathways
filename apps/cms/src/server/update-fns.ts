@@ -129,6 +129,38 @@ export const decidePassage = createServerFn({ method: 'POST' })
 		return r.decidePassage(await lifecycleOf(), { ...data, userId: requireUser(context.userId) })
 	})
 
+/** The central migration rules, for /admin (U-4, decision 194). */
+export const centralRules = createServerFn({ method: 'GET' }).handler(async ({ context }) => {
+	const r = await import('#/update/rules-admin.ts')
+	return r.centralRules(await lifecycleOf(), requireUser(context.userId))
+})
+
+const ruleText = z.string().max(4000)
+
+export const addRule = createServerFn({ method: 'POST' })
+	.inputValidator(
+		z.object({
+			heading: z.string().max(300),
+			opens: ruleText.nullable(),
+			sentences: z.array(ruleText).max(20).nullable(),
+			why: ruleText,
+			decidedBy: z.string().max(300),
+			decidedOn: z.string().max(40).nullable(),
+			recordedIn: z.string().max(300).nullable(),
+		}),
+	)
+	.handler(async ({ data, context }) => {
+		const r = await import('#/update/rules-admin.ts')
+		return r.addRule(await lifecycleOf(), { ...data, userId: requireUser(context.userId) })
+	})
+
+export const retireRule = createServerFn({ method: 'POST' })
+	.inputValidator(z.object({ ruleId: z.string().min(1).max(80), retired: z.boolean() }))
+	.handler(async ({ data, context }) => {
+		const r = await import('#/update/rules-admin.ts')
+		return r.retireRule(await lifecycleOf(), { ...data, userId: requireUser(context.userId) })
+	})
+
 /** Start a pathway's update (U-6, decision 192): migrate its printed edition into the
  *  current template, freeze the baseline, open the draft. */
 export const startUpdate = createServerFn({ method: 'POST' })

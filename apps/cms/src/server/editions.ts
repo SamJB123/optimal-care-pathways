@@ -19,10 +19,12 @@
  * nothing here drags them into the client bundle.
  */
 
-import { and, desc, eq } from 'drizzle-orm'
+import { and, asc, desc, eq } from 'drizzle-orm'
+import { walkNodes } from '#/content/derived.ts'
 import { type AnnotatedBody, annotateChanges } from '#/content/diff.ts'
 import { type JsonNode, withoutIdentity } from '#/content/schema.ts'
 import { schema } from '#/db/index.ts'
+import { LEGACY_PATHWAYS } from '#/legacy/catalogue.ts'
 import { bandLabel, outlineOrder, SPINE_BANDS, type SpineBand, spineOf } from '#/lib/outline.ts'
 import {
 	changedSections,
@@ -139,6 +141,19 @@ export interface CompareEntry {
 	title: string | null
 	/** The earlier-named side's body against the later-named one's: `from` → `to`. */
 	annotated: AnnotatedBody
+	/** Against the update's opening (U-6): what the printed edition said in this section,
+	 *  passage by passage, and what became of each one's block since the migration. */
+	printed?: PrintedPassage[]
+}
+
+/** A passage of the printed edition, as a comparison against the opening shows it. */
+export interface PrintedPassage {
+	page: number | null
+	heading: string | null
+	text: string
+	/** Its block since the opening: as the migration left it, changed, moved here since, or
+	 *  no longer in this section. */
+	since: 'as-migrated' | 'changed' | 'moved-here' | 'gone'
 }
 
 export interface CompareGroup {
@@ -154,6 +169,8 @@ export interface Comparison {
 	totals: Record<CompareKind, number>
 	/** Non-empty groups in reading order. */
 	groups: CompareGroup[]
+	/** Against the opening: the printed edition's PDF, for a passage's page. */
+	printedPdfUrl: string | null
 }
 
 /** A section as one side holds it. */
@@ -364,11 +381,75 @@ export async function compareEditions(
 		grouped.set(key, list)
 	}
 
+	// Against the update's opening (U-6): beside each section that changed since the migration,
+	// what the printed edition said in it and what became of each passage's block.
+	const base = from.side.status === 'baseline' ? from : to.side.status === 'baseline' ? to : null
+	let printedPdfUrl: string | null = null
+	if (base) {
+		const now = base === from ? to : from
+		const listed = new Set([...grouped.values()].flat().map((e) => e.entry.sectionId))
+		const passages = (
+			await lc.d
+				.select()
+				.from(schema.migrationPassages)
+				.where(eq(schema.migrationPassages.documentId, input.documentId))
+				.orderBy(asc(schema.migrationPassages.orderIndex))
+		).filter(
+			(p) =>
+				p.sectionId !== null &&
+				listed.has(p.sectionId) &&
+				(p.state === 'placed' || p.state === 'to-place' || p.state === 'moved'),
+		)
+		const blockIn = (body: JsonNode | null | undefined, blockId: string | null) => {
+			let found: JsonNode | null = null
+			if (body && blockId)
+				walkNodes(body, (n) => {
+					if (!found && n.attrs?.blockId === blockId) found = n
+				})
+			return found as JsonNode | null
+		}
+		const bySection = new Map<string, PrintedPassage[]>()
+		for (const p of passages) {
+			const id = p.sectionId ?? ''
+			const was = blockIn(base.sections.get(id)?.body, p.blockId)
+			const is = blockIn(now.sections.get(id)?.body, p.blockId)
+			const since: PrintedPassage['since'] = !is
+				? 'gone'
+				: !was
+					? 'moved-here'
+					: sameBody(was, is)
+						? 'as-migrated'
+						: 'changed'
+			bySection.set(id, [
+				...(bySection.get(id) ?? []),
+				{ page: p.page, heading: p.heading, text: p.text, since },
+			])
+		}
+		for (const list of grouped.values())
+			for (const { entry } of list) {
+				const printed = bySection.get(entry.sectionId)
+				if (printed) entry.printed = printed
+			}
+		const document = await documentOf(lc, input.documentId)
+		const pathway = LEGACY_PATHWAYS.find((p) => p.pathwaySlug === document.slug)
+		const legacy = pathway
+			? (
+					await lc.d
+						.select({ pdfKey: schema.legacyDocuments.pdfKey })
+						.from(schema.legacyDocuments)
+						.where(eq(schema.legacyDocuments.slug, pathway.slug))
+						.limit(1)
+				)[0]
+			: undefined
+		printedPdfUrl = legacy?.pdfKey ? `/files/${legacy.pdfKey}` : null
+	}
+
 	const keys: (SpineBand | 'gone')[] = [...SPINE_BANDS, 'gone']
 	return {
 		from: from.side,
 		to: to.side,
 		totals,
+		printedPdfUrl,
 		groups: keys.flatMap((key) => {
 			const list = grouped.get(key)
 			if (!list || list.length === 0) return []
