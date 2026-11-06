@@ -21,7 +21,7 @@
 		color: var(--color-base-content-muted);
 	}
 	.ocp-request-flag {
-		color: var(--color-warning);
+		color: var(--ocp-warning-ink);
 		font-size: var(--t-xs);
 	}
 }

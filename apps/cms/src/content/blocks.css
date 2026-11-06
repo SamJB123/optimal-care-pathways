@@ -42,53 +42,129 @@
 }
 
 /* Flush first and last children. In the editor a child sits behind the node view's
-   content element and, for a block with its own view, its host: up to two more levels. */
-.ocp-body
-	.ocp-box-callout
-	> :where(:first-child, :first-child > :first-child, :first-child > :first-child > :first-child) {
+   content element and, for a block with its own view, its host: up to two more levels. Each
+   level is its own step (a chain inside one :where() would ask the box itself to be a first
+   child, and never reach past the first level). */
+.ocp-body .ocp-box-callout > :where(:first-child),
+.ocp-body .ocp-box-callout > :where(:first-child) > :where(:first-child),
+.ocp-body .ocp-box-callout > :where(:first-child) > :where(:first-child) > :where(:first-child) {
 	margin-top: 0;
 }
 
-.ocp-body
-	.ocp-box-callout
-	> :where(:last-child, :last-child > :last-child, :last-child > :last-child > :last-child) {
+.ocp-body .ocp-box-callout > :where(:last-child),
+.ocp-body .ocp-box-callout > :where(:last-child) > :where(:last-child),
+.ocp-body .ocp-box-callout > :where(:last-child) > :where(:last-child) > :where(:last-child) {
 	margin-bottom: 0;
 }
 
-/* ── Side-by-side layout (decision 58): tiles, icon grids, paired boxes ── */
+/* ── Side-by-side layout (decision 58): tiles, icon grids, paired boxes ──
+   One row, as Word sets it: every column an equal share of it (the templates have two or
+   three side by side). A column Word left empty to space two others takes no width: the
+   gap spaces them here. On a phone the columns stack and a spacer goes. In the editor the
+   node view's element stands between (its content element is display: contents) and is
+   the row's item. */
 .ocp-body div[data-ocp="columns"] {
-	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+	display: flex;
 	gap: 0.8em;
-	align-items: start;
+	align-items: stretch;
+}
+
+/* The columns of a row run its full height, so a box that is all of its column fills it: the
+   boxes of a row end level, as the shaded cells of Word's row do. */
+.ocp-body div[data-ocp="column"],
+.ocp-body div[data-ocp="columns"] > .ocp-node-content > * {
+	display: flex;
+	flex-direction: column;
+}
+
+.ocp-body div[data-ocp="columns"] > .ocp-node-content > * > div[data-ocp="column"],
+.ocp-body div[data-ocp="column"] > .ocp-box:only-child,
+.ocp-body div[data-ocp="column"] > .ocp-node-content > :only-child:has(> .ocp-box) {
+	flex: 1 1 auto;
+}
+
+.ocp-body div[data-ocp="column"] > .ocp-node-content > :only-child:has(> .ocp-box) {
+	display: flex;
+	flex-direction: column;
+}
+
+.ocp-body div[data-ocp="column"] > .ocp-node-content > :only-child > .ocp-box {
+	flex: 1 1 auto;
+}
+
+/* Its spacing gives way to a box's flush first and last child (above). */
+.ocp-body :where(div[data-ocp="columns"]) {
 	margin: 0.8em 0;
 }
 
+.ocp-body div[data-ocp="columns"] > div[data-ocp="column"],
+.ocp-body div[data-ocp="columns"] > .ocp-node-content > * {
+	flex: 1 1 0;
+	min-width: 0;
+}
+
+.ocp-body div[data-ocp="columns"] > div[data-ocp="column"][data-empty],
+.ocp-body div[data-ocp="columns"] > .ocp-node-content > [data-empty] {
+	flex: 0 0 0;
+}
+
+@media (width < 40rem) {
+	.ocp-body div[data-ocp="columns"] {
+		flex-direction: column;
+		align-items: stretch;
+	}
+
+	.ocp-body div[data-ocp="columns"] > div[data-ocp="column"][data-empty],
+	.ocp-body div[data-ocp="columns"] > .ocp-node-content > [data-empty] {
+		display: none;
+	}
+}
+
+.ocp-body div[data-ocp="column"] > :where(:first-child),
+.ocp-body div[data-ocp="column"] > :where(:first-child) > :where(:first-child),
 .ocp-body
 	div[data-ocp="column"]
-	> :where(:first-child, :first-child > :first-child, :first-child > :first-child > :first-child) {
+	> :where(:first-child)
+	> :where(:first-child)
+	> :where(:first-child) {
 	margin-top: 0;
 }
 
-.ocp-body
-	div[data-ocp="column"]
-	> :where(:last-child, :last-child > :last-child, :last-child > :last-child > :last-child) {
+.ocp-body div[data-ocp="column"] > :where(:last-child),
+.ocp-body div[data-ocp="column"] > :where(:last-child) > :where(:last-child),
+.ocp-body div[data-ocp="column"] > :where(:last-child) > :where(:last-child) > :where(:last-child) {
 	margin-bottom: 0;
 }
 
+/* A column's figure is an icon or a cover above its caption: one height across the row, so
+   the captions beside each other start level. */
 .ocp-body div[data-ocp="column"] img {
-	max-height: 12em;
+	max-height: 7em;
 	width: auto;
+	margin-block-end: 0.4em;
 }
 
 .ocp-body div[data-ocp="column"] img:not(div[data-ocp="figureRow"] *) {
 	margin-inline: auto;
 }
 
-/* Figures the source drew on one line. */
+/* Within a column its paragraphs are a caption's lines, set close as Word sets a cell's (one
+   column's title and words may be one paragraph broken by a line, the next column's two). */
+.ocp-body div[data-ocp="column"] p {
+	margin-block: 0;
+}
+
+/* A centred paragraph balances its lines. The templates centre a statement and break its line
+   where Word's measure wanted it ("…together to create a / tailored pathway…"); at another
+   measure the line before the break would leave a word or two alone. */
+.ocp-body p:is([style*="text-align: center"], [style*="text-align:center"]) {
+	text-wrap: balance;
+}
+
+/* Figures the source drew on one line: they stay on it, each giving up width alike (two
+   icons side by side in one column of three). */
 .ocp-body div[data-ocp="figureRow"] {
 	display: flex;
-	flex-wrap: wrap;
 	justify-content: center;
 	align-items: center;
 	gap: 0.6em;
@@ -96,6 +172,8 @@
 }
 
 .ocp-body div[data-ocp="figureRow"] img {
+	flex: 0 1 auto;
+	min-width: 0;
 	margin: 0;
 }
 
@@ -145,11 +223,13 @@
 	opacity: 0.8;
 }
 
-.ocp-body .ocp-guidance .ui-acc-body > :where(:first-child, :first-child > :first-child) {
+.ocp-body .ocp-guidance .ui-acc-body > :where(:first-child),
+.ocp-body .ocp-guidance .ui-acc-body > :where(:first-child) > :where(:first-child) {
 	margin-top: 0;
 }
 
-.ocp-body .ocp-guidance .ui-acc-body > :where(:last-child, :last-child > :last-child) {
+.ocp-body .ocp-guidance .ui-acc-body > :where(:last-child),
+.ocp-body .ocp-guidance .ui-acc-body > :where(:last-child) > :where(:last-child) {
 	margin-bottom: 0;
 }
 

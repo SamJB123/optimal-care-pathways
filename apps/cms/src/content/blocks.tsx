@@ -32,6 +32,7 @@ import {
 import { type JSX, Portal } from '@solidjs/web'
 import { createContext, createSignal, createUniqueId, For, Show, useContext } from 'solid-js'
 import './blocks.css'
+import './figure-inks.css'
 import {
 	authorDateOf,
 	type DerivedView,
@@ -45,6 +46,7 @@ import {
 	type BoxAttrs,
 	boxFamily,
 	type GuidanceAttrs,
+	type JsonNode,
 	type ResourceAttrs,
 } from './schema.ts'
 import { resourceHref } from './typed-links.ts'
@@ -289,8 +291,25 @@ export function ColumnsBlock(props: BlockProps<Record<string, never>>) {
 	return <div data-ocp="columns">{props.children}</div>
 }
 
-export function ColumnBlock(props: BlockProps<Record<string, never>>) {
-	return <div data-ocp="column">{props.children}</div>
+/** A column of a side-by-side layout. `empty` marks one Word left empty to space the others
+ *  (a template's "box | | box"): it takes no width, the layout's gap spacing them. */
+export function ColumnBlock(props: BlockProps<Record<string, never>> & { empty?: boolean }) {
+	return (
+		<div data-ocp="column" data-empty={props.empty ? '' : undefined}>
+			{props.children}
+		</div>
+	)
+}
+
+/** Whether a column holds nothing to read: no words and nothing drawn, only empty
+ *  paragraphs (the spacer Word sets between two boxes). */
+export function isSpacerColumn(column: JsonNode): boolean {
+	const blank = (n: JsonNode): boolean =>
+		n.type === 'text'
+			? (n.text ?? '').trim() === ''
+			: (n.type === 'paragraph' || n.type === 'hardBreak' || n.type === 'column') &&
+				(n.content ?? []).every(blank)
+	return blank(column)
 }
 
 export function ResourceListBlock(props: BlockProps<Record<string, never>>) {

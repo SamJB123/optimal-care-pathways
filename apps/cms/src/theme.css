@@ -22,7 +22,12 @@
 	--color-accent: light-dark(#6a4c9c, #c3aef0);
 	--color-info: light-dark(#3a6fb0, #8fb7f0);
 	--color-success: light-dark(#0d7a3a, #63c98a);
-	--color-warning: light-dark(#a87800, #f2c94c);
+	/* Amber is a fill first (a chip, a glyph, the slot's "Choose one"), with dark ink on it in
+	   both schemes: on paper a mid-tone amber (#a87800) sat under black at 4.2:1 and under
+	   white at 3.9:1, legible on neither. Amber as text on paper is its own, darker
+	   (--ocp-warning-ink, 5.6:1); on night the fill reads as text already. */
+	--color-warning: light-dark(#eab02f, #f2c94c);
+	--ocp-warning-ink: light-dark(#845b00, #f2c94c);
 	--color-error: light-dark(#b8323c, #f28b8b);
 
 	/* Quieter text stays readable: the package's muted ink (76%) falls short of AA on the
@@ -46,6 +51,19 @@
 	/* The masthead's height: every sticky surface below it (the workspace, the published
 	   frame's rails and compass) offsets by it. */
 	--ocp-mast: 3.25rem;
+}
+
+/* Night lifts the templates' dark-ink icons (content/figure-inks.css): navy turns a light
+   blue, grey and black turn light, each hue kept. The scheme is the reader's choice (the
+   root's color-scheme, set from the account menu) or, on Auto, the system's. */
+.ui-theme[style*="color-scheme: dark"] {
+	--ocp-night-ink: invert(1) hue-rotate(180deg);
+}
+
+@media (prefers-color-scheme: dark) {
+	.ui-theme:not([style*="color-scheme: light"]) {
+		--ocp-night-ink: invert(1) hue-rotate(180deg);
+	}
 }
 
 @media (prefers-reduced-motion: reduce) {

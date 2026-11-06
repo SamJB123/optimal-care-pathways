@@ -229,7 +229,7 @@
 .ocp-section-drift {
 	all: unset;
 	cursor: pointer;
-	color: var(--color-warning);
+	color: var(--ocp-warning-ink);
 	border-block-end: 1px solid color-mix(in oklab, var(--color-warning) 50%, transparent);
 }
 
@@ -320,6 +320,7 @@
 }
 
 .ocp-gate li[data-level="warn"] .ocp-gate-glyph {
+	color: var(--color-warning-content);
 	background: var(--color-warning);
 }
 

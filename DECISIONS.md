@@ -1088,6 +1088,24 @@ PDFs. Where a decision below changes an earlier one, the earlier entry says so.
     publishes and carries no chip. The publish gate still warns of guidance not ticked done,
     now counting only that (its placeholders and choices are its own items); a pathway's
     Open items page keeps its slots, unsourced text and block reviews.
+  - A STYLE PASS, PAPER AND NIGHT (owner, 2026-11-06: the map's chips too dark for their
+    black text on paper; line breaks and layouts in Types and Using Optimal Care Pathways
+    not as intended; the icons' dark blue poor on night). Amber is a fill first: on paper
+    #eab02f (8.5:1 under the ink; #a87800 sat at 4.2:1 under black and 3.9:1 under white),
+    with amber as text on paper its own --ocp-warning-ink (#845b00, 5.6:1). A side-by-side
+    layout is one row of equal columns, as Word sets it (two or three across), stacking on a
+    phone; a column Word left empty to space two others takes no width (marked from its own
+    content, in the editor and the read view); a box that is all of its column fills it, so
+    a row's boxes end level; a column's figure is one height, so the captions start level;
+    figures Word drew on one line stay on it. A box's first and last child sit flush in the
+    editor too (the rule chained its levels inside one :where() and never reached past the
+    first). A centred paragraph balances its lines (Chrome does not balance text being
+    edited, so the editor keeps the browser's own breaks). On night the template's icons
+    drawn in a dark ink only (navy, grey, black, purple: read from each SVG's own colours,
+    figure-inks.css written from public/template-figures by scripts/figure-inks.ts and
+    tested against it) are lifted, hue kept; white icons made for a coloured panel and
+    pictures are left. An icon row draws no bullet marker over its glyph. The published
+    compass names the part in the document's legible ink, not its fill colour.
 
 ## How the owner wants the work done
 

@@ -23,6 +23,12 @@
 	margin-block-end: 1.5rem;
 }
 
+/* The compass names the part in the document's colour as text: its legible ink per scheme
+   (the progress ink is the colour itself, a fill; a navy document's would sink into night). */
+.ocp-reading .docs-compass-chapter {
+	color: var(--family-ink, var(--color-primary));
+}
+
 /* The spine's marks: step numbers in the document's colour. */
 .ocp-reading .docs-nav-mark {
 	color: var(--family-ink, var(--color-primary));

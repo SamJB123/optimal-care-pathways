@@ -240,9 +240,8 @@ sup[data-ocp="citation"]::before {
 	transform: rotate(180deg);
 }
 
-/* An icon-and-text row (decision 59): the list item's glyph replaces the bullet. A
-   bullet item has no marker element (the bullet is its list-style), so the glyph is
-   drawn by the item itself, in the gutter the list leaves for the bullet. */
+/* An icon-and-text row (decision 59): the list item's glyph replaces the bullet, drawn by
+   the item itself in the gutter the list leaves for the bullet. */
 .ocp-body .prosemirror-flat-list[style*="--ocp-list-icon"] {
 	list-style: none;
 	position: relative;
@@ -258,6 +257,12 @@ sup[data-ocp="citation"]::before {
 	width: 1.8em;
 	height: 1.8em;
 	background: var(--ocp-list-icon) center / contain no-repeat;
+}
+
+/* The list's own bullet marker stands in the same gutter: the glyph is the row's bullet, so
+   the marker's dot is not drawn over it. */
+.ocp-body .prosemirror-flat-list[style*="--ocp-list-icon"] > .list-marker {
+	visibility: hidden;
 }
 
 .ocp-body .prosemirror-flat-list[data-list-kind="check"] {

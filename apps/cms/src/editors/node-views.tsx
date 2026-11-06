@@ -31,6 +31,7 @@ import {
 	GuidanceBlock,
 	type GuidanceMode,
 	GuidanceModeContext,
+	isSpacerColumn,
 	PathwayMapBlock,
 	ResourceBlock,
 	ResourceListBlock,
@@ -51,6 +52,7 @@ import {
 	citationAsSet,
 	type GuidanceAttrs,
 	guidanceAttrsOf,
+	type JsonNode,
 	type ResourceAttrs,
 } from '#/content/schema.ts'
 import { shownBlock } from '#/server/update-fns.ts'
@@ -252,7 +254,11 @@ export function defineTemplateNodeViews(derived: () => DerivedView, guidance: Gu
 		}),
 		defineSolidNodeView<Record<string, never>>({
 			name: 'column',
-			domAttrs: blockDomAttrs,
+			// The view's element is the layout's item here: a spacer column marked on it.
+			domAttrs: (node) => ({
+				...blockDomAttrs(node),
+				'data-empty': isSpacerColumn(node.toJSON() as JsonNode) ? '' : null,
+			}),
 			hasContent: true,
 			readAttrs: none,
 			component: provide(viewOf(ColumnBlock)),

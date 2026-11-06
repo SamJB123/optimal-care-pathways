@@ -26,6 +26,7 @@ import {
 	GuidanceBlock,
 	type GuidanceMode,
 	GuidanceModeContext,
+	isSpacerColumn,
 	PathwayMapBlock,
 	ResourceBlock,
 	ResourceListBlock,
@@ -303,7 +304,7 @@ function Block(props: { node: JsonNode; next?: JsonNode }) {
 				</ColumnsBlock>
 			</Match>
 			<Match when={props.node.type === 'column'}>
-				<ColumnBlock attrs={{}}>
+				<ColumnBlock attrs={{}} empty={isSpacerColumn(props.node)}>
 					<Blocks nodes={children()} />
 				</ColumnBlock>
 			</Match>
