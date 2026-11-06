@@ -42,6 +42,8 @@ import {
 	nodesAsAttr,
 } from '#/content/schema.ts'
 import { addressSegment } from '../../lib/outline.ts'
+import { glossarySection, withTermLinks } from '../glossary.ts'
+import { holdsReferences } from '../references-part.ts'
 import { keyFromMap, type SectionMap } from '../revisions/section-map.ts'
 import type { DocumentRow, ReferenceRow, SectionRow, SeedResult, TemplateRow } from '../rows.ts'
 import { guideTemplate, mediaUrl, QRG_PART, type TemplateInfo } from '../templates.ts'
@@ -2563,7 +2565,34 @@ export function mapCoreDocument(
 	input: MapInput & { guide: ExtractedDocument | null },
 ): MappedTemplate {
 	const { guide: guideModel, ...rest } = input
-	const main = mapTemplate(rest)
+	const mapped = mapTemplate(rest)
+	// The Glossary the CMS adds to a cancer or population core (V-5; decision 195): core's
+	// agreed entries, standing where the editions print it, before the References.
+	const kind = input.template.kind
+	const references = mapped.sections.find((s) => s.parentId === null && holdsReferences(s.key))
+	const main =
+		kind === 'cancer' || kind === 'population'
+			? {
+					...mapped,
+					sections: [
+						...mapped.sections,
+						glossarySection({
+							kind,
+							documentId: mapped.document.id,
+							id: input.id,
+							orderIndex:
+								(references?.orderIndex ??
+									Math.max(0, ...mapped.sections.map((s) => s.orderIndex)) + 1) - 0.5,
+							mint: (body, key) =>
+								mintBlockIds(
+									body,
+									(place) =>
+										`blk_${input.id('block', `${key}:${place}`).replace(/[^A-Za-z0-9]/g, '')}`,
+								),
+						}),
+					],
+				}
+			: mapped
 	const guide = guideTemplate(input.template)
 	if (!guide) return main
 	if (!guideModel)
@@ -2803,6 +2832,8 @@ export function mapTemplate(input: MapInput): MappedTemplate {
 					title: titleOf(p.section.headingText, number),
 				})
 		}
+		// The reviewed term links, by Word paragraph (V-5; decision 196): never by underline.
+		bodyJson = withTermLinks(bodyJson, template.key)
 		// Every block its identity (F-1): opaque, from the section's key and its place; the
 		// same ids the showing document gave its textblocks (a link changes no block).
 		const key = keyOf(p)

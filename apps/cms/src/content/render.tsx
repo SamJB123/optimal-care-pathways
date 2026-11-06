@@ -589,6 +589,28 @@ function Marked(props: {
 							{inner()}
 						</a>
 					</Match>
+					<Match when={m().type === 'term'}>
+						{/* A term linked to its glossary entry (V-5), where the glossary defines it. */}
+						<Show
+							when={derived().glossary?.[str(m().attrs?.term)]}
+							fallback={
+								<span data-ocp="term" data-term={str(m().attrs?.term)}>
+									{inner()}
+								</span>
+							}
+						>
+							{(entry) => (
+								<a
+									data-ocp="term"
+									class="ocp-term"
+									href={entry().blockId ? `#${entry().blockId}` : '#glossary'}
+									title={entry().definition}
+								>
+									{inner()}
+								</a>
+							)}
+						</Show>
+					</Match>
 					<Match when={m().type === 'placeholder'}>
 						<mark
 							data-ocp="placeholder"

@@ -15,6 +15,7 @@ import {
 	getComposed,
 	getDocument,
 	getDocumentFull,
+	getGlossary,
 	getQuickReferenceGuide,
 	getSection,
 	listDocuments,
@@ -63,6 +64,10 @@ export class PublishedApi extends RpcTarget {
 
 	get_change_log(input: In<typeof getChangeLog>) {
 		return callOperation(getChangeLog, input, this.#ctx)
+	}
+
+	get_glossary(input: In<typeof getGlossary>) {
+		return callOperation(getGlossary, input, this.#ctx)
 	}
 
 	search(input: In<typeof search>) {

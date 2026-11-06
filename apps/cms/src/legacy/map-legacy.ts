@@ -51,6 +51,7 @@ import type {
 	Table,
 } from '../template/extract/model.ts'
 import { plainText } from '../template/extract/model.ts'
+import { CORE_GLOSSARY, entryNode, GLOSSARY_SECTION, termKey } from '../template/glossary.ts'
 import { inQrgPart, QRG_PART } from '../template/templates.ts'
 import { type LegacyPathway, legacyFigureUrl } from './catalogue.ts'
 import { LEGACY_CITATIONS } from './citations.ts'
@@ -1138,8 +1139,63 @@ const NON_STEP_TABLES: Record<string, NonStepTable | undefined> = {
 	population: POPULATION_NON_STEP,
 }
 
-/** Back matter with no slot of its own: a new section each under Find out more. */
+/** Back matter with no slot of its own: a new section each under Find out more. (A
+ *  glossary has its slot where the template holds the Glossary: V-5.) */
 const FIND_OUT_MORE = /^(appendix-[a-z]|resource-list|glossary|abbreviations)$/
+
+/**
+ * An edition's glossary paragraphs as its own entries (V-5): each printed "term – definition"
+ * (the term, the dash the editions set, the definition) an entry, the term its title and the
+ * definition its words with their marks; a paragraph with no dash stays as printed, after the
+ * entries. An entry word for word core's (195) is core's and is not added again.
+ */
+function editionEntries(nodes: JsonNode[]): JsonNode[] {
+	const DASH = /\s+[–—-]\s+/
+	const entries: JsonNode[] = []
+	const rest: JsonNode[] = []
+	for (const node of nodes) {
+		const inline = node.type === 'paragraph' ? (node.content ?? []) : []
+		const flat = inline.map((n) => (n.type === 'text' ? (n.text ?? '') : '￼')).join('')
+		const dash = DASH.exec(flat)
+		if (!dash || dash.index === 0) {
+			rest.push(node)
+			continue
+		}
+		const term = flat.slice(0, dash.index).replace(/￼/g, '').trim()
+		const definition = sliceInline(inline, dash.index + dash[0].length)
+		const words = flat
+			.slice(dash.index + dash[0].length)
+			.replace(/￼/g, '')
+			.trim()
+		if (CORE_GLOSSARY.some((e) => termKey(e.term) === termKey(term) && e.definition === words))
+			continue
+		entries.push({
+			...entryNode({ term, definition: '' }),
+			content: [{ type: 'paragraph', content: definition }],
+		})
+	}
+	const list: JsonNode = { type: 'resourceList', content: entries }
+	return [...(entries.length > 0 ? [list] : []), ...rest]
+}
+
+/** Inline content from a character offset on (atoms one character), marks kept. */
+function sliceInline(nodes: JsonNode[], from: number): JsonNode[] {
+	const out: JsonNode[] = []
+	let at = 0
+	for (const n of nodes) {
+		const length = n.type === 'text' ? (n.text ?? '').length : 1
+		if (at + length <= from) {
+			at += length
+			continue
+		}
+		if (n.type === 'text') {
+			const text = (n.text ?? '').slice(Math.max(0, from - at))
+			if (text) out.push({ ...n, text })
+		} else out.push(n)
+		at += length
+	}
+	return out
+}
 
 /** The pathway's family colour: the colour its printed edition set the step headings in
  *  (every edition sets all seven in one colour — breast rose #b65673, ovarian #00856e). The
@@ -2225,6 +2281,16 @@ export function mapLegacy(input: LegacyImportInput): LegacyImport {
 	// ---- front and back matter ----------------------------------------------------------------
 	for (const chapter of tree) {
 		if (chapter.l1 === 'pathway-note' || chapter.l1 === 'summary') continue
+		// The edition's glossary is its own entries in the shared Glossary, beside core's
+		// (V-5; decision 195); an entry word for word core's is core's.
+		if (chapter.l1 === 'glossary' && drafts.has(GLOSSARY_SECTION.address)) {
+			const glossary = byAddress(GLOSSARY_SECTION.address)
+			for (const node of [chapter, ...flatten(chapter.children)]) {
+				const entries = editionEntries(nodesOf(node.blocks))
+				placeOrDiverge(glossary, node, entries, node === chapter ? 'proposed' : 'merged')
+			}
+			continue
+		}
 		if (FIND_OUT_MORE.test(chapter.l1)) {
 			const section = addSection('find-out-more', titleOf(chapter.heading, chapter.number), {
 				note: `proposed: the sandbox record moves the legacy ${chapter.heading} into Find out more; keep, move or remove it`,

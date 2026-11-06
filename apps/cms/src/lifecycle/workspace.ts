@@ -57,6 +57,8 @@ export interface EditorControl {
 	link(
 		target: { href: string; key?: string | null } | { address: string; key?: string | null } | null,
 	): void
+	/** The selected words linked to a glossary entry by its term (V-5), or unlinked (null). */
+	term(term: string | null): void
 	/** Whether the caret sits in a check list, and flip that list's point-of-care flag. */
 	inCheckList(): boolean
 	checkListPointOfCare(): boolean

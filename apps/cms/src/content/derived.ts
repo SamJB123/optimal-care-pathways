@@ -101,6 +101,8 @@ export interface DerivedView {
 	principles?: PrincipleAddresses | null
 	/** The blocks a cross-reference lands on (P-5), by id: each draws an anchor. */
 	anchors?: readonly string[]
+	/** The document's glossary by term (V-5): where a term link goes, and what it says. */
+	glossary?: Record<string, { blockId: string | null; definition: string }>
 	/** In a pathway's workspace, where each guide timeframe box draws its words from (Q-2), by
 	 *  the box's block id: the section of the pathway that holds its timeframe. */
 	drawnFrom?: Record<string, { address: string; title: string | null }>

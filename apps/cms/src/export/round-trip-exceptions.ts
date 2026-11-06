@@ -54,6 +54,12 @@ const SNAPSHOT =
 	'The snapshot of timeframes is a derived view of the document’s timeframe boxes (decisions 50, 169): the export prints the CMS’s derived table, not the template’s printed one.'
 const STEPS =
 	'The steps schematic is a designed component (decision 63), not the template’s figure: the export points to the online map.'
+const GLOSSARY =
+	'The Glossary is the CMS’s core content (decisions 171, 195): the October templates have none, so the export writes core’s agreed entries after the References heading, each “term – definition” as the editions print them.'
+/** The Glossary's heading and its seven entries, by their places after the paragraph the
+ *  export writes them after. */
+const glossaryRows = (after: string) =>
+	Array.from({ length: 8 }, (_, k) => `export ${after}+${k + 1}`).join(', ')
 const DIAGRAMS =
 	'The Principles’ side-by-side diagrams are columns (decision 58): the CMS keeps their words in columns, not the template’s grid of rows, spans and fills.'
 const PEN_BOX =
@@ -170,6 +176,7 @@ export const ROUND_TRIP_EXCEPTIONS: readonly RoundTripException[] = [
 	),
 	...each('cancer-template', '63', STEPS, ['missing'], '712F3247+1'),
 	...each('cancer-template', '63', STEPS, ['extra'], 'export 76334124+1'),
+	...each('cancer-template', '195', GLOSSARY, ['extra'], glossaryRows('60DC7F8C')),
 	...each(
 		'cancer-template',
 		'177',
@@ -258,6 +265,7 @@ export const ROUND_TRIP_EXCEPTIONS: readonly RoundTripException[] = [
 	),
 	...each('population-template', '63', STEPS, ['missing'], '45AC6E8D+1'),
 	...each('population-template', '63', STEPS, ['extra'], 'export 45AC6E8D+1'),
+	...each('population-template', '195', GLOSSARY, ['extra'], glossaryRows('60DC7F8C')),
 	...each(
 		'population-template',
 		'177',

@@ -542,6 +542,17 @@ export default function SectionEditor(props: {
 			editor.view.dispatch(tr)
 			editor.focus()
 		},
+		term(term) {
+			// The selected words linked to a glossary entry (V-5), or unlinked.
+			const { state } = editor.view
+			const mark = state.schema.marks.term
+			if (!mark) return
+			const { from, to } = state.selection
+			let tr = state.tr.removeMark(from, to, mark)
+			if (term && from < to) tr = tr.addMark(from, to, mark.create({ term }))
+			editor.view.dispatch(tr)
+			editor.focus()
+		},
 		inCheckList: () => enclosingList()?.node.attrs.kind === 'check',
 		checkListPointOfCare: () => enclosingList()?.node.attrs.pointOfCare === true,
 		toggleCheckListPointOfCare() {

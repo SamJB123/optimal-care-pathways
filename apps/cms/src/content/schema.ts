@@ -924,6 +924,23 @@ const defineSectionLink = () =>
 		],
 	})
 
+/** A term linked to its glossary entry (V-5; decision 196): `term` names the entry, as entries
+ *  and links name terms (lower case). Read as a link to the entry where the document's
+ *  glossary defines it, as plain words where it does not yet. */
+const defineTerm = () =>
+	defineMarkSpec<'term', { term: string }>({
+		name: 'term',
+		attrs: { term: { validate: 'string' } },
+		inclusive: false,
+		parseDOM: [
+			{
+				tag: '[data-ocp="term"]',
+				getAttrs: (element) => ({ term: attr(element, 'data-term') }),
+			},
+		],
+		toDOM: (mark) => ['span', { 'data-ocp': 'term', 'data-term': String(mark.attrs.term) }, 0],
+	})
+
 /** A link to a section of another document, the Principles', carries that section's stable
  *  key beside the address it was written with (P-5): every rendering finds the section by
  *  its key as the Principles stand, so a retitled Principle keeps every link to it. */
@@ -1111,6 +1128,7 @@ export function defineContentSchema() {
 		defineSubscriptSpec(),
 		defineLinkSpec(),
 		defineLinkKey(),
+		defineTerm(),
 		defineBox(),
 		defineColumns(),
 		defineColumn(),

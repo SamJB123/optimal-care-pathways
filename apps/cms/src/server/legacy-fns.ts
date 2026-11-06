@@ -13,8 +13,8 @@ import { sectionsOf } from '#/api/published.ts'
 import {
 	citationNumbers,
 	type DerivedView,
-	stepNumberOfAddress,
 	sectionLabels,
+	stepNumberOfAddress,
 	timeframeRows,
 } from '#/content/derived.ts'
 import { bodyToMarkdown } from '#/content/markdown.ts'
@@ -22,13 +22,13 @@ import { renderBodyHtml } from '#/content/render-html.tsx'
 import type { JsonNode } from '#/content/schema.ts'
 import { schema } from '#/db/index.ts'
 import { publishDocumentRows } from '#/lib/live-publish.ts'
+import { outlineOrder } from '#/lib/outline.ts'
 import type { PrintedEdition } from '#/lib/printed-edition.ts'
 import { OCP_NAMESPACE, organisationNameOf } from '#/lib/roles.ts'
 import { documentRoleOf, isCentralMember } from './access.ts'
 import { envOf, requireUser } from './env.ts'
 import { printedEditionOf } from './printed-editions.ts'
 import { indexedPublishedVersions, indexPublishedVersion } from './search-index.ts'
-import { outlineOrder } from '#/lib/outline.ts'
 
 export interface LegacyOrigin {
 	id: string

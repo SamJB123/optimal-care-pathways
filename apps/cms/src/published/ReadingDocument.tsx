@@ -26,6 +26,7 @@ import { RenderedBody } from '#/content/render.tsx'
 import type { JsonNode } from '#/content/schema.ts'
 import { linkedBlocks, type PrincipleAddresses } from '#/content/typed-links.ts'
 import { numberLabel } from '#/lib/labels.ts'
+import { glossaryView } from '#/template/glossary.ts'
 import { holdsReferences } from '#/template/references-part.ts'
 import { ReadingFrame } from './ReadingFrame.tsx'
 
@@ -129,7 +130,12 @@ export function ReadingDocument(props: {
 			// Typed links (P-5): a Principle's section where the Principles have it; a block a
 			// cross-reference lands on draws its anchor.
 			principles: props.document.principles ?? null,
-			anchors: linkedBlocks(props.document.sections.map((s) => s.body)),
+			// The glossary (V-5): where each term link goes; its entries draw anchors.
+			glossary: glossaryView(props.document.sections).glossary,
+			anchors: [
+				...linkedBlocks(props.document.sections.map((s) => s.body)),
+				...glossaryView(props.document.sections).anchors,
+			],
 		}),
 	)
 	// The References list prints under the template's own References heading; a document

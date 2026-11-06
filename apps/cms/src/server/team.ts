@@ -22,10 +22,11 @@
 
 import type { DocTier } from '@aicolab/app-kit/doc-room'
 import { displayNameOf, normalizeMemberCode } from '@aicolab/better-auth/cloudflare/shared/user-tag'
-import { and, eq, gt, isNull, not, like } from 'drizzle-orm'
+import { and, eq, gt, isNull, like, not } from 'drizzle-orm'
 import { type Db, schema } from '#/db/index.ts'
 import { documentName, imprintDate } from '#/lib/labels.ts'
 import { OCP_NAMESPACE, type Role, tierForRole } from '#/lib/roles.ts'
+import { roleWord } from '#/lib/team-labels.ts'
 import {
 	compareMembers,
 	managesTeam,
@@ -36,7 +37,6 @@ import {
 	type TeamRefusal,
 	type TeamStanding,
 } from '#/lib/team-rule.ts'
-import { roleWord } from '#/lib/team-labels.ts'
 import { type ListedMember, type TeamMemberWireRow, teamMemberWireRow } from '#/lib/team-topic.ts'
 import { documentRoomName } from '#/rooms/document-room.ts'
 import { CENTRAL_ORG_NAME, CENTRAL_ORG_SLUG, documentRole } from './access.ts'

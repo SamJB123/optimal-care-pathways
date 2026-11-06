@@ -35,6 +35,7 @@ import {
 import { outlineOrder } from '#/lib/outline.ts'
 import { OCP_NAMESPACE, organisationNameOf, ROLE_LADDER, type Role, roles } from '#/lib/roles.ts'
 import type { WordSection } from '#/template/extract/word-source.ts'
+import { glossaryView } from '#/template/glossary.ts'
 import { guideSources } from '#/template/guide-drawn.ts'
 import { TEMPLATES, templateById } from '#/template/templates.ts'
 import { ownBlocks } from '#/update/review-state.ts'
@@ -295,6 +296,12 @@ async function derivedFor(
 		principles: await principleAddresses(d),
 		// Where a pathway's guide timeframe boxes draw their words from (Q-2).
 		...(document.kind === 'pathway' ? { drawnFrom: guideSources(document.audience, ordered) } : {}),
+		// A term links to its glossary entry (V-5).
+		glossary: glossaryView(
+			rows
+				.filter((r) => !r.hidden && !r.apparatus)
+				.map((r) => ({ key: r.key, body: resolvedBody(r) })),
+		).glossary,
 		// One style for the whole document, its template revision's (V-8).
 		...(await citationView(d, document.templateId, Object.keys(referenceNumbers))),
 	}

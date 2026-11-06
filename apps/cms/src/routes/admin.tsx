@@ -27,6 +27,7 @@ import { bootstrapCentral } from '#/server/documents.ts'
 import { finaliseLegacyImports } from '#/server/legacy-fns.ts'
 import { centralTeam } from '#/server/team-fns.ts'
 import { centralRules } from '#/server/update-fns.ts'
+import { TERMS_TO_WRITE } from '#/template/glossary.ts'
 import './admin.css'
 
 export const Route = createFileRoute('/admin')({
@@ -194,6 +195,19 @@ function AdminPage() {
 					)}
 				</Show>
 
+				{/* The terms the templates link that core's glossary does not define yet (V-5;
+				    decision 195): for the central team to write in the cores' Glossary. */}
+				<Show when={data().admin.central}>
+					<section class="ocp-admin-section" aria-labelledby="ocp-admin-terms">
+						<h2 id="ocp-admin-terms">Glossary terms to write</h2>
+						<p class="ocp-muted">
+							The templates link these {TERMS_TO_WRITE.length} terms, which core’s glossary does not
+							define yet. Each reads as plain words until an entry defines it in a core document’s
+							Glossary.
+						</p>
+						<p>{TERMS_TO_WRITE.join(' · ')}</p>
+					</section>
+				</Show>
 				<Show when={data().admin.central}>
 					<section class="ocp-admin-section" aria-labelledby="ocp-admin-cores">
 						<h2 id="ocp-admin-cores">The core templates</h2>

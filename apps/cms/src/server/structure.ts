@@ -18,7 +18,7 @@
  */
 
 import { eq, inArray } from 'drizzle-orm'
-import { publishableHash, publishAsFor } from '#/content/publish.ts'
+import { publishAsFor, publishableHash } from '#/content/publish.ts'
 import { emptyBody } from '#/content/schema.ts'
 import { schema } from '#/db/index.ts'
 import { publishSectionDeletes, publishSectionRows } from '#/lib/live-publish.ts'

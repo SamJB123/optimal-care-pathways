@@ -1039,6 +1039,22 @@ PDFs. Where a decision below changes an earlier one, the earlier entry says so.
     longer has; a pathway with no update under way starts its next on the new revision. The
     script writes the SQL and the report; applying it to the live database waits on the
     owner's word. A migration refuses a map that is not whole.
+  - THE GLOSSARY AS CONTENT (V-5; 171, 195, 196). The cancer and population cores hold a
+    Glossary the CMS adds before the References: core's seven agreed entries (the terms ten or
+    more editions define word for word the same), each a "term – definition" entry. A pathway
+    shares it like any core content: core's entries by reference, its own among them, its own
+    copy of one. A migrated edition's glossary lands there as its own entries (each printed
+    "term – definition" read at its dash), an entry word for word core's being core's; it is
+    no longer a section of its own under Find out more. The templates' terms link to their
+    entries by a reviewed list of 120 links, by Word paragraph id and term (template/
+    glossary.ts), drawn up from the 268 underlined spans that are not links and reviewed
+    (instructions' emphasis and resource titles are not terms); a term matches as whole
+    words. A term reads as a link to its entry, its definition beside it, where the
+    document's glossary defines it, and as plain words until one does; drafters link a term
+    from the Link tool's "Glossary term". The 40 terms linked that no core entry defines are
+    listed on /admin for the central team to write. get_glossary serves each entry and whose
+    it is on every door. The template's Word export writes the Glossary after the References
+    heading (a recorded round-trip exception).
   - A CHANGE LOG PER REVISION (A-4): get_change_log gives, for a kind, what its core changed
     section by section when it moved to a revision and published (new, removed, renumbered,
     retitled, reworded), by stable key with the address before and after, on every door.

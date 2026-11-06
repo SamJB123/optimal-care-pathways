@@ -17,13 +17,14 @@ import { DocumentContext, type EditorControl, sectionLabel } from '#/lifecycle/w
 import { type LinkTargets, linkTargets } from '#/server/link-targets.ts'
 import { crossReference } from './insert.ts'
 
-export type LinkTab = 'web' | 'document' | 'principles' | 'pathway'
+export type LinkTab = 'web' | 'document' | 'principles' | 'pathway' | 'glossary'
 
 const TABS: { id: LinkTab; label: string }[] = [
 	{ id: 'web', label: 'Web address' },
 	{ id: 'document', label: 'This document' },
 	{ id: 'principles', label: 'Principles' },
 	{ id: 'pathway', label: 'Another pathway' },
+	{ id: 'glossary', label: 'Glossary term' },
 ]
 
 /** The link targets, read once a page: they change only when something is published. */
@@ -130,6 +131,12 @@ export function LinkPopover(props: {
 	})
 
 	const pathways = createMemo(() => (remote()?.pathways ?? []).filter((p) => matches(p.name)))
+
+	const terms = createMemo(() =>
+		Object.keys(workspace.derived.glossary ?? {})
+			.filter((t) => matches(t))
+			.sort(),
+	)
 
 	const pickSection = (s: {
 		address: string
@@ -310,6 +317,28 @@ export function LinkPopover(props: {
 								)}
 							</For>
 						</Show>
+					</Show>
+					{/* The document's glossary entries (V-5): the selected words link to one. */}
+					<Show when={tab() === 'glossary'}>
+						<For
+							each={terms()}
+							fallback={<li class="ocp-tool-empty">No glossary entry matches.</li>}
+						>
+							{(term) => (
+								<li>
+									<TargetButton
+										number={null}
+										title={term}
+										disabled={selected === ''}
+										onPick={() => {
+											const control = props.control
+											props.close()
+											control?.term(term)
+										}}
+									/>
+								</li>
+							)}
+						</For>
 					</Show>
 				</ul>
 				<Show when={existing}>

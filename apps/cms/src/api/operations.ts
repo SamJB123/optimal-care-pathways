@@ -24,6 +24,7 @@ import { parseNotes } from '#/content/notes.ts'
 import { renderBodyHtml } from '#/content/render-html.tsx'
 import type { JsonNode } from '#/content/schema.ts'
 import { schema } from '#/db/index.ts'
+import { glossaryEntriesOf, holdsGlossary } from '#/template/glossary.ts'
 import { PRINCIPLE_PANELS } from '#/template/principle-panels.ts'
 import { composeReading } from './compose.ts'
 import { readingOf } from './compose-read.ts'
@@ -782,6 +783,49 @@ export const fetchItem = define({
 	},
 })
 
+export const getGlossary = define({
+	name: 'get_glossary',
+	summary: 'Get a document’s glossary',
+	description:
+		'The glossary of a published document (V-5; decisions 171, 195): each entry’s term and definition, and whose it is — core’s (the words every pathway shares) or the pathway’s own. Terms in the text are linked to these entries.',
+	tags: ['documents'],
+	input: z.object({ slug, version }),
+	output: z.object({
+		document: documentSummary,
+		entries: z.array(
+			z.object({
+				term: z.string(),
+				definition: z.string(),
+				source: z.enum(['core', 'pathway']).describe('Core’s shared entry, or the pathway’s own'),
+			}),
+		),
+	}),
+	rest: { method: 'GET', path: '/documents/{slug}/glossary' },
+	handler: async ({ slug: slugValue, version: versionNo }, ctx) => {
+		const v = await versionOf(ctx.d, slugValue, versionNo)
+		const section = (await sectionsOf(ctx.d, v.versionId)).find((s) => holdsGlossary(s.key))
+		// A pathway's own entries and its own copies of core's are in its frozen layers.
+		const own = new Set(
+			[
+				...(section?.layersJson?.inserts ?? []).flatMap((i) => i.nodes),
+				...(section?.layersJson?.copies ?? []).map((c) => c.node),
+			].flatMap((n) => (typeof n.attrs?.blockId === 'string' ? [n.attrs.blockId] : [])),
+		)
+		return {
+			document: summaryOf(ctx, v),
+			entries: glossaryEntriesOf(section?.bodyJson ?? null).map((e) => ({
+				term: e.term,
+				definition: e.definition,
+				source:
+					v.kind === 'pathway' &&
+					(section?.ownership !== 'shared' || (e.blockId && own.has(e.blockId)))
+						? ('pathway' as const)
+						: ('core' as const),
+			})),
+		}
+	},
+})
+
 /** The table, in the order the reference lists it. */
 const revisionChange = z.object({
 	key: z.string().nullable().describe('The section’s stable key, the same before and after'),
@@ -822,6 +866,7 @@ export const operations = [
 	getQuickReferenceGuide,
 	listVersions,
 	getComposed,
+	getGlossary,
 	getChangeLog,
 	search,
 	fetchItem,

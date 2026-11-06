@@ -11,8 +11,8 @@ import { and, eq, inArray, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { inGroups, schema } from '#/db/index.ts'
 import { documentName } from '#/lib/labels.ts'
-import { visibleDocuments } from './visibility.ts'
 import { envOf, requireUser } from './env.ts'
+import { visibleDocuments } from './visibility.ts'
 
 export interface SearchHit {
 	documentId: string

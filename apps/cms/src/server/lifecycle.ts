@@ -64,6 +64,7 @@ import { outlineOrder } from '#/lib/outline.ts'
 import type { PrintedEdition } from '#/lib/printed-edition.ts'
 import { OCP_NAMESPACE, ROLE_LADDER, type Role } from '#/lib/roles.ts'
 import { documentRoomName } from '#/rooms/document-room.ts'
+import { glossaryView } from '#/template/glossary.ts'
 import { drawGuide } from '#/template/guide-drawn.ts'
 import { blockStates, decidedSlots, ownBlocks, withoutBlocks } from '#/update/review-state.ts'
 import { documentRole, type MembershipAuth } from './access.ts'
@@ -1107,7 +1108,15 @@ export async function publish(
 		// A link to a Principle goes where the Principles have it; a block a cross-reference
 		// lands on draws its anchor (P-5).
 		principles: await principleAddresses(lc.d),
-		anchors: linkedBlocks(publishedResolved.filter(live).map((s) => s.body)),
+		anchors: [
+			...linkedBlocks(publishedResolved.filter(live).map((s) => s.body)),
+			...glossaryView(publishedResolved.filter(live).map((s) => ({ key: s.row.key, body: s.body })))
+				.anchors,
+		],
+		// A term links to its glossary entry (V-5).
+		glossary: glossaryView(
+			publishedResolved.filter(live).map((s) => ({ key: s.row.key, body: s.body })),
+		).glossary,
 	}
 	// The edition's HTML and Markdown print its template revision's citation style (V-8).
 	Object.assign(
