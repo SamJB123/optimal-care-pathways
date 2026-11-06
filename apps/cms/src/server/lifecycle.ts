@@ -19,6 +19,7 @@
  */
 
 import { and, desc, eq, inArray } from 'drizzle-orm'
+import { principleAddresses } from '#/api/principle-addresses.ts'
 import { cacheTagFor, PUBLISHED_CACHE_TAG } from '#/api/published.ts'
 import { blockTargets, refsIn, withBlockRefs } from '#/content/block-refs.ts'
 import { type AuthoredChange, changeAuthors, type LayeredSide } from '#/content/change-authors.ts'
@@ -51,6 +52,7 @@ import {
 	publishBody,
 } from '#/content/publish.ts'
 import { type JsonNode, withoutIdentity } from '#/content/schema.ts'
+import { blockIdsIn, brokenLinks, linkedBlocks } from '#/content/typed-links.ts'
 import type { Db } from '#/db/index.ts'
 import { inGroups, schema } from '#/db/index.ts'
 import type { ReviewChange } from '#/db/schema.ts'
@@ -767,6 +769,27 @@ export async function publishReadiness(
 			sections: dangling.map((s) => s.row.address),
 		})
 
+	// A typed link whose target is gone (P-5): a cross-reference to a section (by key) or a
+	// block this document no longer shows, or a link to a Principle's section the Principles
+	// no longer have. A reader would follow it to nothing.
+	const principles = await principleAddresses(lc.d)
+	const linkTargets = {
+		sections: new Map(
+			resolved.filter(live).flatMap((s) => (s.row.key ? [[s.row.key, blockIdsIn(s.body)]] : [])),
+		),
+		principles: principles ? new Set(Object.keys(principles.byKey)) : null,
+	}
+	const broken = resolved.filter(
+		(s) => asWritten(s) && brokenLinks(s.publishable, linkTargets).length > 0,
+	)
+	if (broken.length > 0)
+		items.push({
+			key: 'links',
+			level: 'block',
+			message: `${broken.length} section${broken.length === 1 ? ' links' : 's link'} to a section or block that is no longer there.`,
+			sections: broken.map((s) => s.row.address),
+		})
+
 	const guidance = resolved.filter((s) => asWritten(s) && openItemsIn(s.body, s.notes) > 0)
 	items.push(
 		guidance.length > 0
@@ -1041,6 +1064,10 @@ export async function publish(
 		map: null,
 		// Cross-references print their sections' numbers as this edition publishes them.
 		sections: sectionLabels(publishedResolved.filter(live).map((s) => s.row)),
+		// A link to a Principle goes where the Principles have it; a block a cross-reference
+		// lands on draws its anchor (P-5).
+		principles: await principleAddresses(lc.d),
+		anchors: linkedBlocks(publishedResolved.filter(live).map((s) => s.body)),
 	}
 	// The edition's HTML and Markdown print its template revision's citation style (V-8).
 	Object.assign(

@@ -19,6 +19,7 @@
  */
 
 import { desc, eq } from 'drizzle-orm'
+import { principleAddresses } from '#/api/principle-addresses.ts'
 import { referencesFor } from '#/api/published.ts'
 import { type Db, schema } from '#/db/index.ts'
 import { draftDocx } from '#/export/docx.ts'
@@ -81,10 +82,12 @@ export async function serveDraftDocx(
 		document.kind,
 		file,
 	)
-	// The file prints the document's citation style (V-8), as the page and the edition do.
+	// The file prints the document's citation style (V-8), as the page and the edition do, and
+	// its links to a Principle go where the Principles have it now (P-5).
 	Object.assign(
 		derived,
 		await citationView(lc.d, document.templateId, Object.keys(derived.referenceNumbers)),
+		{ principles: await principleAddresses(lc.d) },
 	)
 	const [references, editionNo, user] = await Promise.all([
 		referencesFor(lc.d, cited),

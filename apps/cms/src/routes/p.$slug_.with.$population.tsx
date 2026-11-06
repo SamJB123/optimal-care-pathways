@@ -16,6 +16,7 @@ import type { DerivedView } from '#/content/derived.ts'
 import { ReferenceList } from '#/content/references.tsx'
 import { RenderedBody } from '#/content/render.tsx'
 import type { JsonNode } from '#/content/schema.ts'
+import { linkedBlocks } from '#/content/typed-links.ts'
 import { familyStyle } from '#/lib/family.ts'
 import { libraryLink, publishedLink } from '#/lib/links.ts'
 import { ReadingFrame } from '#/published/ReadingFrame.tsx'
@@ -93,6 +94,10 @@ function ComposedReading(props: { reading: Reading }) {
 			timeframes: [],
 			map: null,
 			sections: { byKey: {}, byAddress: {} },
+			// Typed links (P-5): a Principle's section where the Principles have it; a block a
+			// cross-reference lands on draws its anchor.
+			principles: r().principles,
+			anchors: linkedBlocks(r().sections.flatMap((s) => s.blocks.map((b) => b.node))),
 		}),
 	)
 	// The References list prints under the cancer pathway's References part, as its own page

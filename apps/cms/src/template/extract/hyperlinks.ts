@@ -5,8 +5,13 @@
  *
  *   a Principle ("Supportive care (Principle)", "Equity <Link to Principle>")
  *       → a link to that Principle's section of the Principles document
- *         (`/p/principles#supportive-care`), or a cross-reference inside the Principles
- *         document itself;
+ *         (`/p/principles#supportive-care`) carrying the section's stable key, which the
+ *         link follows wherever the Principles put it (P-5), or a cross-reference inside the
+ *         Principles document itself;
+ *   a topic in a Principle in a population pathway's own words ("Elder abuse – in Equity
+ *   (Principle)")
+ *       → the pathway's own considerations for that Principle, at the block that is the
+ *         topic, where the pathway has written them (P-5); else the Principle's section;
  *   the Principles document, a named pathway ("Optimal care pathway for older people with
  *   cancer") → a link to its published page (`/p/{slug}`);
  *   a step or a numbered section of a pathway ("Step 4 Treatment (Pathway step)",
@@ -29,6 +34,7 @@
 import type { JsonMark, JsonNode, SectionRefForm } from '#/content/schema.ts'
 import type { TemplateKind } from '#/db/schema.ts'
 import { libraryHref, publishedHref, publishedSectionHref } from '#/lib/hrefs.ts'
+import { PRINCIPLE_PANELS } from '../principle-panels.ts'
 import type { SeedResult } from '../rows.ts'
 import { templateByKey } from '../templates.ts'
 
@@ -55,6 +61,10 @@ export interface TargetSection {
 	title: string | null
 	/** The section's stable key (`sections.key`), which a cross-reference carries. */
 	key?: string | null
+	/** The section's textblocks, by id, with their words and whether they are its drafters'
+	 *  own (not the template's paragraph as the template has it): what a link to a topic in
+	 *  the section lands on (P-5). */
+	blocks?: readonly { id: string; words: string; own: boolean }[]
 }
 
 /** What a note can point at beyond the document it sits in. */
@@ -75,12 +85,15 @@ export interface ShowingDocument {
 }
 
 export type HyperlinkTarget =
-	| { kind: 'link'; href: string; name: string }
+	/** `key`: a section of the Principles by its stable key (P-5), which the link follows. */
+	| { kind: 'link'; href: string; name: string; key?: string | null }
 	| {
 			kind: 'section'
 			address: string
 			name: string
 			key?: string | null
+			/** A block of the section the link lands on (P-5). */
+			block?: string | null
 			/** Set where the printed number named another section than the printed title,
 			 *  and the title won: what was printed, and why the title's section. */
 			corrected?: string
@@ -93,6 +106,7 @@ export type HyperlinkTarget =
 
 export type HyperlinkRule =
 	| 'principle'
+	| 'own'
 	| 'document'
 	| 'pathway'
 	| 'step'
@@ -115,6 +129,8 @@ export interface HyperlinkOccurrence {
 interface Context {
 	doc: ShowingDocument
 	targets: HyperlinkTargets
+	/** The words are a pathway's drafters' own, not the template's. */
+	typed: boolean
 }
 
 type Groups = Record<string, string | undefined>
@@ -129,7 +145,8 @@ interface Rule {
 	/** Spans of the words before the note that go with the note (the brackets of
 	 *  "<Cancer-specific OCPs>"). */
 	strip?: (match: RegExpExecArray) => [number, number][]
-	target: (groups: Groups, context: Context) => HyperlinkTarget | { reason: string }
+	/** Null: the words are not this rule's after all, and the rules after it are tried. */
+	target: (groups: Groups, context: Context) => HyperlinkTarget | { reason: string } | null
 	/** A cross-reference by number: the span of the words that a `sectionRef` replaces,
 	 *  printing the target's number (and title) as they stand, and which it prints. The
 	 *  rest of the words stay as printed ("(Pathway step)"). */
@@ -176,11 +193,59 @@ function principleTarget(
 	if (!canonical || !section)
 		return { reason: `The Principles document has no section “${name ?? ''}”.` }
 	if (doc.kind === 'principles')
-		return { kind: 'section', address: section.address, name: `${canonical} (Principle)` }
+		return {
+			kind: 'section',
+			address: section.address,
+			name: `${canonical} (Principle)`,
+			key: section.key ?? null,
+		}
 	return {
 		kind: 'link',
 		href: `${publishedHref(targets.principles.slug)}#${section.address}`,
 		name: `${canonical} (Principle)`,
+		key: section.key ?? null,
+	}
+}
+
+/** A title's or a block's words as compared: lower case, any dash as a hyphen, spaces as one. */
+const comparable = (value: string): string =>
+	value.toLowerCase().replace(/[‐-―]/g, '-').replace(/\s+/g, ' ').trim()
+
+/**
+ * A topic "in" a Principle, in a population pathway's own words ("Elder abuse – in Equity
+ * (Principle)"): the pathway's own considerations for that principle (P-4's section, by the
+ * population template's key) where the pathway's own words there treat the topic, at the
+ * block whose words are the topic's when there is one. The older-people redraft's topics
+ * (elder abuse, ageism, geriatric domains, the 4Ms) are its own considerations', which the
+ * Principles never treat. A topic its own section does not treat ("Safety netting: in Safe
+ * and quality care", as the template words it) is the Principle's (null: the rules after
+ * this are tried).
+ */
+function ownPrincipleTarget(
+	topic: string | undefined,
+	name: string | undefined,
+	{ doc, typed }: Context,
+): HyperlinkTarget | null {
+	if (!typed || doc.kind !== 'population') return null
+	const wanted = (name ?? '').trim().toLowerCase()
+	const panel = PRINCIPLE_PANELS.find((p) => p.principle.toLowerCase() === wanted)
+	const section = panel ? doc.sections.find((s) => s.key === panel.population) : undefined
+	const subject = comparable(topic ?? '')
+	const own = (section?.blocks ?? []).filter((b) => b.own && b.words.trim() !== '')
+	if (
+		!panel ||
+		!section ||
+		subject === '' ||
+		!own.some((b) => comparable(b.words).includes(subject))
+	)
+		return null
+	const block = own.find((b) => comparable(b.words) === subject)
+	return {
+		kind: 'section',
+		address: section.address,
+		name: `${block ? `${(topic ?? '').trim()} in ` : ''}this pathway’s ${panel.principle} considerations`,
+		key: section.key ?? null,
+		block: block?.id ?? null,
 	}
 }
 
@@ -377,6 +442,18 @@ const RULES: readonly Rule[] = [
 	...DECIDED_RULES,
 	...READING_RULES,
 	{
+		// A topic in a Principle, in a population pathway's own words: "Elder abuse – in Equity
+		// (Principle)", "Age-inclusive language in Communication (Principle)". The pathway's own
+		// considerations for it, where it has written them (P-5); else the Principle's.
+		rule: 'own',
+		kinds: ['population'],
+		pattern: new RegExp(
+			`^\\s*(?<words>(?<topic>[^()<>]+?)\\s*(?:[-‐-―]+|:)?\\s*\\bin\\s+(?<name>${NAMES})\\s*\\(Principle\\))\\s*$`,
+			'id',
+		),
+		target: (g, c) => ownPrincipleTarget(g.topic, g.name, c),
+	},
+	{
 		// "Equity <Link to Principle>": the pathway templates' list of the Principles, where
 		// the authors' second note asks for the same link and goes with the first.
 		rule: 'principle',
@@ -516,6 +593,7 @@ function match(before: string, context: Context): Matched {
 		const span = m?.indices?.groups?.words
 		if (!m || !span) continue
 		const target = rule.target(m.groups ?? {}, context)
+		if (target === null) continue
 		if ('reason' in target)
 			return { resolution: { outcome: 'left', reason: target.reason }, start: 0, end: 0 }
 		const [start, end] = span
@@ -547,20 +625,29 @@ function match(before: string, context: Context): Matched {
 	}
 }
 
-/** What the words before a note resolve to. */
+/** What the words before a note resolve to; `typed`: they are a pathway's drafters' own. */
 export const resolveWords = (
 	before: string,
 	doc: ShowingDocument,
 	targets: HyperlinkTargets,
-): HyperlinkResolution => match(before, { doc, targets }).resolution
+	typed = false,
+): HyperlinkResolution => match(before, { doc, targets, typed }).resolution
 
+/** The mark a target puts on the words: typed by key where it has one (P-5). */
 const markOf = (target: HyperlinkTarget): JsonMark =>
 	target.kind === 'link'
-		? { type: 'link', attrs: { href: target.href } }
+		? { type: 'link', attrs: { href: target.href, ...(target.key ? { key: target.key } : {}) } }
 		: target.kind === 'pathway'
 			? { type: 'pathwayLink', attrs: { address: target.address, href: target.href } }
 			: target.kind === 'section'
-				? { type: 'sectionLink', attrs: { address: target.address } }
+				? {
+						type: 'sectionLink',
+						attrs: {
+							address: target.address,
+							...(target.key ? { key: target.key } : {}),
+							...(target.block ? { block: target.block } : {}),
+						},
+					}
 				: (() => {
 						throw new Error(`a ${target.kind} target marks no words`)
 					})()
@@ -570,7 +657,7 @@ const urlOf = (target: HyperlinkTarget): string =>
 	target.kind === 'link' || target.kind === 'pathway'
 		? target.href
 		: target.kind === 'section'
-			? `#${target.address}`
+			? `#${target.block ?? target.address}`
 			: ''
 
 /** A textblock's inline content, one item per character (atoms whole), so marks can be
@@ -640,7 +727,7 @@ function resolveInline(
 		const noteStart = note.index
 		const noteEnd = noteStart + note[0].length
 		const before = flat.slice(from, noteStart)
-		const { resolution, start, end, ref, strip } = match(before, context)
+		const { resolution, start, end, ref, strip } = match(before, { ...context, typed })
 		found.push({ text: sentenceOf(flat, noteStart, noteEnd), resolution })
 		if (resolution.outcome === 'resolved') {
 			for (const [s, e] of strip ?? []) cut.push({ start: from + s, end: from + e })
@@ -685,7 +772,7 @@ export function resolveHyperlinks(
 	 *  template's paragraph as the template has it), kept as typed. */
 	typed: (node: JsonNode) => boolean = () => false,
 ): { body: JsonNode; found: HyperlinkOccurrence[] } {
-	const context: Context = { doc, targets }
+	const context: Context = { doc, targets, typed: false }
 	const found: HyperlinkOccurrence[] = []
 	const visit = (node: JsonNode): JsonNode => {
 		let next = node
@@ -705,10 +792,23 @@ export function resolveHyperlinks(
 				})
 				next = { ...node, attrs: { ...node.attrs, urlSlot: true } }
 			} else {
-				const { resolution } = match(title, context)
+				const { resolution } = match(title, { ...context, typed: typed(node) })
 				found.push({ text: `${title} <hyperlink to be added>`, resolution })
-				if (resolution.outcome === 'resolved')
-					next = { ...node, attrs: { ...node.attrs, url: urlOf(resolution.target) } }
+				if (resolution.outcome === 'resolved') {
+					const target = resolution.target
+					// Typed by key where the target has one (P-5), as a link on words is.
+					const key = target.kind === 'link' || target.kind === 'section' ? target.key : null
+					const block = target.kind === 'section' ? target.block : null
+					next = {
+						...node,
+						attrs: {
+							...node.attrs,
+							url: urlOf(target),
+							...(key ? { key } : {}),
+							...(block ? { block } : {}),
+						},
+					}
+				}
 			}
 		}
 		const content = next.content
@@ -729,7 +829,12 @@ export function hyperlinkTargets(
 	return {
 		principles: {
 			slug: principles.document.slug,
-			sections: principles.sections.map((s) => ({ address: s.address, title: s.title })),
+			// Each with its key, which a link to it carries (P-5).
+			sections: principles.sections.map((s) => ({
+				address: s.address,
+				title: s.title,
+				key: s.key,
+			})),
 		},
 		pathways: pathways.map((p) => ({ slug: p.pathwaySlug, subject: p.subject })),
 		readingDefault: { slug: templateByKey('cancer-template').coreSlug },

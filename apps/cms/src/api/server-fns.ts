@@ -19,6 +19,7 @@ import {
 	listDocuments,
 	listVersions,
 } from './operations.ts'
+import { principleAddresses } from './principle-addresses.ts'
 import { populationPanels } from './principle-panels.ts'
 import { apiContext } from './server.ts'
 
@@ -54,6 +55,8 @@ export const publishedGuide = createServerFn({ method: 'GET' })
 			items: guide.items.map(({ content, ...item }) => ({ ...item, list: contentNode(content) })),
 			references: typedReferences(guide.references),
 			accent: row[0]?.accent ?? null,
+			// A link to a Principle goes where the Principles have it now (P-5).
+			principles: await principleAddresses(ctx.d),
 		}
 	})
 
@@ -68,16 +71,19 @@ export const publishedDocumentFull = createServerFn({ method: 'GET' })
 		const { env } = await envOf()
 		const ctx = apiContext(env)
 		const full = await getDocumentFull.handler({ ...data, format: 'json' }, ctx)
-		const [versions, row] = await Promise.all([
+		const [versions, row, principles] = await Promise.all([
 			listVersions.handler({ slug: full.document.slug }, ctx),
 			ctx.d
 				.select({ accent: schema.documents.accent, templateId: schema.documents.templateId })
 				.from(schema.documents)
 				.where(eq(schema.documents.slug, full.document.slug))
 				.limit(1),
+			principleAddresses(ctx.d),
 		])
 		return {
 			...full,
+			// A link to a Principle goes where the Principles have it now (P-5).
+			principles,
 			// The page prints the document's citation style (V-8).
 			citationStyle: await citationStyleOf(ctx.d, row[0]?.templateId ?? null),
 			// A template's page prints its notes where they stood (decision 177).
@@ -141,6 +147,8 @@ export const composedReading = createServerFn({ method: 'GET' })
 				}
 			}),
 			references: typedReferences(composed.references),
+			// A link to a Principle goes where the Principles have it now (P-5).
+			principles: await principleAddresses(ctx.d),
 		}
 	})
 

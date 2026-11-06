@@ -10,6 +10,7 @@
 import { createServerFn } from '@tanstack/solid-start'
 import { and, desc, eq, inArray, isNull } from 'drizzle-orm'
 import { z } from 'zod'
+import { principleAddresses } from '#/api/principle-addresses.ts'
 import { blockTargets, refsIn } from '#/content/block-refs.ts'
 import {
 	citationNumbers,
@@ -289,6 +290,8 @@ async function derivedFor(
 		sections: sectionLabels(rows),
 		...(Object.keys(blocks).length > 0 ? { blocks } : {}),
 		documentId: document.id,
+		// A link to a Principle goes where the Principles have it now (P-5).
+		principles: await principleAddresses(d),
 		// One style for the whole document, its template revision's (V-8).
 		...(await citationView(d, document.templateId, Object.keys(referenceNumbers))),
 	}

@@ -73,6 +73,7 @@ function GuideReading(props: { guide: Guide }) {
 			timeframes: [],
 			map: null,
 			sections: sectionLabels(props.guide.sections),
+			principles: props.guide.principles,
 		}),
 	)
 	/** The guide's sections in runs, one per step. */

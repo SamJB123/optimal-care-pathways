@@ -14,6 +14,8 @@ import { printedEditions } from './printed-editions.ts'
 
 export interface LinkTargetSection {
 	address: string
+	/** The section's stable key, which a link to it carries (P-5). */
+	key: string | null
 	printedNumber: string | null
 	title: string | null
 }
@@ -53,6 +55,7 @@ export const linkTargets = createServerFn({ method: 'GET' }).handler(
 						parentId: schema.sections.parentId,
 						orderIndex: schema.sections.orderIndex,
 						address: schema.sections.address,
+						key: schema.sections.key,
 						printedNumber: schema.sections.printedNumber,
 						title: schema.sections.title,
 						hidden: schema.sections.hidden,
@@ -92,6 +95,7 @@ export const linkTargets = createServerFn({ method: 'GET' }).handler(
 						slug: core.slug,
 						sections: readable.map((s) => ({
 							address: s.address,
+							key: s.key,
 							printedNumber: s.printedNumber,
 							title: s.title,
 						})),

@@ -826,3 +826,87 @@ describe('a block shown by reference in several of a pathway’s sections (L-8)'
 		expect(gate.blocked).toBe(true)
 	})
 })
+
+describe('a typed link to a section of the pathway, and a block in it (P-5)', () => {
+	const DOC_ID = `pathway-tl-${run}`
+	const T1 = `t-l-one-${run}`
+	const T2 = `t-l-two-${run}`
+	const EQUITY_KEY = `k-equity-${run}`
+	const linked: JsonNode = {
+		type: 'paragraph',
+		attrs: { blockId: 'blk_see' },
+		content: [
+			{
+				type: 'text',
+				text: 'Elder abuse – in Equity (Principle)',
+				marks: [
+					{
+						type: 'sectionLink',
+						attrs: { address: '1', key: EQUITY_KEY, block: 'blk_elder' },
+					},
+				],
+			},
+		],
+	}
+
+	beforeAll(async () => {
+		const d = db(env.DB)
+		await d.insert(schema.documents).values({
+			id: DOC_ID,
+			kind: 'pathway',
+			templateId: 'cancer-test',
+			orgId: ORG,
+			slug: `ptl-${run}`,
+			title: 'Older people',
+			subject: 'older people',
+			audience: 'population',
+		})
+		await d.insert(schema.sections).values([
+			{
+				id: T1,
+				documentId: DOC_ID,
+				address: '1',
+				key: EQUITY_KEY,
+				// The pathway's own section: its own to number.
+				canonical: false,
+				title: 'Equity',
+				orderIndex: 1,
+				ownership: 'owned',
+				bodyJson: doc(p('blk_elder', text('Elder abuse')), p('blk_who', text('The WHO defines …'))),
+			},
+			{
+				id: T2,
+				documentId: DOC_ID,
+				address: '2',
+				canonical: true,
+				title: 'Supportive care',
+				orderIndex: 2,
+				ownership: 'owned',
+				bodyJson: doc(linked),
+			},
+		])
+	})
+
+	it('publishes while the section and its block are there, wherever the section is numbered', async () => {
+		// Renumbered: the link finds its section by its key.
+		await db(env.DB)
+			.update(schema.sections)
+			.set({ address: '1.1' })
+			.where(eq(schema.sections.id, T1))
+		const gate = await lc.publishReadiness(lifecycle(), DOC_ID, `owner@${ORG}`)
+		expect(gate.items.find((i) => i.key === 'links')).toBeUndefined()
+	})
+
+	it('holds publishing back when the block it lands on is gone', async () => {
+		await db(env.DB)
+			.update(schema.sections)
+			.set({ bodyJson: doc(p('blk_who', text('The WHO defines …'))) })
+			.where(eq(schema.sections.id, T1))
+		const gate = await lc.publishReadiness(lifecycle(), DOC_ID, `owner@${ORG}`)
+		expect(gate.items.find((i) => i.key === 'links')).toMatchObject({
+			level: 'block',
+			sections: ['2'],
+		})
+		expect(gate.blocked).toBe(true)
+	})
+})

@@ -24,6 +24,7 @@ import type { SectionNote } from '#/content/notes.ts'
 import { ReferenceList } from '#/content/references.tsx'
 import { RenderedBody } from '#/content/render.tsx'
 import type { JsonNode } from '#/content/schema.ts'
+import { linkedBlocks, type PrincipleAddresses } from '#/content/typed-links.ts'
 import { numberLabel } from '#/lib/labels.ts'
 import { holdsReferences } from '#/template/references-part.ts'
 import { ReadingFrame } from './ReadingFrame.tsx'
@@ -56,6 +57,8 @@ export interface ReadingModel {
 	citationStyle?: 'numbered' | 'author-date'
 	/** The Principles' population panels (P-4), by the note each stands in place of. */
 	panels?: Record<string, PopulationConsideration[]>
+	/** The Principles' sections by key (P-5): where a link to a Principle goes now. */
+	principles?: PrincipleAddresses | null
 }
 
 /** How many ancestors a section has, by its parent's address. */
@@ -115,6 +118,10 @@ export function ReadingDocument(props: {
 			sections: sectionLabels(props.document.sections),
 			pathway: props.pathway ?? null,
 			...(props.document.panels ? { panels: props.document.panels } : {}),
+			// Typed links (P-5): a Principle's section where the Principles have it; a block a
+			// cross-reference lands on draws its anchor.
+			principles: props.document.principles ?? null,
+			anchors: linkedBlocks(props.document.sections.map((s) => s.body)),
 		}),
 	)
 	// The References list prints under the template's own References heading; a document

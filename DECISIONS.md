@@ -956,6 +956,26 @@ PDFs. Where a decision below changes an earlier one, the earlier entry says so.
     part is found by its stable key (template/references-part.ts, tested against the seeds), the
     list prints under it, and the page adds a heading of its own only for a document without the
     part. An author–date Word export does the same; a numbered one's endnotes are Word's own.
+  - TYPED LINKS (P-5; within 64, 125). A link to a section of the Principles carries that
+    section's stable key beside the address it was written with; a cross-reference within a
+    document carries its section's key and may name a block of it; a See also or Find out more
+    entry carries either. Every rendering (the page, its PDF, the API's HTML and Markdown, Word)
+    finds the target by key as it stands, so a Principle retitled in a new revision (T-4) or a
+    section renumbered keeps every link to it; without the key a link goes where it was
+    written. Publishing is held back while a typed link names a section or block no longer
+    there, or a Principle's section the Principles no longer have. The seed's resolver and
+    the Link tool write keys; links written before keep working as written.
+  - "X – IN P (PRINCIPLE)" IN A POPULATION PATHWAY'S OWN WORDS IS ITS OWN CONSIDERATIONS (P-5).
+    The older-people redraft's See also entries "Elder abuse – in Equity (Principle)", "Ageism",
+    "Geriatric domains – in Supportive care", "The 4Ms – in Person-centred care",
+    "Age-inclusive language in Communication" name topics its own considerations for those
+    Principles treat (under run-in headings of those words) and the Principles never do. Such
+    an entry goes to the pathway's own section for the Principle (P-4's registry), at the block
+    whose words are the topic, where its own words there treat the topic; otherwise (the
+    template's own "Safety netting: in Safe and quality care", which its own section does not
+    treat) to the Principle's section. Matched by words, never by formatting; each outcome is
+    in the resolution list. A pathway's own See also entry inside a shared section is an insert
+    in the core box (163), as before.
 
 ## How the owner wants the work done
 

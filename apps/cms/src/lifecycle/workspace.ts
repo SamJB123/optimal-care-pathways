@@ -52,7 +52,11 @@ export interface EditorControl {
 	/** Insert template content at the caret (the '/' menu, the Cite tool). */
 	insert(nodes: JsonNode[]): void
 	/** Apply a link, or a typed cross-reference, to the selection. */
-	link(target: { href: string } | { address: string } | null): void
+	/** `key`: the target section's stable key, which the link follows (P-5): a Principle's
+	 *  with `href`, this document's with `address`. */
+	link(
+		target: { href: string; key?: string | null } | { address: string; key?: string | null } | null,
+	): void
 	/** Whether the caret sits in a check list, and flip that list's point-of-care flag. */
 	inCheckList(): boolean
 	checkListPointOfCare(): boolean

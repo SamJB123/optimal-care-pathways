@@ -77,6 +77,7 @@ function PreviewPage() {
 							releaseNotes: null,
 							sections: draft().sections,
 							references: draft().references,
+							principles: draft().principles,
 						}}
 						draft
 						aside={

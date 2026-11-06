@@ -93,7 +93,9 @@ export function LinkPopover(props: {
 			)
 	})
 
-	const apply = (target: { href: string } | { address: string }) => {
+	const apply = (
+		target: { href: string; key?: string | null } | { address: string; key?: string | null },
+	) => {
 		const control = props.control
 		props.close()
 		control?.link(target)
@@ -136,7 +138,8 @@ export function LinkPopover(props: {
 		title: string | null
 	}) => {
 		if (selected !== '') {
-			apply({ address: s.address })
+			// Typed by the section's key: the link follows it wherever it is numbered (P-5).
+			apply({ address: s.address, key: s.key ?? null })
 			return
 		}
 		const control = props.control
@@ -270,7 +273,11 @@ export function LinkPopover(props: {
 														disabled={selected === ''}
 														current={existing?.href === `${publishedHref(p().slug)}#${s.address}`}
 														onPick={() =>
-															apply({ href: `${publishedHref(p().slug)}#${s.address}` })
+															// Typed by the Principle's key (P-5).
+															apply({
+																href: `${publishedHref(p().slug)}#${s.address}`,
+																key: s.key,
+															})
 														}
 													/>
 												</li>

@@ -34,6 +34,7 @@ const mapped: MappedTemplate[] = TEMPLATES.map((template) =>
 
 const RULE_LABELS: Record<HyperlinkRule, string> = {
 	principle: 'A Principle → its section of the Principles',
+	own: "A topic in a Principle, in a population pathway's own words → its own considerations",
 	document: 'The Principles document → its published page',
 	pathway: 'A named pathway → its published page',
 	step: 'A step → cross-reference to that step',

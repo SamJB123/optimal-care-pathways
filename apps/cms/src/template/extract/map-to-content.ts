@@ -49,6 +49,8 @@ import {
 	type HyperlinkTargets,
 	hasHyperlinkNote,
 	resolveHyperlinks,
+	type ShowingDocument,
+	type TargetSection,
 } from './hyperlinks.ts'
 import { LEFTOVERS, type Leftovers, NO_LEFTOVERS } from './leftovers.ts'
 import type {
@@ -792,6 +794,27 @@ function sourceAttr(ids: readonly (string | undefined)[]): { source?: string } {
 }
 
 const IDENTIFIED = new Set<string>(BLOCK_NODE_NAMES)
+
+/** A body's textblocks with the ids they were minted and their words, and whether each is
+ *  its drafters' own: what a link to a topic in the section lands on (P-5). */
+function textblocksOf(
+	body: JsonNode,
+	own: (node: JsonNode) => boolean,
+): NonNullable<TargetSection['blocks']> {
+	const out: { id: string; words: string; own: boolean }[] = []
+	const words = (node: JsonNode): string =>
+		node.type === 'text' ? (node.text ?? '') : (node.content ?? []).map(words).join('')
+	const visit = (node: JsonNode) => {
+		const id = node.attrs?.blockId
+		if (typeof id === 'string' && (node.content ?? []).some((c) => c.type === 'text')) {
+			out.push({ id, words: words(node), own: own(node) })
+			return
+		}
+		for (const child of node.content ?? []) visit(child)
+	}
+	visit(body)
+	return out
+}
 
 /**
  * Every block of a seeded body its identity (F-1, decision 175): an opaque id, the same on
@@ -2609,14 +2632,15 @@ export function mapTemplate(input: MapInput): MappedTemplate {
 	// it came from (the heading's Word id) is its `source`, by which a later issue's
 	// sections are matched to these (T-3).
 	const keyOf = (p: Placed) => id('key', `core:${template.kind}:${at(p.address)}`)
-	// A step's cross-reference is checked against this document's own sections.
-	const showing = {
-		kind: template.kind,
-		sections: placed.map((p) => ({
-			address: at(p.address),
-			title: titleOf(p.section.headingText, p.section.number),
-			key: keyOf(p),
-		})),
+	/** Every block's identity (F-1): opaque, from the section's key and its place. */
+	const mintOf = (key: string) => (place: number) =>
+		`blk_${id('block', `${key}:${place}`).replace(/[^A-Za-z0-9]/g, '')}`
+	/** In a pathway's Word file, whether a textblock's words are its drafters' own: its Word
+	 *  paragraph's words are not the template's. */
+	const draftersOwn = (n: JsonNode): boolean => {
+		if (!templateWords) return false
+		const paraId = String(n.attrs?.source ?? '').split(' ')[0] ?? ''
+		return paraId === '' || templateWords.get(paraId) !== ownWords.get(paraId)
 	}
 	const hyperlinks: MappedTemplate['hyperlinks'] = []
 
@@ -2681,11 +2705,8 @@ export function mapTemplate(input: MapInput): MappedTemplate {
 				pointOfCare: true,
 			}
 		: null
-	const sections: SectionRow[] = placed.map((p) => {
-		// Only the contents page itself: a real section printed after it at a lower level
-		// (the population template's Preface) nests under it in Word's outline but is not
-		// apparatus.
-		const apparatus = APPARATUS.test(p.address)
+	/** A section's body as the Word file gives it, before its links resolve. */
+	const mappedBodyOf = (p: Placed): JsonNode => {
 		// The contents page is a derived view of the section tree, never content; a
 		// template-declared derived section keeps its prose and boxes but its printed table
 		// (the snapshot schematic) or figure (the steps schematic) is replaced by the node
@@ -2725,11 +2746,32 @@ export function mapTemplate(input: MapInput): MappedTemplate {
 							{ type: derived.node },
 						]
 					: blockNodes(p.section.blocks, sg)
+		return { type: 'doc', content: body.length > 0 ? body : [{ type: 'paragraph' }] }
+	}
+	// Every body mapped once, before any link resolves: a link may land on a block of another
+	// section (P-5). The grammar's noted resources are these very nodes.
+	const mappedBodies = new Map(placed.map((p) => [p, mappedBodyOf(p)] as const))
+	// A cross-reference is checked against this document's own sections; a topic's link finds
+	// its block among a section's textblocks, by the ids they will be given.
+	const showing: ShowingDocument = {
+		kind: template.kind,
+		sections: placed.map((p) => {
+			const mapped = mappedBodies.get(p)
+			return {
+				address: at(p.address),
+				title: titleOf(p.section.headingText, p.section.number),
+				key: keyOf(p),
+				blocks: mapped ? textblocksOf(mintBlockIds(mapped, mintOf(keyOf(p))), draftersOwn) : [],
+			}
+		}),
+	}
+	const sections: SectionRow[] = placed.map((p) => {
+		// Only the contents page itself: a real section printed after it at a lower level
+		// (the population template's Preface) nests under it in Word's outline but is not
+		// apparatus.
+		const apparatus = APPARATUS.test(p.address)
 		const number = p.section.number
-		const mapped: JsonNode = {
-			type: 'doc',
-			content: body.length > 0 ? body : [{ type: 'paragraph' }],
-		}
+		const mapped = mappedBodies.get(p) ?? { type: 'doc', content: [{ type: 'paragraph' }] }
 		let bodyJson = mapped
 		if (input.hyperlinks) {
 			const resolved = resolveHyperlinks(
@@ -2737,12 +2779,8 @@ export function mapTemplate(input: MapInput): MappedTemplate {
 				showing,
 				input.hyperlinks,
 				(n) => g.notedResources.has(n),
-				(n) => {
-					if (!templateWords) return false
-					// A textblock's own Word paragraph: its words the template's, or its drafters'.
-					const paraId = String(n.attrs?.source ?? '').split(' ')[0] ?? ''
-					return paraId === '' || templateWords.get(paraId) !== ownWords.get(paraId)
-				},
+				// A textblock's own Word paragraph: its words the template's, or its drafters'.
+				draftersOwn,
 			)
 			bodyJson = resolved.body
 			for (const found of resolved.found)
@@ -2753,12 +2791,10 @@ export function mapTemplate(input: MapInput): MappedTemplate {
 					title: titleOf(p.section.headingText, number),
 				})
 		}
-		// Every block its identity (F-1): opaque, from the section's key and its place.
+		// Every block its identity (F-1): opaque, from the section's key and its place; the
+		// same ids the showing document gave its textblocks (a link changes no block).
 		const key = keyOf(p)
-		bodyJson = mintBlockIds(
-			bodyJson,
-			(place) => `blk_${id('block', `${key}:${place}`).replace(/[^A-Za-z0-9]/g, '')}`,
-		)
+		bodyJson = mintBlockIds(bodyJson, mintOf(key))
 		// The instructions leave the body for the section's notes, anchored to the blocks
 		// just named (decision 177).
 		const extracted = extractNotes(

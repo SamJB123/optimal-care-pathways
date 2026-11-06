@@ -27,6 +27,7 @@ import { schema } from '#/db/index.ts'
 import { PRINCIPLE_PANELS } from '#/template/principle-panels.ts'
 import { composeReading } from './compose.ts'
 import { readingOf } from './compose-read.ts'
+import { principleAddresses } from './principle-addresses.ts'
 import { populationPanels } from './principle-panels.ts'
 import {
 	type ApiContext,
@@ -499,7 +500,10 @@ export const getQuickReferenceGuide = define({
 		}
 		// A check list on its own is rendered as a one-node document, numbered as the
 		// document numbers its citations.
-		const derived = derivedFor(guide.all)
+		const derived: DerivedView = {
+			...derivedFor(guide.all),
+			principles: await principleAddresses(ctx.d),
+		}
 		const listIn = (list: JsonNode) => {
 			const node: JsonNode = { type: 'doc', content: [list] }
 			return form === 'json'
@@ -650,6 +654,7 @@ export const getComposed = define({
 		const derived: DerivedView = {
 			...derivedFor(cAll),
 			referenceNumbers: citationNumbers(bodies.map((b) => citedBody([], b.bodyJson))),
+			principles: await principleAddresses(ctx.d),
 		}
 		const frozen = new Map<string, FrozenSection>()
 		for (const s of cAll) frozen.set(`${c.slug} ${s.address}`, s)

@@ -9,6 +9,7 @@
 
 import { createServerFn } from '@tanstack/solid-start'
 import { z } from 'zod'
+import { principleAddresses } from '#/api/principle-addresses.ts'
 import { referencesFor } from '#/api/published.ts'
 import { documentName } from '#/lib/labels.ts'
 import { requireUser } from './env.ts'
@@ -62,5 +63,7 @@ export const draftReading = createServerFn({ method: 'GET' })
 				lc.d,
 				sections.map((s) => ({ titleCitations: s.row.titleCitations, bodyJson: s.publishable })),
 			),
+			// A link to a Principle goes where the Principles have it now (P-5).
+			principles: await principleAddresses(lc.d),
 		}
 	})

@@ -45,6 +45,7 @@ import {
 	type JsonMark,
 	type JsonNode,
 } from './schema.ts'
+import { linkHref, sectionLinkTarget } from './typed-links.ts'
 // The body's own styles travel with the renderer: a page that renders a body (the
 // review page, the hub) gets them without mounting an editor. The list sheet is the
 // one the editor uses (prosekit's, which draws the bullet itself), never the flat-list
@@ -156,13 +157,19 @@ function PopulationPanel(props: { entries: PopulationConsideration[] }) {
 
 function Blocks(props: { nodes: JsonNode[] }) {
 	const notes = useContext(NotesContext)
+	const derived = useContext(DerivedContext)
 	return (
 		<For each={props.nodes}>
 			{(node, i) => {
 				const id = typeof node.attrs?.blockId === 'string' ? node.attrs.blockId : null
 				const here = id ? notes.get(id) : undefined
+				// A block a cross-reference lands on (P-5) draws its anchor.
+				const anchored = () => id !== null && (derived().anchors?.includes(id) ?? false)
 				return (
 					<>
+						<Show when={anchored()}>
+							<span id={id ?? undefined} class="ocp-block-anchor" />
+						</Show>
 						<Show when={here}>{(h) => <NoteBlocks notes={[...h().before, ...h().in]} />}</Show>
 						<Block node={node} next={props.nodes[i() + 1]} />
 						<Show when={here}>{(h) => <NoteBlocks notes={h().after} />}</Show>
@@ -565,7 +572,8 @@ function Marked(props: {
 					</Match>
 					<Match when={m().type === 'link'}>
 						<a
-							href={hrefOf(str(m().attrs?.href))}
+							// A Principle's section by its key as the Principles stand (P-5).
+							href={hrefOf(linkHref(m(), derived().principles))}
 							target={str(m().attrs?.target) || undefined}
 							rel={str(m().attrs?.rel) || undefined}
 							// Words that are the address itself, or words whose address the same run
@@ -598,10 +606,11 @@ function Marked(props: {
 						<span data-ocp="instruction">{inner()}</span>
 					</Match>
 					<Match when={m().type === 'sectionLink'}>
+						{/* Its section by key as the document stands, at its block (P-5). */}
 						<a
 							data-ocp="section"
-							data-address={str(m().attrs?.address)}
-							href={`#${str(m().attrs?.address)}`}
+							data-address={sectionLinkTarget(m(), derived().sections).address}
+							href={sectionLinkTarget(m(), derived().sections).href}
 						>
 							{inner()}
 						</a>

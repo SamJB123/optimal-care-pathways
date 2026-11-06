@@ -109,7 +109,7 @@ export function keepVariant(view: EditorView, getPos: () => number | undefined):
 	if (pos === undefined) return
 	const variant = view.state.doc.nodeAt(pos)
 	const $pos = view.state.doc.resolve(pos)
-	if (!variant || variant.type.name !== 'variant' || $pos.parent.type.name !== 'variants') return
+	if (variant?.type.name !== 'variant' || $pos.parent.type.name !== 'variants') return
 	if ($pos.parent.attrs.layer === 'core') {
 		const tr = view.state.tr.setMeta(LAYERING_META, true)
 		const start = $pos.start()

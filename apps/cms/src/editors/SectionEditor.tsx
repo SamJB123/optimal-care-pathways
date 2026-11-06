@@ -503,10 +503,22 @@ export default function SectionEditor(props: {
 			let tr = state.tr
 			if (linkMark) tr = tr.removeMark(from, to, linkMark)
 			if (sectionLink) tr = tr.removeMark(from, to, sectionLink)
+			// Typed by the target section's key where it has one (P-5).
 			if (target && 'href' in target && linkMark)
-				tr = tr.addMark(from, to, linkMark.create({ href: target.href }))
+				tr = tr.addMark(
+					from,
+					to,
+					linkMark.create({ href: target.href, ...(target.key ? { key: target.key } : {}) }),
+				)
 			if (target && 'address' in target && sectionLink)
-				tr = tr.addMark(from, to, sectionLink.create({ address: target.address }))
+				tr = tr.addMark(
+					from,
+					to,
+					sectionLink.create({
+						address: target.address,
+						...(target.key ? { key: target.key } : {}),
+					}),
+				)
 			editor.view.dispatch(tr)
 			editor.focus()
 		},

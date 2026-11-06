@@ -47,6 +47,7 @@ import {
 	type GuidanceAttrs,
 	type ResourceAttrs,
 } from './schema.ts'
+import { resourceHref } from './typed-links.ts'
 
 /** What a rendered body needs beyond its own JSON (decisions 15, 50); the page provides
  *  it, the blocks read it. An accessor, so a page whose derived view moves (a fold that
@@ -295,8 +296,11 @@ export function ResourceListBlock(props: BlockProps<Record<string, never>>) {
 	)
 }
 
-/** An entry's title: its link, or its words where it has no address yet. */
+/** An entry's title: its link, or its words where it has no address yet. A typed entry
+ *  (P-5) goes to its section by key as this document or the Principles stand. */
 function ResourceTitle(props: { attrs: ResourceAttrs }) {
+	const derived = useContext(DerivedContext)
+	const href = () => resourceHref({ ...props.attrs }, derived())
 	return (
 		<Show
 			when={props.attrs.url !== ''}
@@ -329,7 +333,7 @@ function ResourceTitle(props: { attrs: ResourceAttrs }) {
 				data-ocp="resource"
 				data-title={props.attrs.title}
 				data-url={props.attrs.url}
-				href={props.attrs.url}
+				href={href()}
 				target={props.attrs.url.startsWith('#') ? undefined : '_blank'}
 				rel={props.attrs.url.startsWith('#') ? undefined : 'noreferrer'}
 			>

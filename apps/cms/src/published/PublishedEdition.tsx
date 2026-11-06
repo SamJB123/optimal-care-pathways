@@ -12,6 +12,7 @@ import type { NumberedReference } from '#/api/published.ts'
 import type { PopulationConsideration } from '#/content/derived.ts'
 import type { SectionNote } from '#/content/notes.ts'
 import type { JsonNode } from '#/content/schema.ts'
+import type { PrincipleAddresses } from '#/content/typed-links.ts'
 import { imprintDate } from '#/lib/labels.ts'
 import {
 	composedLink,
@@ -63,6 +64,8 @@ export interface PublishedEditionData {
 	readWith?: { slug: string; title: string }[]
 	/** For the Principles: each principle's population panel, by its note (P-4). */
 	panels?: Record<string, PopulationConsideration[]>
+	/** The Principles' sections by key (P-5): where a link to a Principle goes now. */
+	principles?: PrincipleAddresses | null
 }
 
 /** What a document is, in the words its readers use. */
@@ -106,6 +109,7 @@ export function PublishedEdition(props: {
 				references: props.data.references,
 				citationStyle: props.data.citationStyle ?? 'numbered',
 				...(props.data.panels ? { panels: props.data.panels } : {}),
+				principles: props.data.principles ?? null,
 			}}
 			links={
 				<>

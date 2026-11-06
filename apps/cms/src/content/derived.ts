@@ -9,6 +9,7 @@
 import type { BlockTarget } from './block-refs.ts'
 import type { SectionNote } from './notes.ts'
 import { citationAsSet, type JsonNode } from './schema.ts'
+import type { PrincipleAddresses } from './typed-links.ts'
 
 export interface TimeframeRow {
 	stepNumber: number | null
@@ -94,6 +95,11 @@ export interface DerivedView {
 	/** The Principles' population panels (P-4), by the note each stands in place of: every
 	 *  published population pathway's considerations for that principle. */
 	panels?: Record<string, PopulationConsideration[]>
+	/** The Principles' sections by key (P-5): where a link to a Principle goes as they stand
+	 *  now; without it, a link goes where it was written to. */
+	principles?: PrincipleAddresses | null
+	/** The blocks a cross-reference lands on (P-5), by id: each draws an anchor. */
+	anchors?: readonly string[]
 }
 
 /** One population pathway's considerations for a principle, as its panel lists them (P-4). */

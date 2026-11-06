@@ -11,6 +11,7 @@
 import type { DerivedView } from './derived.ts'
 import { authorDateOf, inlineText, sectionRefAttrs, sectionRefText } from './derived.ts'
 import { citationAsSet, type JsonMark, type JsonNode } from './schema.ts'
+import { linkHref, resourceHref, sectionLinkTarget } from './typed-links.ts'
 
 const escapeMd = (text: string): string => text.replace(/([\\`*_[\]<>])/g, '\\$1')
 
@@ -19,7 +20,7 @@ function inline(nodes: JsonNode[], derived: DerivedView): string {
 	for (const [i, node] of nodes.entries()) {
 		switch (node.type) {
 			case 'text':
-				out += marked(escapeMd(node.text ?? ''), node.marks ?? [])
+				out += marked(escapeMd(node.text ?? ''), node.marks ?? [], derived)
 				break
 			case 'hardBreak':
 				out += '  \n'
@@ -66,7 +67,7 @@ function inline(nodes: JsonNode[], derived: DerivedView): string {
 
 const str = (value: unknown): string => (typeof value === 'string' ? value : '')
 
-function marked(text: string, marks: JsonMark[]): string {
+function marked(text: string, marks: JsonMark[], derived: DerivedView): string {
 	if (text.trim() === '') return text
 	let out = text
 	for (const mark of [...marks].reverse()) {
@@ -86,11 +87,13 @@ function marked(text: string, marks: JsonMark[]): string {
 			case 'subscript':
 				out = `~${out}~`
 				break
+			// Typed links (P-5): a Principle's section, and a section of the document, by key
+			// as they stand. The API addresses sections, so a cross-reference names its section.
 			case 'link':
-				out = `[${out}](${str(mark.attrs?.href)})`
+				out = `[${out}](${linkHref(mark, derived.principles)})`
 				break
 			case 'sectionLink':
-				out = `[${out}](#${str(mark.attrs?.address)})`
+				out = `[${out}](#${sectionLinkTarget(mark, derived.sections).address})`
 				break
 			case 'pathwayLink':
 				out = `[${out}](${str(mark.attrs?.href)})`
@@ -162,7 +165,8 @@ function block(node: JsonNode, derived: DerivedView): string {
 
 function resource_(node: JsonNode, derived: DerivedView): string {
 	const title = str(node.attrs?.title)
-	const url = str(node.attrs?.url)
+	// A typed entry (P-5) goes to its section by key as it stands.
+	const url = resourceHref(node.attrs, derived)
 	const head = url ? `[${escapeMd(title)}](${url})` : `**${escapeMd(title)}**`
 	const description = blocks(node.content ?? [], derived)
 		.replace(/\n+/g, ' ')

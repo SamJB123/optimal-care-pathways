@@ -10,6 +10,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { type JsonMark, type JsonNode, parseBody } from '#/content/schema.ts'
 import { LEGACY_PATHWAYS } from '#/legacy/catalogue.ts'
+import { PRINCIPLE_PANELS } from '../principle-panels.ts'
 import { TEMPLATE_ISSUE, TEMPLATES, templateByKey } from '../templates.ts'
 import {
 	type HyperlinkTargets,
@@ -280,6 +281,139 @@ const text = (value: string, marks?: JsonNode['marks']): JsonNode =>
 	marks ? { type: 'text', text: value, marks } : { type: 'text', text: value }
 const doc = (...content: JsonNode[]): JsonNode => ({ type: 'doc', content })
 const paragraph = (...content: JsonNode[]): JsonNode => ({ type: 'paragraph', content })
+
+describe('typed targets (P-5)', () => {
+	const equity = PRINCIPLE_PANELS.find((p) => p.principle === 'Equity')
+	const quality = PRINCIPLE_PANELS.find((p) => p.principle === 'Safe and quality care')
+	const personCentred = PRINCIPLE_PANELS.find((p) => p.principle === 'Person-centred care')
+	if (!equity || !quality || !personCentred) throw new Error('registry')
+	const keyed: HyperlinkTargets = {
+		...targets,
+		principles: {
+			slug: 'principles',
+			sections: [
+				{ address: 'equity', title: 'Equity', key: 'P-EQUITY' },
+				{ address: 'safe-and-quality-care', title: 'Safe and quality care', key: 'P-SQC' },
+				{ address: 'person-centred-care', title: 'Person-centred care', key: 'P-PCC' },
+			],
+		},
+	}
+	// A population pathway's own considerations for three principles, as its Word file has
+	// them: its drafters' words, a topic's heading paragraph among them.
+	const population: ShowingDocument = {
+		kind: 'population',
+		sections: [
+			{
+				address: 'considerations/equity',
+				title: 'Equity',
+				key: equity.population,
+				blocks: [
+					{ id: 'blk_ageism', words: 'Ageism', own: true },
+					{ id: 'blk_elder', words: 'Elder abuse', own: true },
+					{ id: 'blk_who', words: 'The WHO defines elder abuse as …', own: true },
+				],
+			},
+			{
+				address: 'considerations/person-centred-care',
+				title: 'Person-centred care',
+				key: personCentred.population,
+				blocks: [
+					{ id: 'blk_af', words: 'Age-friendly care can be summarised as the 4Ms.', own: true },
+				],
+			},
+			{
+				address: 'considerations/safe-and-quality-care',
+				title: 'Safe and quality care',
+				key: quality.population,
+				blocks: [{ id: 'blk_pd', words: 'Professional development', own: true }],
+			},
+		],
+	}
+	const typed = (before: string) => {
+		const r = resolveWords(before, population, keyed, true)
+		if (r.outcome !== 'resolved') throw new Error(`left: ${r.reason}`)
+		return r
+	}
+
+	it('a Principle carries its section’s key, which the link follows', () => {
+		expect(resolveWords('Equity (Principle)', cancer, keyed)).toMatchObject({
+			rule: 'principle',
+			target: { kind: 'link', href: '/p/principles#equity', key: 'P-EQUITY' },
+		})
+	})
+
+	it('a topic in a Principle, in a population pathway’s own words, lands on its own considerations', () => {
+		expect(typed('Elder abuse – in Equity (Principle)')).toMatchObject({
+			rule: 'own',
+			words: 'Elder abuse – in Equity (Principle)',
+			target: {
+				kind: 'section',
+				address: 'considerations/equity',
+				key: equity.population,
+				block: 'blk_elder',
+			},
+		})
+		// Any dash, or none, between the topic and "in".
+		expect(typed('Ageism -- in Equity (Principle)').target).toMatchObject({ block: 'blk_ageism' })
+		// A topic its section treats without a heading of its own: the section.
+		expect(typed('The 4Ms – in Person-centred care (Principle)').target).toMatchObject({
+			kind: 'section',
+			key: personCentred.population,
+			block: null,
+		})
+	})
+
+	it('a topic its own section does not treat, and the template’s own words, go to the Principle', () => {
+		expect(typed('Safety netting: in Safe and quality care (Principle)')).toMatchObject({
+			rule: 'principle',
+			target: { kind: 'link', key: 'P-SQC' },
+		})
+		expect(resolveWords('Elder abuse – in Equity (Principle)', population, keyed)).toMatchObject({
+			rule: 'principle',
+			target: { kind: 'link', key: 'P-EQUITY' },
+		})
+	})
+
+	it('writes the key and block on the words, and on a See also entry', () => {
+		const body: JsonNode = {
+			type: 'doc',
+			content: [
+				{
+					type: 'paragraph',
+					content: [
+						{ type: 'text', text: 'Elder abuse – in Equity (Principle) <hyperlink to be added>' },
+					],
+				},
+				{
+					type: 'resourceList',
+					content: [
+						{ type: 'resource', attrs: { title: 'Ageism – in Equity (Principle)', url: '' } },
+					],
+				},
+			],
+		}
+		const { body: out } = resolveHyperlinks(
+			body,
+			population,
+			keyed,
+			(n) => n.type === 'resource',
+			() => true,
+		)
+		const [paragraph, list] = out.content ?? []
+		expect(paragraph?.content?.[0]?.marks).toEqual([
+			{
+				type: 'sectionLink',
+				attrs: { address: 'considerations/equity', key: equity.population, block: 'blk_elder' },
+			},
+		])
+		expect(list?.content?.[0]?.attrs).toMatchObject({
+			url: '#blk_ageism',
+			key: equity.population,
+			block: 'blk_ageism',
+		})
+		expect(() => parseBody(out)).not.toThrow()
+	})
+})
 
 describe('rewriting a body', () => {
 	it('marks the words and cuts the note, keeping the sentence around it', () => {

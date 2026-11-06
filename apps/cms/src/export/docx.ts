@@ -59,6 +59,7 @@ import {
 	type JsonMark,
 	type JsonNode,
 } from '#/content/schema.ts'
+import { linkHref, resourceHref, sectionLinkTarget } from '#/content/typed-links.ts'
 import { imprintDate, numberLabel } from '#/lib/labels.ts'
 import { holdsReferences } from '#/template/references-part.ts'
 import { metafileOf } from '#/template/templates.ts'
@@ -781,10 +782,14 @@ class Writer {
 					const linkMark = marks.find(
 						(m) => m.type === 'link' || m.type === 'pathwayLink' || m.type === 'sectionLink',
 					)
+					// Typed links (P-5): a section of this document by key, at its heading's
+					// bookmark; a Principle's section by key as the Principles stand.
 					const href =
 						linkMark?.type === 'sectionLink'
-							? `#${str(linkMark.attrs?.address)}`
-							: str(linkMark?.attrs?.href)
+							? `#${sectionLinkTarget(linkMark, this.input.derived.sections).address}`
+							: linkMark?.type === 'link'
+								? linkHref(linkMark, this.input.derived.principles)
+								: str(linkMark?.attrs?.href)
 					const target = linkMark ? this.target(href) : null
 					for (const piece of words(i, node.text ?? ''))
 						push(
@@ -1716,7 +1721,15 @@ class Writer {
 	 *  title) and is written back into it. */
 	private resource(node: JsonNode, ctx: Ctx): Unit[] {
 		const title = str(node.attrs?.title)
-		const url = node.attrs?.urlSlot === true ? '' : str(node.attrs?.url)
+		// A typed entry (P-5) goes to its section by key as it stands: in Word, a section of
+		// this document at its heading's bookmark (Word marks no block).
+		const ownKey = str(node.attrs?.url).startsWith('#') ? str(node.attrs?.key) : ''
+		const url =
+			node.attrs?.urlSlot === true
+				? ''
+				: ownKey
+					? `#${this.input.derived.sections.byKey[ownKey] ?? str(node.attrs?.url).slice(1)}`
+					: resourceHref(node.attrs, this.input.derived)
 		// What Word set after the title, as written (decision 187); an entry read before it was
 		// kept, a space before its words.
 		const [first, ...rest] = node.content ?? []

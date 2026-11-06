@@ -51,13 +51,15 @@
  *   placeholder (mark)          the template's editable slots ("[cancer type]")
  *   instruction (mark)          a developer instruction INSIDE a core sentence ("<for
  *                               prostate cancer OCP only add: …>"), never published
- *   sectionLink (mark)          a typed cross-reference to another section, by address
+ *   sectionLink (mark)          a typed cross-reference to another section, by its key
+ *                               (and address as written), or to a block in it (P-5)
  *   sectionRef (inline atom)    a cross-reference that prints its target's number (and
  *                               title): the section is found by its key, so its number
  *                               is derived at render and follows any renumbering
  */
 
 import {
+	defineMarkAttr,
 	defineMarkSpec,
 	defineNodeAttr,
 	defineNodeSpec,
@@ -152,6 +154,11 @@ export interface ResourceAttrs {
 	/** What Word set between the title and its words (": ", " – ", " "), or after a title
 	 *  alone ("."), exactly as written (decision 187): printed after the title. */
 	afterTitle?: string
+	/** A typed entry (P-5): the stable key of the section its url names — of this document
+	 *  where the url is `#…`, else of the Principles — which it follows wherever it is. */
+	key?: string | null
+	/** A block of this document's section the entry lands on (P-5), by its id. */
+	block?: string | null
 }
 
 export interface PathwayLinkAttrs {
@@ -205,7 +212,15 @@ export interface FootnoteAttrs {
 }
 
 export interface SectionLinkAttrs {
+	/** The section's address as the link was written: what it goes to where the key finds
+	 *  nothing (a body read without the document's sections). */
 	address: string
+	/** The section's stable key (P-5): the link follows the section wherever it is numbered. */
+	key?: string | null
+	/** A block of that section the link lands on (P-5), by its id: "Elder abuse – in Equity
+	 *  (Principle)" in a population pathway goes to its own Equity considerations' "Elder
+	 *  abuse". */
+	block?: string | null
 }
 
 /** What a `sectionRef` prints: the number alone ("listed in section 6.5") or the number
@@ -397,6 +412,8 @@ const defineResource = () =>
 			url: { default: '', validate: 'string' },
 			urlSlot: { default: false, validate: 'boolean' },
 			afterTitle: { default: '', validate: 'string' },
+			key: { default: null, validate: 'string|null' },
+			block: { default: null, validate: 'string|null' },
 		},
 		parseDOM: [
 			{
@@ -406,6 +423,8 @@ const defineResource = () =>
 					url: attr(element, 'data-url'),
 					urlSlot: element.hasAttribute('data-url-slot'),
 					afterTitle: attr(element, 'data-after-title'),
+					key: element.getAttribute('data-key'),
+					block: element.getAttribute('data-block'),
 				}),
 			},
 		],
@@ -421,6 +440,8 @@ const defineResource = () =>
 					'data-url': url,
 					...(node.attrs.urlSlot === true ? { 'data-url-slot': '' } : {}),
 					...(after ? { 'data-after-title': after } : {}),
+					...(node.attrs.key ? { 'data-key': String(node.attrs.key) } : {}),
+					...(node.attrs.block ? { 'data-block': String(node.attrs.block) } : {}),
 				},
 				url === ''
 					? ['span', { class: 'ocp-resource-title' }, title]
@@ -862,12 +883,20 @@ const definePathwayLink = () =>
 const defineSectionLink = () =>
 	defineMarkSpec<'sectionLink', SectionLinkAttrs>({
 		name: 'sectionLink',
-		attrs: { address: { validate: 'string' } },
+		attrs: {
+			address: { validate: 'string' },
+			key: { default: null, validate: 'string|null' },
+			block: { default: null, validate: 'string|null' },
+		},
 		inclusive: false,
 		parseDOM: [
 			{
 				tag: 'a[data-ocp="section"]',
-				getAttrs: (element) => ({ address: attr(element, 'data-address') }),
+				getAttrs: (element) => ({
+					address: attr(element, 'data-address'),
+					key: element.getAttribute('data-key'),
+					block: element.getAttribute('data-block'),
+				}),
 			},
 		],
 		toDOM: (mark) => [
@@ -875,10 +904,24 @@ const defineSectionLink = () =>
 			{
 				'data-ocp': 'section',
 				'data-address': String(mark.attrs.address),
-				href: `#${String(mark.attrs.address)}`,
+				...(mark.attrs.key ? { 'data-key': String(mark.attrs.key) } : {}),
+				...(mark.attrs.block ? { 'data-block': String(mark.attrs.block) } : {}),
+				href: `#${String(mark.attrs.block ?? mark.attrs.address)}`,
 			},
 			0,
 		],
+	})
+
+/** A link to a section of another document, the Principles', carries that section's stable
+ *  key beside the address it was written with (P-5): every rendering finds the section by
+ *  its key as the Principles stand, so a retitled Principle keeps every link to it. */
+const defineLinkKey = () =>
+	defineMarkAttr<'link', 'key', string | null>({
+		type: 'link',
+		attr: 'key',
+		default: null,
+		toDOM: (value) => (value ? ['data-key', value] : null),
+		parseDOM: (element) => element.getAttribute('data-key'),
 	})
 
 // ---------------------------------------------------------------------------
@@ -1054,6 +1097,7 @@ export function defineContentSchema() {
 		defineSuperscriptSpec(),
 		defineSubscriptSpec(),
 		defineLinkSpec(),
+		defineLinkKey(),
 		defineBox(),
 		defineColumns(),
 		defineColumn(),
