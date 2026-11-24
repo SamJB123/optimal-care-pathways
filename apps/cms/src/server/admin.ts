@@ -8,7 +8,7 @@
 import { createServerFn } from '@tanstack/solid-start'
 import { eq, like } from 'drizzle-orm'
 import { z } from 'zod'
-import { cacheTagFor } from '#/api/published.ts'
+import { cacheTagFor, listPublished } from '#/api/published.ts'
 import { schema } from '#/db/index.ts'
 import { isHexColour } from '#/lib/family.ts'
 import { documentName } from '#/lib/labels.ts'
@@ -17,6 +17,7 @@ import { OCP_NAMESPACE, roles } from '#/lib/roles.ts'
 import * as access from './access.ts'
 import { envOf, requireUser } from './env.ts'
 import { lifecycleOf } from './lifecycle-env.ts'
+import { indexedPublishedVersions } from './search-index.ts'
 
 export interface AdminSnapshot {
 	/** No central organisation owns the core documents yet. */
@@ -27,6 +28,8 @@ export interface AdminSnapshot {
 	central: boolean
 	/** Imported pathways waiting for their organisations. */
 	pending: { slug: string; name: string }[]
+	/** Printed editions the API serves (decision 198) that public search does not hold yet. */
+	unsearched: number
 	/** Every document with its colour, for the colour register. */
 	documents: {
 		id: string
@@ -72,10 +75,15 @@ export const adminSnapshot = createServerFn({ method: 'GET' }).handler(
 					).map((p) => p.documentId)
 				: [],
 		)
+		const indexed = isCentral ? await indexedPublishedVersions(d) : new Set<string>()
+		const unsearched = isCentral
+			? (await listPublished(d)).filter((v) => v.printed && !indexed.has(v.versionId)).length
+			: 0
 		return {
 			setUp: central === null,
 			leadless,
 			central: isCentral,
+			unsearched,
 			pending: isCentral
 				? pending
 						.filter((p) => p.kind === 'pathway')

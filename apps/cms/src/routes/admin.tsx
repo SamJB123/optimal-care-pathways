@@ -125,7 +125,12 @@ function AdminPage() {
 				<section class="ocp-admin-section" aria-labelledby="ocp-admin-deployment">
 					<h2 id="ocp-admin-deployment">This deployment</h2>
 					<Show
-						when={data().admin.setUp || data().admin.leadless || data().admin.pending.length > 0}
+						when={
+							data().admin.setUp ||
+							data().admin.leadless ||
+							data().admin.pending.length > 0 ||
+							data().admin.unsearched > 0
+						}
 						fallback={
 							<p class="ocp-muted">
 								Nothing is waiting: the central organisation owns the core templates and every
@@ -170,6 +175,19 @@ function AdminPage() {
 								</ul>
 								<Button variant="solid" disabled={busy()} onClick={() => void finalise()}>
 									Finalise legacy imports
+								</Button>
+							</div>
+						</Show>
+						<Show when={data().admin.pending.length === 0 && data().admin.unsearched > 0}>
+							<div class="ocp-admin-door">
+								<p>
+									{data().admin.unsearched} printed{' '}
+									{data().admin.unsearched === 1 ? 'edition is' : 'editions are'} served by the API
+									but not found by its search yet. Adding them indexes each edition’s sections;
+									nothing is published or changed.
+								</p>
+								<Button variant="solid" disabled={busy()} onClick={() => void finalise()}>
+									Add printed editions to search
 								</Button>
 							</div>
 						</Show>
