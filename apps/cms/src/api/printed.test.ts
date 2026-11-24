@@ -186,6 +186,31 @@ describe('a printed edition, while the pathway has published none in the templat
 		expect(json.section.content).toMatchObject({ type: 'doc' })
 	})
 
+	it('reads a section alone, or with every section under it', async () => {
+		const alone = await callOperation(getSection, { slug: SLUG, address: 'pathway-note' }, ctx())
+		expect(alone.subsections).toBeUndefined()
+		expect(alone.references).toEqual([])
+		const whole = await callOperation(
+			getSection,
+			{ slug: SLUG, address: 'pathway-note', subsections: 'all' },
+			ctx(),
+		)
+		expect(whole.section.address).toBe('pathway-note')
+		expect(whole.subsections?.map((s) => [s.address, s.parentAddress])).toEqual([
+			['step-1', 'pathway-note'],
+			['step-1/risk-factors', 'step-1'],
+		])
+		expect(whole.subsections?.[0]?.content).toContain(WORD)
+		// The references are the subtree's.
+		expect(whole.references).toMatchObject([{ number: 1, id: REF }])
+		const leaf = await callOperation(
+			getSection,
+			{ slug: SLUG, address: 'appendix-a', subsections: 'all' },
+			ctx(),
+		)
+		expect(leaf.subsections).toEqual([])
+	})
+
 	it('reads part by part: front, a step, back, and the guide', async () => {
 		const addresses = async (part: 'front' | '1' | 'back' | 'guide' | undefined) =>
 			(await callOperation(getDocumentFull, { slug: SLUG, part }, ctx())).sections.map(

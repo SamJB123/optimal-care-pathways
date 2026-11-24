@@ -392,18 +392,35 @@ export const getSection = define({
 	name: 'get_section',
 	summary: 'Get one section',
 	description:
-		'One section of a published document by its address: the body in one form (Markdown unless `format` says html or json), plus the references it cites numbered as the whole document numbers them. Cross-references to other sections are typed links carrying the target address.',
+		'One section of a published document by its address: the body in one form (Markdown unless `format` says html or json), plus the references it cites numbered as the whole document numbers them. The section alone unless `subsections` is "all", which adds every section under it, at any depth, in reading order, with the references they cite too. Cross-references to other sections are typed links carrying the target address.',
 	tags: ['sections'],
-	input: z.object({ slug, address, version, format }),
+	input: z.object({
+		slug,
+		address,
+		version,
+		format,
+		subsections: z
+			.enum(['none', 'all'])
+			.default('none')
+			.describe(
+				'"all" returns every section under this one too, at any depth, in reading order (`subsections`); "none" (the default) returns the section alone',
+			),
+	}),
 	output: z.object({
 		document: documentSummary,
 		format: formatOut,
 		section,
+		subsections: z
+			.array(section)
+			.optional()
+			.describe(
+				'Every section under this one, at any depth, in reading order, each with its `parentAddress`; present when `subsections` is "all"',
+			),
 		references: z.array(reference),
 	}),
 	rest: { method: 'GET', path: '/documents/{slug}/sections/{address+}' },
 	handler: async (
-		{ slug: slugValue, address: addressValue, version: versionNo, format: form },
+		{ slug: slugValue, address: addressValue, version: versionNo, format: form, subsections },
 		ctx,
 	) => {
 		const v = await versionOf(ctx.d, slugValue, versionNo)
@@ -411,11 +428,25 @@ export const getSection = define({
 		// By its address, its key, or an address from an earlier edition (A-1).
 		const found = await sectionNamed(ctx.d, v, sections, addressValue)
 		if (!found) throw new NotFound(`"${v.title}" has no section "${addressValue}".`)
+		// The sections under it: in reading order a section follows its parent, so one pass
+		// gathers every depth.
+		const under: FrozenSection[] = []
+		if (subsections === 'all') {
+			const within = new Set([found.address])
+			for (const s of sections)
+				if (s !== found && s.parentAddress !== null && within.has(s.parentAddress)) {
+					within.add(s.address)
+					under.push(s)
+				}
+		}
 		return {
 			document: summaryOf(ctx, v),
 			format: form,
 			section: sectionOf(ctx, v.slug, found, form),
-			references: await referencesCitedBy(ctx, sections, [found]),
+			...(subsections === 'all'
+				? { subsections: under.map((s) => sectionOf(ctx, v.slug, s, form)) }
+				: {}),
+			references: await referencesCitedBy(ctx, sections, [found, ...under]),
 		}
 	},
 })
