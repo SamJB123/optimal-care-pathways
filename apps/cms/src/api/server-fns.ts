@@ -21,7 +21,26 @@ import {
 } from './operations.ts'
 import { principleAddresses } from './principle-addresses.ts'
 import { populationPanels } from './principle-panels.ts'
+import { type ApiContext, versionOf } from './published.ts'
 import { apiContext } from './server.ts'
+
+/** These pages print editions published in the template. A pathway still on its printed
+ *  edition is read in the legacy reader (decision 166), where its page sends the reader:
+ *  here it has no edition, though the API serves its print (decision 198). */
+async function inTemplate(ctx: ApiContext, slug: string, version?: number): Promise<void> {
+	const v = await versionOf(ctx.d, slug, version)
+	if (v.printed)
+		throw new Error(
+			version === undefined
+				? `"${v.title}" has no published version.`
+				: `"${v.title}" has no published version ${version}.`,
+		)
+}
+
+/** A population pathway a cancer pathway can be read with: one published in the template,
+ *  whose blocks the layered reading lays in (a printed edition has none, decision 198). */
+const readsWith = (d: { kind: string; audience: string; structure: string }): boolean =>
+	d.kind === 'pathway' && d.audience === 'population' && d.structure === 'template'
 
 /** References with their Word-set words as typed nodes (V-8), checked as bodies are. */
 const typedReferences = <R extends { content: unknown[] | null }>(refs: R[]) =>
@@ -39,6 +58,7 @@ export const publishedGuide = createServerFn({ method: 'GET' })
 	.handler(async ({ data }) => {
 		const { env } = await envOf()
 		const ctx = apiContext(env)
+		await inTemplate(ctx, data.slug, data.version)
 		// The page renders typed nodes: the json form, checked against the content schema.
 		const guide = await getQuickReferenceGuide.handler({ ...data, format: 'json' }, ctx)
 		const row = await ctx.d
@@ -62,7 +82,7 @@ export const publishedGuide = createServerFn({ method: 'GET' })
 			readWith:
 				guide.document.kind === 'pathway' && guide.document.audience === 'cancer'
 					? (await listDocuments.handler({}, ctx)).documents
-							.filter((d) => d.kind === 'pathway' && d.audience === 'population')
+							.filter(readsWith)
 							.map((d) => ({ slug: d.slug, title: d.title }))
 					: [],
 		}
@@ -78,6 +98,7 @@ export const publishedDocumentFull = createServerFn({ method: 'GET' })
 	.handler(async ({ data }) => {
 		const { env } = await envOf()
 		const ctx = apiContext(env)
+		await inTemplate(ctx, data.slug, data.version)
 		const full = await getDocumentFull.handler({ ...data, format: 'json' }, ctx)
 		const [versions, row, principles] = await Promise.all([
 			listVersions.handler({ slug: full.document.slug }, ctx),
@@ -109,7 +130,7 @@ export const publishedDocumentFull = createServerFn({ method: 'GET' })
 			readWith:
 				full.document.kind === 'pathway' && full.document.audience === 'cancer'
 					? (await listDocuments.handler({}, ctx)).documents
-							.filter((d) => d.kind === 'pathway' && d.audience === 'population')
+							.filter(readsWith)
 							.map((d) => ({ slug: d.slug, title: d.title }))
 					: [],
 		}
@@ -180,6 +201,6 @@ export const populationPathways = createServerFn({ method: 'GET' }).handler(asyn
 	const ctx = apiContext(env)
 	const { documents } = await listDocuments.handler({}, ctx)
 	return documents
-		.filter((d) => d.kind === 'pathway' && d.audience === 'population')
+		.filter(readsWith)
 		.map((d) => ({ slug: d.slug, title: d.title, subject: d.subject }))
 })

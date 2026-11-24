@@ -30,6 +30,7 @@ import { composeReading } from './compose.ts'
 import { readingOf } from './compose-read.ts'
 import { principleAddresses } from './principle-addresses.ts'
 import { populationPanels } from './principle-panels.ts'
+import { PRINTED_VERSION_NO } from './printed.ts'
 import {
 	type ApiContext,
 	commonGuideAddress,
@@ -43,12 +44,13 @@ import {
 	type NumberedReference,
 	PARTS,
 	type PublishedVersion,
+	printedRecordOf,
 	referencesFor,
 	revisionChanges,
 	searchPublished,
 	sectionNamed,
 	sectionsInPart,
-	sectionsOf,
+	sectionsOfVersion,
 	sectionText,
 	sectionUrl,
 	versionOf,
@@ -87,6 +89,11 @@ const documentSummary = z.object({
 	label: z.string().nullable(),
 	releaseNotes: z.string().nullable(),
 	publishedAt: z.string().nullable().describe('ISO 8601'),
+	structure: z
+		.enum(['template', 'printed'])
+		.describe(
+			'template = an edition published in the current template. printed = the pathway’s printed edition, read from its PDF and served until the pathway publishes in the template: its sections are addressed by the print’s own headings ("step-3/staging"), carry no stable key and are all the pathway’s own, so their addresses change when the pathway publishes in the template',
+		),
 	url: z.string(),
 })
 
@@ -198,9 +205,18 @@ const section = outlineEntry.extend({
 		),
 })
 
-/** A frozen section's body in one form. */
-const contentIn = (s: Pick<FrozenSection, 'bodyJson' | 'html' | 'markdown'>, form: Format) =>
-	form === 'json' ? wireBody(s.bodyJson ?? null) : form === 'html' ? s.html : s.markdown
+/** A frozen section's body in one form; a printed section's rendered now. */
+const contentIn = (
+	s: Pick<FrozenSection, 'bodyJson' | 'html' | 'markdown' | 'printed'>,
+	form: Format,
+) =>
+	form === 'json'
+		? wireBody(s.bodyJson ?? null)
+		: s.printed
+			? s.printed.render(form)
+			: form === 'html'
+				? s.html
+				: s.markdown
 
 const reference = z.object({
 	number: z.number().int(),
@@ -246,6 +262,7 @@ const summaryOf = (ctx: ApiContext, v: PublishedVersion): z.output<typeof docume
 	label: v.label,
 	releaseNotes: v.releaseNotes,
 	publishedAt: iso(v.publishedAt),
+	structure: v.printed ? 'printed' : 'template',
 	url: documentUrl(ctx.origin, v.slug),
 })
 
@@ -336,7 +353,7 @@ export const listDocuments = define({
 	name: 'list_documents',
 	summary: 'List the published documents',
 	description:
-		'Every Optimal Care Pathway and core-content document that has a published version, with its slug, current version, label, release notes and publish date. Call this first to find a slug.',
+		'Every Optimal Care Pathway and core-content document that has a published version, with its slug, current version, label, release notes and publish date. A pathway that has not yet published in the current template is listed with its printed edition (`structure`: "printed"), which every operation but get_composed reads. Call this first to find a slug.',
 	tags: ['documents'],
 	input: z.object({}),
 	output: z.object({ documents: z.array(documentSummary) }),
@@ -362,7 +379,7 @@ export const getDocument = define({
 	handler: async ({ slug: slugValue, version: versionNo }, ctx) => {
 		const v = await versionOf(ctx.d, slugValue, versionNo)
 		// The guide's part is the guide's own door (Q-4).
-		const sections = await documentSectionsOf(ctx.d, v.versionId)
+		const sections = await documentSectionsOf(ctx.d, v)
 		return {
 			document: summaryOf(ctx, v),
 			outline: sections.map((s) => outlineOf(ctx, v.slug, s)),
@@ -390,7 +407,7 @@ export const getSection = define({
 		ctx,
 	) => {
 		const v = await versionOf(ctx.d, slugValue, versionNo)
-		const sections = await sectionsOf(ctx.d, v.versionId)
+		const sections = await sectionsOfVersion(ctx.d, v)
 		// By its address, its key, or an address from an earlier edition (A-1).
 		const found = await sectionNamed(ctx.d, v, sections, addressValue)
 		if (!found) throw new NotFound(`"${v.title}" has no section "${addressValue}".`)
@@ -435,7 +452,7 @@ export const getDocumentFull = define({
 	handler: async ({ slug: slugValue, version: versionNo, format: form, part: partValue }, ctx) => {
 		const v = await versionOf(ctx.d, slugValue, versionNo)
 		// Without a part, the document without its guide (Q-4); "guide", the guide.
-		const all = await sectionsOf(ctx.d, v.versionId)
+		const all = await sectionsOfVersion(ctx.d, v)
 		const chosen = sectionsInPart(all, partValue)
 		const panels = v.audience === 'principles' ? await populationPanels(ctx.d) : null
 		return {
@@ -466,7 +483,7 @@ export const getQuickReferenceGuide = define({
 	name: 'get_quick_reference_guide',
 	summary: 'Get a document’s quick reference guide',
 	description:
-		'The quick reference guide of a published pathway (decision 168): the pathway’s guide part, authored with it and published with it, its sections in reading order with their bodies in one form (Markdown unless `format` says html or json), each with the pathway step it belongs to, and the references the guide cites numbered as the whole document numbers them. Its timeframes and key definitions are the pathway’s own (Q-2). Also a page at /p/{slug}/quick-reference-guide and a PDF; get_composed with `guide` reads a cancer pathway’s guide with population pathways’ guides.',
+		'The quick reference guide of a published pathway (decision 168): the pathway’s guide part, authored with it and published with it, its sections in reading order with their bodies in one form (Markdown unless `format` says html or json), each with the pathway step it belongs to, and the references the guide cites numbered as the whole document numbers them. Its timeframes and key definitions are the pathway’s own (Q-2). Also a page at /p/{slug}/quick-reference-guide and a PDF; get_composed with `guide` reads a cancer pathway’s guide with population pathways’ guides. A printed edition’s guide is its "Summary" chapter, in its PDF with the rest.',
 	tags: ['documents'],
 	input: z.object({ slug, version, format }),
 	output: z.object({
@@ -488,7 +505,7 @@ export const getQuickReferenceGuide = define({
 	rest: { method: 'GET', path: '/documents/{slug}/quick-reference-guide' },
 	handler: async ({ slug: slugValue, version: versionNo, format: form }, ctx) => {
 		const v = await versionOf(ctx.d, slugValue, versionNo)
-		const guide = await guideOf(ctx.d, v.versionId)
+		const guide = await guideOf(ctx.d, v)
 		const all = wireReferences(await referencesFor(ctx.d, guide.all))
 		const cited = new Set(
 			Object.keys(
@@ -500,8 +517,10 @@ export const getQuickReferenceGuide = define({
 			format: form,
 			sections: guide.sections.map((s) => ({
 				...sectionOf(ctx, v.slug, s, form),
-				// A guide section is read on the guide's page.
-				url: `${guideUrl(ctx.origin, v.slug)}#${encodeURIComponent(s.address)}`,
+				// A guide section is read on the guide's page; a printed guide's with its print.
+				...(v.printed
+					? {}
+					: { url: `${guideUrl(ctx.origin, v.slug)}#${encodeURIComponent(s.address)}` }),
 				step: guideStepOf(s.address),
 			})),
 			references: all.filter((r) => cited.has(r.id)),
@@ -513,7 +532,7 @@ export const listVersions = define({
 	name: 'list_versions',
 	summary: 'List a document’s versions',
 	description:
-		'Every version of a document, newest first: the draft in progress, the published one and the archived ones, with labels, release notes and publish dates. Pass a version number to get_document, get_section or get_document_full to read an archived version.',
+		'Every version of a document, newest first: the draft in progress, the published one and the archived ones, with labels, release notes and publish dates. A pathway’s printed edition is its version 1: published until the pathway publishes in the template, archived and still readable after. Pass a version number to get_document, get_section or get_document_full to read an archived version.',
 	tags: ['documents'],
 	input: z.object({ slug }),
 	output: z.object({ document: documentSummary, versions: z.array(versionEntry) }),
@@ -525,20 +544,29 @@ export const listVersions = define({
 			.from(schema.versions)
 			.where(eq(schema.versions.documentId, v.documentId))
 			.orderBy(desc(schema.versions.versionNo))
-		return {
-			document: summaryOf(ctx, v),
-			// An update's baseline (decision 192) is the team's working record, never a version
-			// readers are offered.
-			versions: rows
-				.flatMap((r) => (r.status === 'baseline' ? [] : [{ ...r, status: r.status }]))
-				.map((r) => ({
-					version: r.versionNo,
-					status: r.status,
-					label: r.label,
-					releaseNotes: r.releaseNotes,
-					publishedAt: iso(r.publishedAt),
-				})),
-		}
+		// An update's baseline (decision 192) is the team's working record, never a version
+		// readers are offered.
+		const versions: z.output<typeof versionEntry>[] = rows
+			.flatMap((r) => (r.status === 'baseline' ? [] : [{ ...r, status: r.status }]))
+			.map((r) => ({
+				version: r.versionNo,
+				status: r.status,
+				label: r.label,
+				releaseNotes: r.releaseNotes,
+				publishedAt: iso(r.publishedAt),
+			}))
+		// The printed edition is version 1 (decision 198): the published one until the pathway
+		// publishes in the template, an earlier one after.
+		const printed = await printedRecordOf(ctx.d, v)
+		if (printed && !versions.some((e) => e.version === PRINTED_VERSION_NO))
+			versions.push({
+				version: PRINTED_VERSION_NO,
+				status: v.printed ? 'published' : 'archived',
+				label: printed.edition,
+				releaseNotes: null,
+				publishedAt: iso(printed.publishedAt),
+			})
+		return { document: summaryOf(ctx, v), versions }
 	},
 })
 
@@ -617,6 +645,13 @@ export const getComposed = define({
 		]
 		const c = await versionOf(ctx.d, cancer)
 		const ps = await Promise.all(slugs.map((s) => versionOf(ctx.d, s)))
+		// The reading is laid block over block of the template, which a printed edition has
+		// none of (decision 198).
+		const stillPrinted = [c, ...ps].filter((v) => v.printed)
+		if (stillPrinted.length > 0)
+			throw new NotFound(
+				`The composed reading needs every pathway published in the template. Still its printed edition: ${stillPrinted.map((v) => `"${v.slug}" (${v.title})`).join(', ')}.`,
+			)
 		// The documents without their guides; or, for "guide", the guides alone, each section
 		// at its common address so the guides meet step by step (Q-4).
 		const guide = partValue === 'guide'
@@ -628,9 +663,9 @@ export const getComposed = define({
 						parentAddress: s.parentAddress ? commonGuideAddress(s.parentAddress) : null,
 					}))
 				: sectionsInPart(all, undefined)
-		const cAll = readable(await sectionsOf(ctx.d, c.versionId))
+		const cAll = readable(await sectionsOfVersion(ctx.d, c))
 		const pAlls = await Promise.all(
-			ps.map(async (p) => readable(await sectionsOf(ctx.d, p.versionId))),
+			ps.map(async (p) => readable(await sectionsOfVersion(ctx.d, p))),
 		)
 		// The whole reading is composed, so its citations are numbered once across it; the part
 		// asked for is what is returned.
@@ -765,7 +800,7 @@ export const fetchItem = define({
 		const [, slugValue = '', addressValue = ''] = match
 		const v = await versionOf(ctx.d, slugValue)
 		// By its address, its key, or an address from an earlier edition (A-1).
-		const found = await sectionNamed(ctx.d, v, await sectionsOf(ctx.d, v.versionId), addressValue)
+		const found = await sectionNamed(ctx.d, v, await sectionsOfVersion(ctx.d, v), addressValue)
 		if (!found) throw new NotFound(`"${v.title}" has no section "${addressValue}".`)
 		return {
 			id,
@@ -803,7 +838,8 @@ export const getGlossary = define({
 	rest: { method: 'GET', path: '/documents/{slug}/glossary' },
 	handler: async ({ slug: slugValue, version: versionNo }, ctx) => {
 		const v = await versionOf(ctx.d, slugValue, versionNo)
-		const section = (await sectionsOf(ctx.d, v.versionId)).find((s) => holdsGlossary(s.key))
+		// A printed edition's glossary is prose under its own heading, not entries: none here.
+		const section = (await sectionsOfVersion(ctx.d, v)).find((s) => holdsGlossary(s.key))
 		// A pathway's own entries and its own copies of core's are in its frozen layers.
 		const own = new Set(
 			[

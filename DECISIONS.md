@@ -917,6 +917,23 @@ PDFs. Where a decision below changes an earlier one, the earlier entry says so.
      prints word for word, as written (the subject placeholders are different words: "[cancer
      type]" filled in a population pathway would read wrong), the composed reading (P-1)
      recognises it at read time and shows it once.
+198. THE API SERVES A PATHWAY'S PRINTED EDITION UNTIL IT PUBLISHES IN THE TEMPLATE (owner,
+     2026-11-24, after a partner testing the API met "has no published version" for colorectal;
+     amends "published versions only" in 98 and 125; within 166). A pathway with no version
+     published in the template is read on every door in its printed edition, as the /p page
+     already sends readers to /legacy: VERSION 1 (an update's baseline is 1 and its draft 2,
+     192), labelled as the print names itself, dated as printed, and marked `structure:
+     "printed"` beside every template edition's "template". Its sections are the layout
+     reader's (`legacy_sections`): addressed by the print's own keys ("step-3/staging"), no
+     stable key, all the pathway's own, rendered when asked for; the addresses change when the
+     pathway publishes in the template, which the mark says. The owner's four calls: the
+     LAYERED READING REFUSES a printed edition by name (it has no template blocks to lay); the
+     print's "Summary" chapter is its QUICK REFERENCE GUIDE, apart from the document as a
+     template guide is (Q-4); once the pathway publishes, the print STAYS READABLE AS VERSION 1,
+     listed archived; SEARCH covers printed editions, indexed by Finalise legacy imports and
+     gone from the index when the pathway publishes. Its PDF is the PDF as printed, from the
+     files bucket, never a new rendering; a printed glossary is prose, so get_glossary has no
+     entries for it. The pages are unchanged: /p still reads a printed pathway in /legacy.
 - Process (owner, 2026-11-06): the meeting deferred, milestone 3 goes through comprehensively.
 - Applied in building milestone 3 (2026-11-06):
   - THE LAYERED READING (P-1, P-3, A-2; within 14, 197) is the cancer pathway's sections in

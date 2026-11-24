@@ -15,7 +15,8 @@ import { listPublished } from './published.ts'
 
 export async function populationPanels(d: Db): Promise<Record<string, PopulationConsideration[]>> {
 	const populations = (await listPublished(d))
-		.filter((v) => v.kind === 'pathway' && v.audience === 'population')
+		// By the template's keys, which a printed edition has none of (decision 198).
+		.filter((v) => v.kind === 'pathway' && v.audience === 'population' && !v.printed)
 		.sort((a, b) => a.title.localeCompare(b.title))
 	const out: Record<string, PopulationConsideration[]> = Object.fromEntries(
 		PRINCIPLE_PANELS.map((p) => [p.note, []]),

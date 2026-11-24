@@ -188,6 +188,11 @@ const written: string[] = []
 const emitPrinted = (result: LegacyImport) => {
 	written.push(result.document.id)
 	statements.push(...insert(schema.legacyDocuments, result.legacyDocument))
+	// What public search holds of the printed edition (decision 198) is of the sections as
+	// they were: it goes, and Finalise legacy imports indexes the edition as it now reads.
+	statements.push(
+		`DELETE FROM published_search WHERE version_id = ${q(`printed:${result.legacyDocument.id}`)};`,
+	)
 	for (const s of result.legacySections) {
 		parseBody(s.bodyJson)
 		statements.push(...insert(schema.legacySections, s))

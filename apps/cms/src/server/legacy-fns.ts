@@ -9,7 +9,8 @@
 import { createServerFn } from '@tanstack/solid-start'
 import { and, eq, isNull, like } from 'drizzle-orm'
 import { z } from 'zod'
-import { sectionsOf } from '#/api/published.ts'
+import { printedSections } from '#/api/printed.ts'
+import { listPublished, sectionsOf } from '#/api/published.ts'
 import {
 	citationNumbers,
 	type DerivedView,
@@ -330,6 +331,15 @@ export const finaliseLegacyImports = createServerFn({ method: 'POST' }).handler(
 				.from(schema.versionSections)
 				.where(eq(schema.versionSections.versionId, v.versionId))
 			await indexPublishedVersion(d, v.documentId, v.versionId, rows)
+			indexedNow++
+		}
+		// The printed edition of every pathway that has published none in the template is
+		// searched too (decision 198): its sections as the API serves them, under the id that
+		// stands for its version. Its rows go when the pathway publishes (the index holds one
+		// version of a document).
+		for (const v of await listPublished(d)) {
+			if (!v.printed || indexed.has(v.versionId)) continue
+			await indexPublishedVersion(d, v.documentId, v.versionId, await printedSections(d, v.printed))
 			indexedNow++
 		}
 		// A seed rewrites document rows behind the live topics (a reseed clears each room's

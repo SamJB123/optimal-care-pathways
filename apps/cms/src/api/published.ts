@@ -21,17 +21,19 @@ export const cacheTagFor = (slug: string): string => `document-${slug}`
 
 import { and, desc, eq, inArray, or, sql } from 'drizzle-orm'
 import { authorDateLabel } from '#/content/author-year.ts'
-import {
-	citationNumbers,
-	citedBody,
-	inlineText,
-	stepNumberOfAddress,
-	walkNodes,
-} from '#/content/derived.ts'
+import { citationNumbers, citedBody, inlineText, stepNumberOfAddress } from '#/content/derived.ts'
 import type { JsonNode } from '#/content/schema.ts'
 import type { Db } from '#/db/index.ts'
 import { inGroups, schema } from '#/db/index.ts'
 import { inQrgPart, QRG_PART } from '#/template/templates.ts'
+import {
+	PRINTED_VERSION_NO,
+	type PrintedSource,
+	printedDocuments,
+	printedSections,
+	printedSourceOf,
+	printedVersionId,
+} from './printed.ts'
 
 export interface ApiContext {
 	d: Db
@@ -51,10 +53,32 @@ export interface PublishedVersion {
 	label: string | null
 	releaseNotes: string | null
 	publishedAt: Date | null
+	/** Set where this is the pathway's printed edition (decision 198), served until the
+	 *  pathway publishes in the template; `versionId` then names no `versions` row. */
+	printed: PrintedSource | null
 }
 
 const slugOf = (row: { slug: string; partnerSlug: string | null }): string =>
 	row.partnerSlug ?? row.slug
+
+/** A pathway's printed edition as a version: version 1, labelled as the print names itself. */
+const printedVersion = (
+	document: typeof schema.documents.$inferSelect,
+	source: PrintedSource,
+): PublishedVersion => ({
+	documentId: document.id,
+	slug: slugOf(document),
+	kind: document.kind,
+	title: document.title,
+	subject: document.subject,
+	audience: document.audience,
+	versionId: printedVersionId(source),
+	version: PRINTED_VERSION_NO,
+	label: source.edition,
+	releaseNotes: null,
+	publishedAt: source.publishedAt,
+	printed: source,
+})
 
 export const documentUrl = (origin: string, slug: string): string => `${origin}/p/${slug}`
 export const sectionUrl = (origin: string, slug: string, address: string): string =>
@@ -63,25 +87,55 @@ export const sectionUrl = (origin: string, slug: string, address: string): strin
 export const guideUrl = (origin: string, slug: string): string =>
 	`${origin}/p/${slug}/quick-reference-guide`
 
-/** Every document with a published version, newest publish first. */
+/** Every document with a published version, newest publish first: its edition published
+ *  in the template, else — a pathway that has published none — its printed edition. */
 export async function listPublished(d: Db): Promise<PublishedVersion[]> {
 	const rows = await d
 		.select()
 		.from(schema.publishedVersions)
 		.orderBy(desc(schema.publishedVersions.publishedAt))
-	return rows.map((r) => ({
-		documentId: r.documentId,
-		slug: slugOf(r),
-		kind: r.kind,
-		title: r.title,
-		subject: r.subject,
-		audience: r.audience,
-		versionId: r.versionId,
-		version: r.versionNo,
-		label: r.label,
-		releaseNotes: r.releaseNotes,
-		publishedAt: r.publishedAt,
-	}))
+	const inTemplate = rows.map(
+		(r): PublishedVersion => ({
+			documentId: r.documentId,
+			slug: slugOf(r),
+			kind: r.kind,
+			title: r.title,
+			subject: r.subject,
+			audience: r.audience,
+			versionId: r.versionId,
+			version: r.versionNo,
+			label: r.label,
+			releaseNotes: r.releaseNotes,
+			publishedAt: r.publishedAt,
+			printed: null,
+		}),
+	)
+	const published = new Set(inTemplate.map((v) => v.documentId))
+	const printed = (await printedDocuments(d))
+		.filter(({ document }) => !published.has(document.id))
+		.map(({ document, source }) => printedVersion(document, source))
+	if (printed.length === 0) return inTemplate
+	return [...inTemplate, ...printed].sort(
+		(a, b) => (b.publishedAt?.getTime() ?? 0) - (a.publishedAt?.getTime() ?? 0),
+	)
+}
+
+/** The printed edition of the document a version is of, whether or not it is the version:
+ *  what its list of versions shows as version 1. */
+export async function printedRecordOf(
+	d: Db,
+	v: Pick<PublishedVersion, 'documentId' | 'kind' | 'printed'>,
+): Promise<PrintedSource | null> {
+	if (v.printed) return v.printed
+	if (v.kind !== 'pathway') return null
+	const own = (
+		await d
+			.select({ slug: schema.documents.slug })
+			.from(schema.documents)
+			.where(eq(schema.documents.id, v.documentId))
+			.limit(1)
+	)[0]
+	return own ? printedSourceOf(d, own.slug) : null
 }
 
 // ---------------------------------------------------------------------------
@@ -187,7 +241,9 @@ export async function noSuchDocument(d: Db, slug: string): Promise<NotFound> {
 }
 
 /** The document a slug names (partner slug first), with its published version — or, when
- *  a version number is given, that published-or-archived version. */
+ *  a version number is given, that published-or-archived version. A pathway that has
+ *  published no edition in the template is read in its printed edition (decision 198),
+ *  which stays its version 1 once it has. */
 export async function versionOf(
 	d: Db,
 	slug: string,
@@ -219,12 +275,18 @@ export async function versionOf(
 			)
 			.limit(1)
 	)[0]
-	if (!version)
+	if (!version) {
+		const printed =
+			document.kind === 'pathway' && (versionNo === undefined || versionNo === PRINTED_VERSION_NO)
+				? await printedSourceOf(d, document.slug)
+				: null
+		if (printed) return printedVersion(document, printed)
 		throw new NotFound(
 			versionNo === undefined
 				? `"${document.title}" has no published version.`
 				: `"${document.title}" has no published version ${versionNo}.`,
 		)
+	}
 	return {
 		documentId: document.id,
 		slug: slugOf(document),
@@ -237,30 +299,43 @@ export async function versionOf(
 		label: version.label,
 		releaseNotes: version.releaseNotes,
 		publishedAt: version.publishedAt,
+		printed: null,
 	}
 }
 
-export type FrozenSection = typeof schema.versionSections.$inferSelect
+export type FrozenSection = typeof schema.versionSections.$inferSelect & {
+	/** Set on a printed edition's section (decision 198): the part the print reads it in,
+	 *  and its body rendered on request (nothing of a printed edition is stored rendered). */
+	printed?: { part: Part; render: (form: 'html' | 'markdown') => string | null }
+}
+
+type Read = Pick<PublishedVersion, 'versionId' | 'printed'>
+
+/** A version's sections in reading order: as it published them, or, for a printed edition,
+ *  as the layout reader read them. */
+export async function sectionsOfVersion(d: Db, v: Read): Promise<FrozenSection[]> {
+	return v.printed ? printedSections(d, v.printed) : sectionsOf(d, v.versionId)
+}
 
 /**
  * The quick reference guide of a published version (Q-4; decision 168): the document's QRG
  * part, an authored part of the pathway read from its guide's own Word file, in reading order.
  * The part's own heading is the CMS's grouping, not the guide's: its sections stand at the
- * guide's top. `all`: every section, for numbering citations as the whole document does.
+ * guide's top. A printed edition's guide is its "Summary" chapter. `all`: every section, for
+ * numbering citations as the whole document does.
  */
 export async function guideOf(
 	d: Db,
-	versionId: string,
+	v: Read,
 ): Promise<{ sections: FrozenSection[]; all: FrozenSection[] }> {
-	const all = await sectionsOf(d, versionId)
-	const sections = all.filter((s) => inQrgPart(s.address) && s.address !== QRG_PART.address)
-	return { sections, all }
+	const all = await sectionsOfVersion(d, v)
+	return { sections: sectionsInPart(all, 'guide'), all }
 }
 
 /** The document's own sections, in reading order: every section but its quick reference
  *  guide's part, which is read on its own (Q-4), as the Word export writes it to its own file. */
-export async function documentSectionsOf(d: Db, versionId: string): Promise<FrozenSection[]> {
-	return sectionsInPart(await sectionsOf(d, versionId), undefined)
+export async function documentSectionsOf(d: Db, v: Read): Promise<FrozenSection[]> {
+	return sectionsInPart(await sectionsOfVersion(d, v), undefined)
 }
 
 /** A guide section's address as guides are read together (Q-4): below the guide's own title
@@ -273,9 +348,10 @@ export const commonGuideAddress = (address: string): string =>
 		.replace(/(^|\/)step-(\d+)-[^/]*/g, '$1step-$2')
 
 /** The step of the pathway a guide section belongs to, by its address: the guide's step
- *  headings are Word's "Step N" numbering, which their addresses carry (`step-N-…`). */
+ *  headings are Word's "Step N" numbering, which their addresses carry (`step-N-…`); a
+ *  printed guide's are keyed by the step alone (`summary/step-N`). */
 export function guideStepOf(address: string): number | null {
-	const step = /(?:^|\/)step-(\d+)-/.exec(address)
+	const step = /(?:^|\/)step-(\d+)(?:-|\/|$)/.exec(address)
 	return step ? Number(step[1]) : null
 }
 
@@ -503,6 +579,11 @@ export function partsOf(sections: readonly FrozenSection[]): Map<string, Part> {
 	const out = new Map<string, Part>()
 	let seenStep = false
 	for (const s of sections) {
+		// A printed section's part is read off the print.
+		if (s.printed) {
+			out.set(s.sectionId, s.printed.part)
+			continue
+		}
 		if (inQrgPart(s.address)) {
 			if (s.address !== QRG_PART.address) out.set(s.sectionId, 'guide')
 			continue
@@ -521,7 +602,8 @@ export function sectionsInPart(
 	sections: readonly FrozenSection[],
 	part: Part | undefined,
 ): FrozenSection[] {
-	if (part === undefined) return sections.filter((s) => !inQrgPart(s.address))
+	if (part === undefined)
+		return sections.filter((s) => (s.printed ? s.printed.part !== 'guide' : !inQrgPart(s.address)))
 	const parts = partsOf(sections)
 	return sections.filter((s) => parts.get(s.sectionId) === part)
 }
@@ -564,7 +646,9 @@ interface SearchRow {
 
 /**
  * Published sections that match the query, ranked (bm25, the title weighted over the
- * body; the stemmer finds "screening" for "screen"), current editions only. Every word
+ * body; the stemmer finds "screening" for "screen"), current editions only: a row of the
+ * index is a section of a published version, or of the printed edition of a pathway that
+ * has published none (decision 198; its rows leave the index when it does). Every word
  * must appear; when nothing has them all, any of them. So that one long pathway does not
  * fill the list, at most three hits per document come before any document's fourth.
  */
@@ -575,7 +659,7 @@ export async function searchPublished(
 ): Promise<SearchHit[]> {
 	const run = async (match: string): Promise<SearchRow[]> =>
 		ctx.d.all<SearchRow>(
-			sql`SELECT published_search.document_id, published_versions.slug, published_versions.partner_slug, published_versions.title AS document_title, version_sections.address, version_sections.title, version_sections.printed_number, snippet(published_search, 4, '**', '**', '…', 24) AS snip FROM published_search JOIN published_versions ON published_versions.version_id = published_search.version_id JOIN version_sections ON version_sections.version_id = published_search.version_id AND version_sections.section_id = published_search.section_id WHERE published_search MATCH ${match} ORDER BY bm25(published_search, 0, 0, 0, 3.0, 1.0) LIMIT ${limit * 4}`,
+			sql`SELECT published_search.document_id, documents.slug, documents.partner_slug, documents.title AS document_title, coalesce(version_sections.address, legacy_sections.key) AS address, coalesce(version_sections.title, legacy_sections.heading) AS title, version_sections.printed_number, snippet(published_search, 4, '**', '**', '…', 24) AS snip FROM published_search JOIN documents ON documents.id = published_search.document_id LEFT JOIN published_versions ON published_versions.version_id = published_search.version_id LEFT JOIN version_sections ON version_sections.version_id = published_versions.version_id AND version_sections.section_id = published_search.section_id LEFT JOIN legacy_sections ON published_search.version_id LIKE 'printed:%' AND legacy_sections.id = published_search.section_id WHERE published_search MATCH ${match} AND (version_sections.section_id IS NOT NULL OR legacy_sections.key IS NOT NULL) ORDER BY bm25(published_search, 0, 0, 0, 3.0, 1.0) LIMIT ${limit * 4}`,
 		)
 	const all = matchQuery(query, false)
 	if (!all) return []
@@ -609,4 +693,6 @@ export async function searchPublished(
 
 /** A section's plain text, for fetch results. */
 export const sectionText = (section: FrozenSection): string =>
-	section.markdown ?? (section.bodyJson ? inlineText(section.bodyJson) : '')
+	section.markdown ??
+	section.printed?.render('markdown') ??
+	(section.bodyJson ? inlineText(section.bodyJson) : '')

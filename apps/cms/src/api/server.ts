@@ -25,7 +25,7 @@ import {
 	listPublished,
 	PUBLIC_CACHE_CONTROL,
 	PUBLISHED_CACHE_TAG,
-	sectionsOf,
+	sectionsOfVersion,
 	sectionText,
 	versionOf,
 } from './published.ts'
@@ -68,6 +68,24 @@ export function createApiApp(): Hono<Bindings> {
 		const slug = file.replace(/-quick-reference-guide$/, '')
 		const ctx = apiContext(c.env)
 		const v = await versionOf(ctx.d, slug)
+		// A printed edition's PDF is the PDF as printed (decision 198), its guide inside it.
+		if (v.printed) {
+			if (guide)
+				return c.text(
+					`The quick reference guide of "${v.title}" is in its printed edition's PDF: ${API_BASE}/documents/${v.slug}.pdf.`,
+					404,
+				)
+			const printed = v.printed.pdfKey ? await c.env.FILES.get(v.printed.pdfKey) : null
+			if (!printed) return c.text(`The printed edition of "${v.title}" has no PDF on file.`, 404)
+			return new Response(printed.body, {
+				headers: {
+					'content-type': 'application/pdf',
+					'content-disposition': `inline; filename="${v.slug}-v${v.version}.pdf"`,
+					'cache-control': PUBLIC_CACHE_CONTROL,
+					'cache-tag': `${PUBLISHED_CACHE_TAG},${cacheTagFor(v.slug)}`,
+				},
+			})
+		}
 		const rendered = await c.env.BROWSER.quickAction('pdf', {
 			url: guide
 				? `${documentUrl(ctx.origin, v.slug)}/quick-reference-guide`
@@ -105,7 +123,7 @@ export function createApiApp(): Hono<Bindings> {
 				title: API_TITLE,
 				version: '1',
 				description:
-					'Read the published versions of the Optimal Care Pathways and their core content: documents, outlines, sections in one form per call (Markdown by default; HTML or content-schema JSON on request), whole documents or one part at a time, numbered references, versions, a composed cancer-plus-population view and ranked full-text search. The same operations are available as MCP tools at /mcp.',
+					'Read the published versions of the Optimal Care Pathways and their core content (a pathway that has not yet published in the current template is read in its printed edition, marked `structure: "printed"`): documents, outlines, sections in one form per call (Markdown by default; HTML or content-schema JSON on request), whole documents or one part at a time, numbered references, versions, a composed cancer-plus-population view and ranked full-text search. The same operations are available as MCP tools at /mcp.',
 			},
 		},
 	})
@@ -142,7 +160,7 @@ export function createMcpServer(ctx: ApiContext): McpServer {
 		},
 		async (uri, { slug }) => {
 			const v = await versionOf(ctx.d, String(slug))
-			const sections = await sectionsOf(ctx.d, v.versionId)
+			const sections = await sectionsOfVersion(ctx.d, v)
 			const text = [
 				`# ${v.title}`,
 				`Version ${v.version}${v.label ? ` — ${v.label}` : ''}`,
@@ -164,9 +182,7 @@ export function createMcpServer(ctx: ApiContext): McpServer {
 		},
 		async (uri, { slug, address }) => {
 			const v = await versionOf(ctx.d, String(slug))
-			const found = (await sectionsOf(ctx.d, v.versionId)).find(
-				(s) => s.address === String(address),
-			)
+			const found = (await sectionsOfVersion(ctx.d, v)).find((s) => s.address === String(address))
 			if (!found) return { contents: [] }
 			return { contents: [{ uri: uri.href, mimeType: 'text/markdown', text: sectionText(found) }] }
 		},

@@ -8,7 +8,7 @@
  */
 
 import { Notice } from '@aicolab/ui-solid'
-import { createFileRoute, Link } from '@tanstack/solid-router'
+import { createFileRoute, Link, redirect } from '@tanstack/solid-router'
 import { createMemo, For, Show } from 'solid-js'
 import { guideStepOf } from '#/api/published.ts'
 import { publishedGuide } from '#/api/server-fns.ts'
@@ -17,6 +17,7 @@ import { imprintDate } from '#/lib/labels.ts'
 import { composedLink, guidePdfHref, libraryLink, publishedLink } from '#/lib/links.ts'
 import { ReadingDocument } from '#/published/ReadingDocument.tsx'
 import { CopyLink } from '#/published/ReadingFrame.tsx'
+import { printedEditionFor } from '#/server/legacy-fns.ts'
 import { QRG_PART } from '#/template/templates.ts'
 
 export const Route = createFileRoute('/p/$slug_/quick-reference-guide')({
@@ -24,6 +25,15 @@ export const Route = createFileRoute('/p/$slug_/quick-reference-guide')({
 		try {
 			return { guide: await publishedGuide({ data: { slug: params.slug } }), error: null }
 		} catch (error) {
+			// A pathway still on its printed edition: its guide is the print's "Summary" chapter,
+			// read in the legacy reader (decisions 166, 198).
+			const printed = await printedEditionFor({ data: { slug: params.slug } })
+			if (printed)
+				throw redirect({
+					to: '/legacy/$slug',
+					params: { slug: printed.legacySlug },
+					hash: 'summary',
+				})
 			return { guide: null, error: error instanceof Error ? error.message : String(error) }
 		}
 	},

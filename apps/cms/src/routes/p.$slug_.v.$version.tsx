@@ -5,12 +5,13 @@
  */
 
 import { Notice } from '@aicolab/ui-solid'
-import { createFileRoute } from '@tanstack/solid-router'
+import { createFileRoute, redirect } from '@tanstack/solid-router'
 import { Show } from 'solid-js'
 import { publishedDocumentFull } from '#/api/server-fns.ts'
 import { Masthead } from '#/components/Masthead.tsx'
 import { libraryLink, publishedLink } from '#/lib/links.ts'
 import { PublishedEdition } from '#/published/PublishedEdition.tsx'
+import { printedEditionFor } from '#/server/legacy-fns.ts'
 
 export const Route = createFileRoute('/p/$slug_/v/$version')({
 	loader: async ({ params }) => {
@@ -23,6 +24,11 @@ export const Route = createFileRoute('/p/$slug_/v/$version')({
 				error: null,
 			}
 		} catch (error) {
+			// Version 1 of a pathway that came from print is its printed edition (decision 198),
+			// read in the legacy reader.
+			const printed =
+				version === 1 ? await printedEditionFor({ data: { slug: params.slug } }) : null
+			if (printed) throw redirect({ to: '/legacy/$slug', params: { slug: printed.legacySlug } })
 			return { document: null, error: error instanceof Error ? error.message : String(error) }
 		}
 	},
