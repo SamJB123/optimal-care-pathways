@@ -8,7 +8,7 @@
 
 import { Button, IconButton, Segmented } from '@aicolab/ui-solid'
 import { createSignal, Show, useContext } from 'solid-js'
-import { approveAsIssued } from '#/server/lifecycle-fns.ts'
+import { approveAsIssued, approveUndecided } from '#/server/lifecycle-fns.ts'
 import { atLeast, DocumentContext, needsAttention } from './workspace.ts'
 import './review.css'
 
@@ -32,6 +32,28 @@ export function ReviewBar() {
 		try {
 			const { approved } = await approveAsIssued({ data: { reviewId } })
 			setApprovedNote(`${approved} section${approved === 1 ? '' : 's'} approved as issued.`)
+			await workspace.refreshState()
+		} catch (error) {
+			setApprovedNote(error instanceof Error ? error.message : String(error))
+		} finally {
+			setApproving(false)
+		}
+	}
+	// Approve every undecided section: an open review, for its reviewers. Asked twice, since
+	// it decides everything left at once.
+	const undecided = () => {
+		const r = review()
+		return atLeast(workspace.role, 'admin') && r && r.decision === null && r.total > r.decided
+			? r
+			: null
+	}
+	const [confirming, setConfirming] = createSignal(false)
+	const approveAll = async (reviewId: string) => {
+		setApproving(true)
+		setConfirming(false)
+		try {
+			const { approved } = await approveUndecided({ data: { reviewId } })
+			setApprovedNote(`${approved} section${approved === 1 ? '' : 's'} approved together.`)
 			await workspace.refreshState()
 		} catch (error) {
 			setApprovedNote(error instanceof Error ? error.message : String(error))
@@ -137,10 +159,42 @@ export function ReviewBar() {
 						>
 							{approving() ? 'Approving…' : 'Approve as issued'}
 						</Button>
-						<Show when={approvedNote()}>{(note) => <span>{note()}</span>}</Show>
 					</p>
 				)}
 			</Show>
+			{/* Every section still undecided, approved in one step (decision 199): the reviewer's
+			    own decision for all that are left; one already sent back stays sent back. */}
+			<Show when={undecided()}>
+				{(open) => (
+					<p class="ocp-review-as-issued">
+						<Show
+							when={confirming()}
+							fallback={
+								<Button
+									variant="outline"
+									disabled={approving()}
+									title="Approve every section of this review that has no decision yet, in one step. Sections already decided keep their decision."
+									onClick={() => setConfirming(true)}
+								>
+									{approving() ? 'Approving…' : 'Approve every undecided section…'}
+								</Button>
+							}
+						>
+							<span>
+								Approve all {open().total - open().decided} undecided sections without deciding
+								each?
+							</span>
+							<Button variant="solid" onClick={() => void approveAll(open().reviewId)}>
+								Approve them all
+							</Button>
+							<Button variant="outline" onClick={() => setConfirming(false)}>
+								Cancel
+							</Button>
+						</Show>
+					</p>
+				)}
+			</Show>
+			<Show when={approvedNote()}>{(note) => <p class="ocp-review-as-issued">{note()}</p>}</Show>
 		</div>
 	)
 }

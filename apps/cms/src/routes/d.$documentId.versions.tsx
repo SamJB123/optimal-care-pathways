@@ -10,8 +10,16 @@
  * with ONE marks/clean switch for the whole comparison.
  */
 
-import { Chip, EmptyState, Field, Notice, Segmented, SelectControl } from '@aicolab/ui-solid'
-import { createFileRoute, Link, useNavigate } from '@tanstack/solid-router'
+import {
+	Button,
+	Chip,
+	EmptyState,
+	Field,
+	Notice,
+	Segmented,
+	SelectControl,
+} from '@aicolab/ui-solid'
+import { createFileRoute, Link, useNavigate, useRouter } from '@tanstack/solid-router'
 import { createMemo, createSignal, Errored, For, Loading, Show, useContext } from 'solid-js'
 import { z } from 'zod'
 import { RenderedBody } from '#/content/render.tsx'
@@ -27,6 +35,7 @@ import type {
 	PrintedPassage,
 } from '#/server/editions.ts'
 import { compareEditions, editionsOf } from '#/server/editions-fns.ts'
+import { withdrawEdition } from '#/server/lifecycle-fns.ts'
 import './editions.css'
 
 /** An edition by number, or the draft; anything else reads as not chosen. */
@@ -101,6 +110,32 @@ function EditionsPage() {
 		editions().filter((e) => e.status !== 'draft' && e.status !== 'baseline'),
 	)
 	const firstNo = createMemo(() => issued().at(-1)?.versionNo ?? null)
+	const router = useRouter()
+	const [withdrawing, setWithdrawing] = createSignal(false)
+	const [busy, setBusy] = createSignal(false)
+	const [withdrawNote, setWithdrawNote] = createSignal<string | null>(null)
+	const withdraw = async () => {
+		setBusy(true)
+		setWithdrawNote(null)
+		try {
+			const result = await withdrawEdition({ data: { documentId: workspace.documentId } })
+			setWithdrawNote(
+				`Edition ${result.versionNo} is withdrawn and is the draft again. ${
+					result.current === 'printed'
+						? 'Readers get the printed edition.'
+						: result.current === null
+							? 'Nothing is published.'
+							: `Readers get edition ${result.current}.`
+				}`,
+			)
+			await Promise.all([workspace.refreshState(), router.invalidate()])
+		} catch (error) {
+			setWithdrawNote(error instanceof Error ? error.message : String(error))
+		} finally {
+			setBusy(false)
+			setWithdrawing(false)
+		}
+	}
 
 	/** Open a comparison in place: the page stays, the search params move. */
 	const openCompare = (from: EditionRef, to: EditionRef, scroll: boolean) => {
@@ -129,6 +164,13 @@ function EditionsPage() {
 				<p class="ocp-editions-kicker">Imprint</p>
 				<h1>Editions</h1>
 			</header>
+			<Show when={withdrawNote()}>
+				{(note) => (
+					<Notice colorBase="info" variant="soft">
+						{note()}
+					</Notice>
+				)}
+			</Show>
 
 			<Show when={draft()}>
 				{(d) => (
@@ -203,6 +245,46 @@ function EditionsPage() {
 									</Show>
 									<a {...compareLink(edition.versionNo, 'draft')}>Compare with…</a>
 								</p>
+								{/* Publishing, undone (decision 199): the central team's, for a pathway's
+								    current edition. Asked twice. */}
+								<Show
+									when={
+										edition.status === 'published' &&
+										workspace.document.kind === 'pathway' &&
+										workspace.state().central
+									}
+								>
+									<p class="ocp-editions-withdraw">
+										<Show
+											when={withdrawing()}
+											fallback={
+												<Button
+													variant="outline"
+													disabled={busy()}
+													onClick={() => setWithdrawing(true)}
+												>
+													Withdraw this edition…
+												</Button>
+											}
+										>
+											<span>
+												Edition {edition.versionNo} becomes the draft again and readers get the
+												edition before it. Nothing in the draft changes: its text, comments and
+												reviews stay as they are.
+											</span>
+											<Button variant="solid" disabled={busy()} onClick={() => void withdraw()}>
+												{busy() ? 'Withdrawing…' : 'Withdraw it'}
+											</Button>
+											<Button
+												variant="outline"
+												disabled={busy()}
+												onClick={() => setWithdrawing(false)}
+											>
+												Cancel
+											</Button>
+										</Show>
+									</p>
+								</Show>
 							</li>
 						)}
 					</For>

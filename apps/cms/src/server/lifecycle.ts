@@ -20,6 +20,7 @@
 
 import { and, desc, eq, inArray, isNull } from 'drizzle-orm'
 import { principleAddresses } from '#/api/principle-addresses.ts'
+import { printedSections, printedSourceOf, printedVersionId } from '#/api/printed.ts'
 import { cacheTagFor, PUBLISHED_CACHE_TAG } from '#/api/published.ts'
 import { blockTargets, refsIn, withBlockRefs } from '#/content/block-refs.ts'
 import { type AuthoredChange, changeAuthors, type LayeredSide } from '#/content/change-authors.ts'
@@ -788,6 +789,63 @@ export async function approveAsIssued(
 	return { approved: ids.length, state: after }
 }
 
+/** What "Approve every undecided section" records on each section it approves. */
+export const TOGETHER_NOTE = 'Approved together with every other undecided section, in one step.'
+
+/**
+ * Approve every undecided section of a review in one step (decision 199), each noted so: a
+ * reviewer's own decision, as each section's is, taken once for all that are left. A section
+ * already decided keeps its decision (one sent back stays sent back). A pathway's first
+ * edition in the template is every section it has; a core's untouched sections have
+ * "Approve as issued", which says why they need no reading.
+ */
+export async function approveUndecided(
+	lc: Lifecycle,
+	input: { reviewId: string; userId: string },
+): Promise<{ approved: number; state: ReviewStateRow }> {
+	const review = (
+		await lc.d
+			.select()
+			.from(schema.reviewState)
+			.where(eq(schema.reviewState.reviewId, input.reviewId))
+			.limit(1)
+	)[0]
+	if (!review) refuse('Review not found.')
+	if (review.superseded !== 0) refuse('A later review request has replaced this one.')
+	const document = await documentOf(lc, review.documentId)
+	await requireRole(lc, input.userId, document, 'admin', 'decide a review')
+	const approved = await lc.d
+		.update(schema.reviewSections)
+		.set({
+			decision: 'approved',
+			note: TOGETHER_NOTE,
+			decidedBy: input.userId,
+			decidedAt: new Date(),
+		})
+		.where(
+			and(
+				eq(schema.reviewSections.reviewId, input.reviewId),
+				isNull(schema.reviewSections.decision),
+			),
+		)
+		.returning({ sectionId: schema.reviewSections.sectionId })
+	const after = (
+		await lc.d
+			.select()
+			.from(schema.reviewState)
+			.where(eq(schema.reviewState.reviewId, input.reviewId))
+			.limit(1)
+	)[0]
+	if (!after) refuse('Review not found.')
+	if (approved.length > 0)
+		await record(lc, document.id, 'review.approved-together', input.userId, {
+			reviewId: review.reviewId,
+			sections: approved.length,
+		})
+	await reviewDecided(lc, document, review, after, input.userId)
+	return { approved: approved.length, state: after }
+}
+
 /** A section's row in the current review, with its decision. */
 export type ReviewSectionRow = typeof schema.reviewSections.$inferSelect
 
@@ -1299,6 +1357,133 @@ export async function publish(
 		`Version ${draft.versionNo}${input.label ? ` (${input.label})` : ''} of "${document.title}" is published.${input.releaseNotes ? `\n\n${input.releaseNotes}` : ''}\n\n${documentLink(lc, document.id)}`,
 	)
 	return { versionId: draft.id, versionNo: draft.versionNo }
+}
+
+/**
+ * Withdraw a pathway's current edition (decision 199): publishing, undone. The edition is the
+ * draft again, under its own number, with the review that approved it; the frozen copy of its
+ * sections and the empty draft that followed it go; the edition it replaced is current again
+ * (or, where it replaced none, the pathway's printed edition is, decision 198), on the public
+ * pages, the API and search. Nothing of the draft is touched: its sections, layers, comments,
+ * block reviews and slots are the live ones publishing never wrote to, edits made since the
+ * publish included. A review asked for since then moves to the draft with it. Central members
+ * only, as publishing is. The mail a publish sent is not recalled: the team is told again.
+ *
+ * A core's edition is not withdrawn: its pathways' shared sections read it, and an edition a
+ * pathway published records the core version it was resolved against.
+ */
+export async function withdrawEdition(
+	lc: Lifecycle,
+	input: { documentId: string; userId: string },
+): Promise<{ versionNo: number; current: number | 'printed' | null }> {
+	const document = await documentOf(lc, input.documentId)
+	await requireCentral(lc, input.userId, 'withdraw an edition')
+	if (document.kind !== 'pathway')
+		refuse(
+			'A core document’s edition is not withdrawn: its pathways’ shared sections read it. Publish a correcting edition instead.',
+		)
+	await foldRoom(lc, document.id)
+	const versions = await lc.d
+		.select()
+		.from(schema.versions)
+		.where(eq(schema.versions.documentId, document.id))
+	const edition = versions.find((v) => v.status === 'published')
+	if (!edition) refuse(`"${document.title}" has no published edition to withdraw.`)
+	const following = versions.filter((v) => v.status === 'draft')
+	// The edition it replaced: the newest archived one before it.
+	const replaced = versions
+		.filter((v) => v.status === 'archived' && v.versionNo < edition.versionNo)
+		.sort((a, b) => b.versionNo - a.versionNo)[0]
+	const followingIds = following.map((v) => v.id)
+	await lc.d.batch([
+		lc.d.delete(schema.versionSections).where(eq(schema.versionSections.versionId, edition.id)),
+		// A review asked for since the publish is of the same live sections: it stays, on the
+		// draft the edition becomes.
+		...(followingIds.length > 0
+			? [
+					lc.d
+						.update(schema.reviews)
+						.set({ versionId: edition.id })
+						.where(inArray(schema.reviews.versionId, followingIds)),
+					lc.d.delete(schema.versions).where(inArray(schema.versions.id, followingIds)),
+				]
+			: []),
+		lc.d
+			.update(schema.versions)
+			.set({
+				status: 'draft',
+				label: null,
+				releaseNotes: null,
+				coreVersionId: null,
+				publishedAt: null,
+				publishedBy: null,
+			})
+			.where(eq(schema.versions.id, edition.id)),
+		...(replaced
+			? [
+					lc.d
+						.update(schema.versions)
+						.set({ status: 'published' })
+						.where(eq(schema.versions.id, replaced.id)),
+				]
+			: []),
+	])
+	await record(lc, document.id, 'version.withdrawn', input.userId, {
+		versionId: edition.id,
+		versionNo: edition.versionNo,
+		label: edition.label,
+	})
+	// Public search holds what is current now: the edition it replaced, else the printed
+	// edition, else nothing of this document.
+	const printed = replaced ? null : await printedSourceOf(lc.d, document.slug)
+	if (replaced)
+		await indexPublishedVersion(
+			lc.d,
+			document.id,
+			replaced.id,
+			await lc.d
+				.select()
+				.from(schema.versionSections)
+				.where(eq(schema.versionSections.versionId, replaced.id)),
+		)
+	else if (printed)
+		await indexPublishedVersion(
+			lc.d,
+			document.id,
+			printedVersionId(printed),
+			await printedSections(lc.d, printed),
+		)
+	else await indexPublishedVersion(lc.d, document.id, edition.id, [])
+	void publishDocumentRows([document])
+	if (lc.purge) {
+		const tags = [
+			PUBLISHED_CACHE_TAG,
+			...[document.slug, ...(document.partnerSlug ? [document.partnerSlug] : [])].map(cacheTagFor),
+		]
+		try {
+			await lc.purge(tags)
+		} catch (error) {
+			console.error(
+				'[lifecycle] cache purge failed:',
+				error instanceof Error ? error.message : error,
+			)
+		}
+	}
+	const now = replaced
+		? `Version ${replaced.versionNo} is the current edition again.`
+		: printed
+			? 'The printed edition is the current edition again.'
+			: 'The document has no published edition.'
+	await notify(
+		lc,
+		await recipients(lc, document, 'viewer'),
+		`Withdrawn: ${document.title}, version ${edition.versionNo}`,
+		`Version ${edition.versionNo}${edition.label ? ` (${edition.label})` : ''} of "${document.title}" has been withdrawn and is the draft again; nothing in the draft has changed. ${now}\n\n${documentLink(lc, document.id)}`,
+	)
+	return {
+		versionNo: edition.versionNo,
+		current: replaced ? replaced.versionNo : printed ? 'printed' : null,
+	}
 }
 
 /** The core's published version a pathway's shared sections were resolved against. */

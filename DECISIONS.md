@@ -934,6 +934,23 @@ PDFs. Where a decision below changes an earlier one, the earlier entry says so.
      gone from the index when the pathway publishes. Its PDF is the PDF as printed, from the
      files bucket, never a new rendering; a printed glossary is prose, so get_glossary has no
      entries for it. The pages are unchanged: /p still reads a printed pathway in /legacy.
+199. A PUBLISH CAN BE WITHDRAWN, AND A REVIEW APPROVED IN ONE STEP (owner, 2026-11-27, for
+     Cancer Australia's team testing publishing: "they want to make sure that nothing is lost
+     and that they can essentially reverse the publishing and go back to what they currently
+     have"). Publishing never wrote to a draft's own record (its sections and layers, comments,
+     block reviews, slots, passages, baseline): it froze a copy and opened the next draft.
+     WITHDRAW THIS EDITION (Editions page; central team, as publishing is; a pathway's current
+     edition only) undoes exactly that: the edition is the draft again under its own number,
+     with the review that approved it; its frozen copy and the empty draft after it go; a
+     review asked for since moves onto it; the edition it replaced is current again, or the
+     printed edition where it replaced none (198), on the pages, the API and search; recorded
+     (`version.withdrawn`), the team mailed (a publish's mail is not recalled). A core's
+     edition is not withdrawn: pathways' shared sections read it and their editions record the
+     core version they resolved against. APPROVE EVERY UNDECIDED SECTION (review bar; a
+     reviewer, asked twice) approves all that are left, each noted so, and leaves a decided
+     section as decided: a pathway's first edition in the template is every section it has
+     (colorectal, about 200), which "Approve as issued" (a core's untouched sections) does not
+     cover.
 - Process (owner, 2026-11-06): the meeting deferred, milestone 3 goes through comprehensively.
 - Applied in building milestone 3 (2026-11-06):
   - THE LAYERED READING (P-1, P-3, A-2; within 14, 197) is the cancer pathway's sections in

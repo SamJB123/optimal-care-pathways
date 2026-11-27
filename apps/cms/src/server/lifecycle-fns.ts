@@ -58,6 +58,27 @@ export const approveAsIssued = createServerFn({ method: 'POST' })
 		return { approved, decision: state.decision }
 	})
 
+/** A review: every section still undecided approved, in one step (decision 199). */
+export const approveUndecided = createServerFn({ method: 'POST' })
+	.inputValidator(z.object({ reviewId: z.string().min(1).max(64) }))
+	.handler(async ({ data, context }) => {
+		const { approved, state } = await lifecycle.approveUndecided(await lifecycleOf(), {
+			reviewId: data.reviewId,
+			userId: requireUser(context.userId),
+		})
+		return { approved, decision: state.decision }
+	})
+
+/** A pathway's current edition withdrawn: the draft again (decision 199). */
+export const withdrawEdition = createServerFn({ method: 'POST' })
+	.inputValidator(documentIdSchema)
+	.handler(async ({ data, context }) =>
+		lifecycle.withdrawEdition(await lifecycleOf(), {
+			documentId: data.documentId,
+			userId: requireUser(context.userId),
+		}),
+	)
+
 export const publishReadiness = createServerFn({ method: 'GET' })
 	.inputValidator(documentIdSchema)
 	.handler(async ({ data, context }) =>
