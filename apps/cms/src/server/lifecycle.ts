@@ -54,6 +54,7 @@ import {
 	publishableHash,
 	publishBody,
 } from '#/content/publish.ts'
+import { canOverridePublishCheck, PUBLISH_OVERRIDE_REASON_MAX } from '#/content/publish-override.ts'
 import { type JsonNode, withoutIdentity } from '#/content/schema.ts'
 import { blockIdsIn, brokenLinks, linkedBlocks } from '#/content/typed-links.ts'
 import type { Db } from '#/db/index.ts'
@@ -1184,16 +1185,30 @@ async function reviewDrift(
  */
 export async function publish(
 	lc: Lifecycle,
-	input: { documentId: string; userId: string; label: string | null; releaseNotes: string | null },
+	input: {
+		documentId: string
+		userId: string
+		label: string | null
+		releaseNotes: string | null
+		overrideReason?: string
+	},
 ): Promise<{ versionId: string; versionNo: number }> {
 	const document = await documentOf(lc, input.documentId)
 	await requireCentral(lc, input.userId, 'publish')
 	await foldRoom(lc, document.id)
 	const readiness = await publishReadiness(lc, document.id, input.userId)
-	if (readiness.blocked) {
-		const blocks = readiness.items.filter((i) => i.level === 'block').map((i) => i.message)
-		refuse(`Not ready to publish: ${blocks.join(' ')}`)
-	}
+	const blockers = readiness.items.filter((item) => item.level === 'block')
+	const overrideReason = input.overrideReason?.trim()
+	if (
+		input.overrideReason !== undefined &&
+		(!overrideReason || overrideReason.length > PUBLISH_OVERRIDE_REASON_MAX)
+	)
+		refuse(`Give a reason for publishing anyway (1–${PUBLISH_OVERRIDE_REASON_MAX} characters).`)
+	const remaining = overrideReason
+		? blockers.filter((item) => !canOverridePublishCheck(item.key))
+		: blockers
+	if (remaining.length > 0)
+		refuse(`Not ready to publish: ${remaining.map((item) => item.message).join(' ')}`)
 	const draft = await ensureDraft(lc, document.id, input.userId)
 	const incumbent = await publishedVersion(lc, document.id)
 	// The incumbent edition's own rows, hidden ones included: a section is unchanged when
@@ -1295,6 +1310,7 @@ export async function publish(
 		}),
 	)
 	const nextDraftId = crypto.randomUUID()
+	const actor = await lc.auth.getUserById(input.userId)
 	await lc.d.batch([
 		lc.d
 			.update(schema.versions)
@@ -1323,12 +1339,20 @@ export async function publish(
 			versionNo: draft.versionNo + 1,
 			createdBy: input.userId,
 		}),
+		lc.d.insert(schema.events).values({
+			id: crypto.randomUUID(),
+			documentId: document.id,
+			kind: 'version.published',
+			actorId: input.userId,
+			actorName: actor?.name ?? input.userId,
+			detail: {
+				versionId: draft.id,
+				versionNo: draft.versionNo,
+				label: input.label,
+				...(overrideReason ? { overrideReason, overriddenChecks: blockers } : {}),
+			},
+		}),
 	])
-	await record(lc, document.id, 'version.published', input.userId, {
-		versionId: draft.id,
-		versionNo: draft.versionNo,
-		label: input.label,
-	})
 	// The public search index holds this edition now, the document's earlier one gone.
 	await indexPublishedVersion(lc.d, document.id, draft.id, rows)
 	// A core document's published bodies are what the pathways' shared sections render:

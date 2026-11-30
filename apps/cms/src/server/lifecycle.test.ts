@@ -978,3 +978,121 @@ describe('core changes reaching a published pathway (L-3)', () => {
 		expect(change?.annotated.changed).toBe(true)
 	})
 })
+
+// Independent documents: override tests must not alter the lifecycle fixtures above.
+describe('publishing with an editorial override', () => {
+	async function fixture() {
+		const id = `override-${crypto.randomUUID()}`
+		const d = db(env.DB)
+		await d.insert(schema.documents).values({
+			id,
+			kind: 'core',
+			templateId: 'cancer-test',
+			orgId: CENTRAL,
+			slug: id,
+			title: 'Override test',
+			subject: 'cancer',
+			audience: 'cancer',
+		})
+		await d.insert(schema.sections).values({
+			id: `${id}-section`,
+			documentId: id,
+			address: '1',
+			orderIndex: 1,
+			ownership: 'owned',
+			pathwayOwnership: 'shared',
+			bodyJson: blockedBody,
+		})
+		return { documentId: id, userId: `owner@${CENTRAL}`, label: null, releaseNotes: null }
+	}
+
+	it('keeps normal gates, but publishes with a reason and atomically records the checks', async () => {
+		const input = await fixture()
+		await expect(lc.publish(lifecycle(), input)).rejects.toThrow(/Not ready to publish/)
+		const result = await lc.publish(lifecycle(), {
+			...input,
+			overrideReason: '  Approved for this release.  ',
+		})
+		const events = await db(env.DB)
+			.select()
+			.from(schema.events)
+			.where(eq(schema.events.documentId, input.documentId))
+		expect(events.filter((event) => event.kind === 'version.published')).toEqual([
+			expect.objectContaining({
+				actorId: input.userId,
+				detail: expect.objectContaining({
+					versionId: result.versionId,
+					overrideReason: 'Approved for this release.',
+					overriddenChecks: expect.arrayContaining([
+						expect.objectContaining({ key: 'placeholders', level: 'block' }),
+						expect.objectContaining({ key: 'review', level: 'block' }),
+					]),
+				}),
+			}),
+		])
+	})
+
+	it('still requires central membership and a non-blank, bounded reason', async () => {
+		const input = await fixture()
+		await expect(
+			lc.publish(lifecycle(), {
+				...input,
+				userId: `owner@${PATHWAY_ORG}`,
+				overrideReason: 'Release',
+			}),
+		).rejects.toThrow(/central organisation/)
+		for (const overrideReason of ['', '   ', 'x'.repeat(2001)])
+			await expect(lc.publish(lifecycle(), { ...input, overrideReason })).rejects.toThrow(
+				/Give a reason/,
+			)
+	})
+
+	it('does not swallow rendering failures or record a successful publication', async () => {
+		const input = await fixture()
+		await expect(
+			lc.publish(
+				{
+					...lifecycle(),
+					renderHtml: () => {
+						throw new Error('Render failed')
+					},
+				},
+				{ ...input, overrideReason: 'Release' },
+			),
+		).rejects.toThrow('Render failed')
+		expect(await lc.publishedVersion(lifecycle(), input.documentId)).toBeNull()
+		const events = await db(env.DB)
+			.select()
+			.from(schema.events)
+			.where(eq(schema.events.documentId, input.documentId))
+		expect(events.some((event) => event.kind === 'version.published')).toBe(false)
+	})
+
+	it('does not override shared core content that has never been published', async () => {
+		const core = await fixture()
+		const id = `override-pathway-${crypto.randomUUID()}`
+		await db(env.DB).insert(schema.documents).values({
+			id,
+			kind: 'pathway',
+			templateId: 'cancer-test',
+			orgId: PATHWAY_ORG,
+			slug: id,
+			title: 'Pathway override test',
+			subject: 'cancer',
+			audience: 'cancer',
+		})
+		await db(env.DB)
+			.insert(schema.sections)
+			.values({
+				id: `${id}-section`,
+				documentId: id,
+				address: '1',
+				orderIndex: 1,
+				ownership: 'shared',
+				coreSectionId: `${core.documentId}-section`,
+			})
+		await expect(
+			lc.publish(lifecycle(), { ...core, documentId: id, overrideReason: 'Release' }),
+		).rejects.toThrow(/core content.*not been published/)
+	})
+})
