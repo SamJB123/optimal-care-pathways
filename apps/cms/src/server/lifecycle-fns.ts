@@ -6,6 +6,7 @@
 
 import { createServerFn } from '@tanstack/solid-start'
 import { z } from 'zod'
+import { PUBLISH_OVERRIDE_REASON_MAX } from '#/content/publish-override.ts'
 import { AUDIENCES } from '#/ingest/legends.ts'
 import { requireUser } from './env.ts'
 import * as lifecycle from './lifecycle.ts'
@@ -90,6 +91,7 @@ export const publishDocument = createServerFn({ method: 'POST' })
 		documentIdSchema.extend({
 			label: z.string().trim().max(120).nullable(),
 			releaseNotes: z.string().trim().max(5000).nullable(),
+			overrideReason: z.string().trim().min(1).max(PUBLISH_OVERRIDE_REASON_MAX).optional(),
 		}),
 	)
 	.handler(async ({ data, context }) =>
@@ -98,6 +100,7 @@ export const publishDocument = createServerFn({ method: 'POST' })
 			userId: requireUser(context.userId),
 			label: data.label || null,
 			releaseNotes: data.releaseNotes || null,
+			overrideReason: data.overrideReason,
 		}),
 	)
 

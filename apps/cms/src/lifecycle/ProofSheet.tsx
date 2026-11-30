@@ -11,6 +11,7 @@
 import { Button, Checkbox, Field, TextArea, TextInput } from '@aicolab/ui-solid'
 import { Link } from '@tanstack/solid-router'
 import { createMemo, createSignal, For, Loading, Show, useContext } from 'solid-js'
+import { canOverridePublishCheck, PUBLISH_OVERRIDE_REASON_MAX } from '#/content/publish-override.ts'
 import { RenderedBody } from '#/content/render.tsx'
 import { changeSize, imprintDate } from '#/lib/labels.ts'
 import {
@@ -65,6 +66,14 @@ export function ProofSheet(props: { onClose: () => void }) {
 	const [label, setLabel] = createSignal('')
 	const [notes, setNotes] = createSignal('')
 	const [signed, setSigned] = createSignal(false)
+	const [override, setOverride] = createSignal(false)
+	const [overrideReason, setOverrideReason] = createSignal('')
+	const canOverride = () =>
+		readiness().blocked &&
+		readiness()
+			.items.filter((item) => item.level === 'block')
+			.every((item) => canOverridePublishCheck(item.key))
+	const overriding = () => canOverride() && override()
 	const [busy, setBusy] = createSignal(false)
 	const [error, setError] = createSignal<string | null>(null)
 	const [done, setDone] = createSignal<{ versionNo: number; at: number } | null>(null)
@@ -88,6 +97,15 @@ export function ProofSheet(props: { onClose: () => void }) {
 	})
 
 	const publish = async () => {
+		if (busy()) return
+		if (!signed()) {
+			setError('Confirm that you have read this proof before publishing.')
+			return
+		}
+		if (overriding() && !overrideReason().trim()) {
+			setError('Give a reason for publishing with outstanding checks.')
+			return
+		}
 		setBusy(true)
 		setError(null)
 		try {
@@ -96,6 +114,7 @@ export function ProofSheet(props: { onClose: () => void }) {
 					documentId: workspace.documentId,
 					label: label().trim() || null,
 					releaseNotes: notes().trim() || null,
+					...(overriding() ? { overrideReason: overrideReason().trim() } : {}),
 				},
 			})
 			setDone({ versionNo: result.versionNo, at: Date.now() })
@@ -228,11 +247,58 @@ export function ProofSheet(props: { onClose: () => void }) {
 						{/* What the edition does inside the sections it shares with core (L-4). */}
 						<LayerReportList layers={state().structure.layers} />
 
-						<section class="ocp-proof-sign" aria-labelledby="ocp-proof-sign">
+						<form
+							class="ocp-proof-sign"
+							aria-labelledby="ocp-proof-sign"
+							onSubmit={(e) => {
+								e.preventDefault()
+								void publish()
+							}}
+						>
 							<h3 id="ocp-proof-sign">Sign off</h3>
-							<Checkbox checked={signed()} onChange={(e) => setSigned(e.currentTarget.checked)}>
+							<Checkbox
+								required
+								name="signed"
+								disabled={busy()}
+								checked={signed()}
+								onChange={(e) => setSigned(e.currentTarget.checked)}
+							>
 								I have read this proof of edition {editionNo()}.
 							</Checkbox>
+							<Loading fallback={null}>
+								<Show when={canOverride()}>
+									<Checkbox
+										checked={override()}
+										disabled={busy()}
+										onChange={(e) => setOverride(e.currentTarget.checked)}
+									>
+										Publish anyway with the outstanding checks listed above.
+									</Checkbox>
+									<Show when={override()}>
+										<Field
+											label="Reason for publishing anyway (required)"
+											hint="Your reason and the outstanding checks will be recorded in the audit history. This does not approve the reviews."
+										>
+											<TextArea
+												name="overrideReason"
+												required
+												rows={3}
+												maxlength={PUBLISH_OVERRIDE_REASON_MAX}
+												value={overrideReason()}
+												disabled={busy()}
+												onInput={(e) => {
+													setOverrideReason(e.currentTarget.value)
+													e.currentTarget.setCustomValidity(
+														e.currentTarget.value.trim()
+															? ''
+															: 'Enter a reason for publishing anyway.',
+													)
+												}}
+											/>
+										</Field>
+									</Show>
+								</Show>
+							</Loading>
 							<Show when={error()}>
 								{(text) => (
 									<p class="ocp-proof-error" role="alert">
@@ -244,19 +310,25 @@ export function ProofSheet(props: { onClose: () => void }) {
 								<div class="ocp-proof-actions">
 									<Button
 										variant="solid"
-										disabled={!signed() || readiness().blocked || busy()}
-										onClick={() => void publish()}
+										type="submit"
+										disabled={(readiness().blocked && !overriding()) || busy()}
 									>
-										{busy() ? 'Publishing…' : `Publish edition ${editionNo()}`}
+										{busy()
+											? 'Publishing…'
+											: overriding()
+												? 'Publish anyway'
+												: `Publish edition ${editionNo()}`}
 									</Button>
 									<Show when={readiness().blocked}>
 										<span class="ocp-muted">
-											The gate above says what is left before this can publish.
+											{canOverride()
+												? 'Resolve the checks above, or publish anyway with a reason.'
+												: 'Resolve the content references or shared core checks above before publishing.'}
 										</span>
 									</Show>
 								</div>
 							</Loading>
-						</section>
+						</form>
 					</>
 				}
 			>
