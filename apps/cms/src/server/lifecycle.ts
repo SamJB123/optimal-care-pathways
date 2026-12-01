@@ -1378,7 +1378,11 @@ export async function publish(
 		lc,
 		await recipients(lc, document, 'viewer'),
 		`Published: ${document.title}, version ${draft.versionNo}`,
-		`Version ${draft.versionNo}${input.label ? ` (${input.label})` : ''} of "${document.title}" is published.${input.releaseNotes ? `\n\n${input.releaseNotes}` : ''}\n\n${documentLink(lc, document.id)}`,
+		`Version ${draft.versionNo}${input.label ? ` (${input.label})` : ''} of "${document.title}" is published.${
+			overrideReason
+				? `\n\n${actor?.name ?? input.userId} published it anyway, with these checks outstanding:\n${blockers.map((item) => `- ${item.message}`).join('\n')}\n\nReason: ${overrideReason}`
+				: ''
+		}${input.releaseNotes ? `\n\n${input.releaseNotes}` : ''}\n\n${documentLink(lc, document.id)}`,
 	)
 	return { versionId: draft.id, versionNo: draft.versionNo }
 }

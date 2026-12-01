@@ -1009,10 +1009,16 @@ describe('publishing with an editorial override', () => {
 	it('keeps normal gates, but publishes with a reason and atomically records the checks', async () => {
 		const input = await fixture()
 		await expect(lc.publish(lifecycle(), input)).rejects.toThrow(/Not ready to publish/)
+		const before = sentMail.length
 		const result = await lc.publish(lifecycle(), {
 			...input,
 			overrideReason: '  Approved for this release.  ',
 		})
+		// The team's publish email says it went out anyway, with what was outstanding and why.
+		const mail = sentMail.slice(before).find((m) => m.subject.startsWith('Published:'))
+		expect(mail?.text).toContain('published it anyway, with these checks outstanding:')
+		expect(mail?.text).toContain('placeholder text to replace')
+		expect(mail?.text).toContain('Reason: Approved for this release.')
 		const events = await db(env.DB)
 			.select()
 			.from(schema.events)

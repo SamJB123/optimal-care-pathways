@@ -63,7 +63,11 @@ function describe(event: ActivityRow): string {
 		case 'review.decided':
 			return d.decision === 'approved' ? 'approved the review' : 'asked for changes in the review'
 		case 'version.published':
-			return `published edition ${d.versionNo ?? '?'}${d.label ? ` (${d.label})` : ''}`
+			return `published edition ${d.versionNo ?? '?'}${d.label ? ` (${d.label})` : ''}${
+				typeof d.overrideReason === 'string'
+					? ` anyway, with outstanding checks: “${d.overrideReason}”`
+					: ''
+			}`
 		case 'section.diverged':
 			return `took an own copy of section${where}`
 		case 'section.reverted':
