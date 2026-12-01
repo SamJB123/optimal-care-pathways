@@ -74,6 +74,11 @@ export function ProofSheet(props: { onClose: () => void }) {
 			.items.filter((item) => item.level === 'block')
 			.every((item) => canOverridePublishCheck(item.key))
 	const overriding = () => canOverride() && override()
+	// The blocking checks publishing anyway cannot pass, named as the gate names them.
+	const firmBlocks = () =>
+		readiness()
+			.items.filter((item) => item.level === 'block' && !canOverridePublishCheck(item.key))
+			.map((item) => item.message)
 	const [busy, setBusy] = createSignal(false)
 	const [error, setError] = createSignal<string | null>(null)
 	const [done, setDone] = createSignal<{ versionNo: number; at: number } | null>(null)
@@ -323,7 +328,7 @@ export function ProofSheet(props: { onClose: () => void }) {
 										<span class="ocp-muted">
 											{canOverride()
 												? 'Resolve the checks above, or publish anyway with a reason.'
-												: 'Resolve the content references or shared core checks above before publishing.'}
+												: `Publishing anyway cannot pass ${firmBlocks().length === 1 ? 'this check' : 'these checks'}: ${firmBlocks().join(' ')}`}
 										</span>
 									</Show>
 								</div>
