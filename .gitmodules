@@ -1,12 +1,12 @@
 [submodule "packages/better-auth"]
 	path = packages/better-auth
-	url = https://github.com/SamJB123/aicolab-better-auth.git
+	url = https://github.com/AI-CoLab/aicolab-better-auth.git
 [submodule "packages/cloudflare"]
 	path = packages/cloudflare
-	url = https://github.com/SamJB123/aicolab-cloudflare.git
+	url = https://github.com/AI-CoLab/aicolab-cloudflare.git
 [submodule "packages/room-service"]
 	path = packages/room-service
-	url = https://github.com/SamJB123/aicolab-room-service.git
+	url = https://github.com/AI-CoLab/aicolab-room-service.git
 [submodule "packages/solid"]
 	path = packages/solid
 	url = https://github.com/SamJB123/aicolab-solid.git
@@ -15,4 +15,4 @@
 	url = https://github.com/SamJB123/aicolab-ui-solid.git
 [submodule "packages/app-kit"]
 	path = packages/app-kit
-	url = https://github.com/SamJB123/aicolab-app-kit.git
+	url = https://github.com/AI-CoLab/aicolab-app-kit.git
