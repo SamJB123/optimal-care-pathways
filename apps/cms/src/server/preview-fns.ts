@@ -11,6 +11,7 @@ import { createServerFn } from '@tanstack/solid-start'
 import { z } from 'zod'
 import { principleAddresses } from '#/api/principle-addresses.ts'
 import { referencesFor } from '#/api/published.ts'
+import { indexBoxes, readerBoxes, type TemplateBoxes } from '#/content/reader-boxes.ts'
 import { documentName } from '#/lib/labels.ts'
 import { requireUser } from './env.ts'
 import {
@@ -37,7 +38,12 @@ export const draftReading = createServerFn({ method: 'GET' })
 			ensureDraft(lc, document.id, userId),
 		])
 		const addressOf = new Map(resolved.map((s) => [s.row.id, s.row.address]))
-		const sections = resolved.filter(live)
+		const sections = resolved.filter(live).map((s) => {
+			if (document.kind !== 'pathway') return s
+			const boxes: TemplateBoxes = new Map()
+			indexBoxes(boxes, s.core, s.notes)
+			return { ...s, publishable: readerBoxes(s.publishable, document.subject, boxes) }
+		})
 		return {
 			document: {
 				id: document.id,

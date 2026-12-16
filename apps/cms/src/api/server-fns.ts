@@ -137,9 +137,8 @@ export const publishedDocumentFull = createServerFn({ method: 'GET' })
 	})
 
 /**
- * The layered reading for its page (P-1): a cancer pathway with population pathways, block by
- * block, each block its node and its source, with each pathway's name and colour for the
- * labels. The same operation every door serves.
+ * The published reading for its page (P-1). Use the same headings, groups
+ * and references as the API, with the colours and choices for this page.
  */
 export const composedReading = createServerFn({ method: 'GET' })
 	.inputValidator(
@@ -178,6 +177,9 @@ export const composedReading = createServerFn({ method: 'GET' })
 		)
 		return {
 			cancer: composed.cancer,
+			readWith: (await listDocuments.handler({}, ctx)).documents
+				.filter(readsWith)
+				.map((d) => ({ slug: d.slug, title: d.title })),
 			guide: data.guide === true,
 			populations: composed.populations,
 			accents: Object.fromEntries(slugs.map((s) => [s, accentOf.get(s) ?? null])),

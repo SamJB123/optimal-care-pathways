@@ -1,49 +1,200 @@
-/* The layered reading: each block beside its source. The template's words read plain; a
-   pathway's own carry a rule in its family colour and its name under them. */
-.ocp-composed-legend {
-	list-style: none;
-	display: flex;
-	flex-wrap: wrap;
-	gap: 0.4rem 1.25rem;
-	margin: 0 0 1.5rem;
-	padding: 0;
-	font-size: var(--t-sm);
-	color: var(--color-base-content-muted);
+/* The combined page uses the published typography. A short name and one
+   rule belong to a passage as a whole, including the heading it opens. */
+.ocp-composed-editions {
+	gap: 0.55rem;
+	margin-block-start: 0.85rem;
 }
-.ocp-composed-legend li::before {
-	content: "";
-	display: inline-block;
-	inline-size: 0.75rem;
-	block-size: 0.75rem;
-	margin-inline-end: 0.4rem;
-	vertical-align: -0.05rem;
-	border-radius: 2px;
-	border: 1px solid var(--hair-strong);
+.ocp-composed-editions li {
+	padding-inline-start: 0.8rem;
+	border-inline-start: 3px solid var(--family, var(--color-primary));
 }
-.ocp-composed-legend li[data-source="pathway"]::before {
-	background: var(--family, var(--color-primary));
-	border-color: transparent;
+.ocp-composed .ocp-published {
+	overflow-wrap: anywhere;
 }
-.ocp-composed-block {
-	margin-block: 0.35rem;
+.ocp-composed-anchor {
+	display: block;
+	scroll-margin-block-start: calc(var(--ocp-mast) + 4rem);
 }
-.ocp-composed-block[data-source="pathway"] {
-	padding-inline-start: 0.75rem;
+.ocp-composed-group {
+	min-inline-size: 0;
+}
+.ocp-composed-group > .ocp-published-section:last-child {
+	margin-block-end: 0;
+}
+.ocp-composed-group + .ocp-composed-group {
+	margin-block-start: 1.25rem;
+}
+.ocp-composed-group[data-named] {
+	padding-inline-start: clamp(0.75rem, 2vw, 1.2rem);
 	border-inline-start: 3px solid var(--family, var(--color-primary));
 }
 .ocp-composed-label {
-	margin: 0.1rem 0 0;
-	font-size: var(--t-xs);
-	color: var(--color-base-content-muted);
+	margin: 0 0 0.35rem;
+	font-size: var(--t-sm);
+	font-weight: 600;
+	color: var(--family-ink, var(--color-primary));
+	break-after: avoid-page;
+}
+.ocp-composed-group[data-named] > .ocp-published-title {
+	scroll-margin-block-start: calc(var(--ocp-mast) + 5rem);
+}
+.ocp-composed-section[data-depth="0"] > .ocp-composed-group > .ocp-published-title {
+	font-size: clamp(1.5rem, 3vw, var(--t-3xl));
+	letter-spacing: -0.01em;
+	color: var(--family-ink, var(--color-base-content));
+	margin-block-end: 0.75rem;
+}
+.ocp-composed-section[data-depth="1"] > .ocp-composed-group > .ocp-published-title {
+	font-size: var(--t-xl);
+}
+.ocp-composed-section[data-depth="2"] > .ocp-composed-group > .ocp-published-title {
+	font-size: var(--t-lg);
 }
 .ocp-composed-note {
-	margin: 0.2rem 0 0;
-	padding: 0.3rem 0.6rem;
+	margin: 0.5rem 0 0;
+	padding: 0.4rem 0.65rem;
 	font-size: var(--t-sm);
 	border-radius: 0.3rem;
 	background: color-mix(in oklab, var(--color-warning, #b45309) 10%, transparent);
+	break-before: avoid-page;
 }
-.ocp-composed-from {
-	font-weight: 400;
-	color: var(--color-base-content-muted);
+.ocp-composed-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.6rem;
+	font-size: var(--t-sm);
+	margin-block: 0.5rem 1rem;
+}
+.ocp-composed-actions a {
+	color: var(--family-ink, var(--color-primary));
+	text-decoration: underline;
+	text-decoration-thickness: 1px;
+	text-underline-offset: 0.2em;
+}
+.ocp-composed-parts summary {
+	cursor: pointer;
+	color: var(--family-ink, var(--color-primary));
+	font-weight: 600;
+}
+.ocp-composed-parts[open] {
+	flex-basis: 100%;
+}
+.ocp-composed-parts ul {
+	padding-inline-start: 1.15rem;
+	margin-block: 0.25rem 0;
+	list-style: none;
+}
+.ocp-composed-parts li a {
+	display: inline-block;
+	padding-block: 0.4rem;
+}
+.ocp-composed-actions .seg {
+	max-inline-size: 100%;
+	min-inline-size: 0;
+}
+.ocp-composed-actions .seg-btn {
+	white-space: normal;
+}
+@media screen {
+	/* Print always gets the unfiltered reading, even with a tab selected. */
+	.ocp-composed [data-guide-hidden],
+	.ocp-composed-chapter[data-filtered] .ocp-composed-label,
+	.ocp-composed-chapter[data-filtered] .ocp-composed-note {
+		display: none;
+	}
+	.ocp-composed-chapter[data-filtered] .ocp-composed-group[data-named] {
+		border: none;
+		padding: 0;
+	}
+}
+/* Word's column widths are fixed in pixels. Let the common two- and
+   three-column grids fit their reading column. A wide matrix with merged
+   cells has to scroll locally to keep the relationships between cells. */
+@media screen {
+	.ocp-composed .ocp-body:has(table) {
+		container-type: inline-size;
+		overflow-x: auto;
+		overscroll-behavior-inline: contain;
+	}
+	@container (width < 43rem) {
+		.ocp-composed .ocp-body table:not(:has(col:nth-child(4))) colgroup {
+			display: none;
+		}
+		.ocp-composed .ocp-body table:not(:has(col:nth-child(4))) :is(th, td) {
+			padding: 0.35em 0.45em;
+			overflow-wrap: anywhere;
+		}
+	}
+	.ocp-composed-actions .seg {
+		anchor-scope: --seg-active;
+		flex-wrap: wrap;
+		--ui-seg-tab-pad-inline: 0.6rem;
+		--ui-seg-inactive-ink: var(--color-base-content-muted);
+	}
+	.ocp-composed-actions .seg-btn {
+		flex: 1 1 auto;
+		max-inline-size: 100%;
+	}
+	@media (width < 40rem) {
+		.ocp-composed-actions .seg-btn {
+			flex-basis: 5.5rem;
+			min-block-size: 2.75rem;
+		}
+		.ocp-composed-group[data-named] > .ocp-published-title {
+			scroll-margin-block-start: calc(var(--ocp-mast) + 6rem);
+		}
+	}
+}
+@media print {
+	.ocp-composed-actions,
+	.ocp-guide-only {
+		display: none;
+	}
+	.ocp-composed-group:has(.ocp-published-title):not(:has(.ocp-body)) {
+		break-after: avoid-page;
+	}
+	.ocp-composed.ocp-reading-guide .ocp-imprint-edition {
+		display: none;
+	}
+
+	/* A label must travel with its opening box. Longer runs can flow
+	   over pages. Each guide step can be pulled out and read on its own. */
+	.ocp-composed-group[data-named]:has(.ocp-body > :is(.ocp-box, .ocp-timeframe):first-child):not(
+		:has(.ocp-body > :nth-child(4))
+	) {
+		break-inside: avoid-page;
+	}
+	.ocp-composed-group:not(:has(.ocp-body)) + .ocp-composed-group {
+		break-before: avoid-page;
+	}
+	.ocp-reading-guide .ocp-composed-chapter + .ocp-composed-chapter:has(.ocp-composed-actions) {
+		break-before: page;
+	}
+
+	.ocp-composed.ocp-reading-guide .ocp-body {
+		font-size: 11pt;
+		line-height: 1.35;
+	}
+	.ocp-composed.ocp-reading-guide .ocp-composed-section {
+		margin-block: 0.92rem;
+	}
+	.ocp-composed.ocp-reading-guide .ocp-composed-section[data-depth="0"] {
+		margin-block-start: 1.35rem;
+		padding-block-start: 0.65rem;
+	}
+	.ocp-composed.ocp-reading-guide .ocp-composed-group + .ocp-composed-group {
+		margin-block-start: 0.65rem;
+	}
+	.ocp-composed.ocp-reading-guide .ocp-published-title {
+		margin-block-end: 0.25rem;
+	}
+	.ocp-composed.ocp-reading-guide .ocp-composed-label {
+		margin-block-end: 0.18rem;
+	}
+	.ocp-composed.ocp-reading-guide .ocp-imprint-head {
+		margin-block-end: 1.4rem;
+		padding-block-end: 1rem;
+	}
 }

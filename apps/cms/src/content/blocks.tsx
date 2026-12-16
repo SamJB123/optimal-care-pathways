@@ -49,7 +49,7 @@ import {
 	type JsonNode,
 	type ResourceAttrs,
 } from './schema.ts'
-import { resourceHref } from './typed-links.ts'
+import { readingHref, resourceHref } from './typed-links.ts'
 
 /** What a rendered body needs beyond its own JSON (decisions 15, 50); the page provides
  *  it, the blocks read it. An accessor, so a page whose derived view moves (a fold that
@@ -331,7 +331,7 @@ export function ResourceListBlock(props: BlockProps<Record<string, never>>) {
  *  (P-5) goes to its section by key as this document or the Principles stand. */
 function ResourceTitle(props: { attrs: ResourceAttrs }) {
 	const derived = useContext(DerivedContext)
-	const href = () => resourceHref({ ...props.attrs }, derived())
+	const href = () => readingHref(resourceHref({ ...props.attrs }, derived()), derived())
 	return (
 		<Show
 			when={props.attrs.url !== ''}
@@ -601,6 +601,13 @@ export function PathwayMap(props: {
 	attention?: (address: string) => { count: number; lines: string[] } | undefined
 	class?: string
 }) {
+	const derived = useContext(DerivedContext)
+	const stepHref = (address: string) =>
+		props.map.documentId
+			? `/d/${props.map.documentId}/${address}`
+			: readingHref(`#${address}`, derived())
+	const supportHref = (item: PathwayMapView['rail']['items'][number]) =>
+		stepHref(props.map.documentId ? item.partAddress : item.address)
 	const attentionOf = (node: PathwayMapView['nodes'][number]) =>
 		node.address && props.attention ? props.attention(node.address) : undefined
 	const nodes = (): FlowMapNode[] =>
@@ -612,7 +619,7 @@ export function PathwayMap(props: {
 			row: node.row,
 			rowSpan: node.rowSpan,
 			kind: node.kind,
-			href: node.address ? `/d/${props.map.documentId}/${node.address}` : undefined,
+			href: node.address ? stepHref(node.address) : undefined,
 			signal:
 				node.kind === 'step' && props.attention
 					? (() => {
@@ -661,9 +668,7 @@ export function PathwayMap(props: {
 		}))
 	const rail = (): FlowMapRail => ({
 		label: props.map.rail.label,
-		href: props.map.rail.items[0]
-			? `/d/${props.map.documentId}/${props.map.rail.items[0].partAddress}`
-			: undefined,
+		href: props.map.rail.items[0] ? supportHref(props.map.rail.items[0]) : undefined,
 		preview:
 			props.map.rail.items.length > 0
 				? () => (
@@ -674,7 +679,7 @@ export function PathwayMap(props: {
 								<For each={props.map.rail.items}>
 									{(item) => (
 										<li>
-											<a href={`/d/${props.map.documentId}/${item.partAddress}`}>{item.label}</a>
+											<a href={supportHref(item)}>{item.label}</a>
 										</li>
 									)}
 								</For>
@@ -819,7 +824,7 @@ export function SectionRefInline(props: {
 			data-address={ref().address}
 			data-form={props.form}
 			data-found={ref().found ? undefined : 'false'}
-			href={`#${ref().address}`}
+			href={readingHref(`#${ref().address}`, derived())}
 		>
 			{ref().text}
 		</a>

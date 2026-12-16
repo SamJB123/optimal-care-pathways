@@ -14,16 +14,10 @@ import type { SectionNote } from '#/content/notes.ts'
 import type { JsonNode } from '#/content/schema.ts'
 import type { PrincipleAddresses } from '#/content/typed-links.ts'
 import { imprintDate } from '#/lib/labels.ts'
-import {
-	composedLink,
-	editionLink,
-	guideLink,
-	guidePdfHref,
-	pdfHref,
-	publishedLink,
-} from '#/lib/links.ts'
+import { editionLink, guideLink, guidePdfHref, pdfHref, publishedLink } from '#/lib/links.ts'
 import { ReadingDocument } from './ReadingDocument.tsx'
 import { CopyLink } from './ReadingFrame.tsx'
+import { ReadWith } from './ReadWith.tsx'
 
 export interface EditionEntry {
 	version: number
@@ -127,19 +121,8 @@ export function PublishedEdition(props: {
 			}
 			aside={
 				<>
-					{/* A cancer pathway read with a population pathway, block by block (P-1). */}
-					<Show when={!earlier() && (props.data.readWith?.length ?? 0) > 0}>
-						<p class="ocp-imprint-note">
-							Read with:{' '}
-							<For each={props.data.readWith ?? []}>
-								{(p, i) => (
-									<>
-										{i() > 0 ? ' · ' : ''}
-										<Link {...composedLink(doc().slug, [p.slug])}>{p.title}</Link>
-									</>
-								)}
-							</For>
-						</p>
+					<Show when={!earlier() && props.data.readWith}>
+						{(available) => <ReadWith cancer={doc().slug} populations={available()} />}
 					</Show>
 					<Show when={earlier() ? current() : null}>
 						{(now) => (

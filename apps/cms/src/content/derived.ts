@@ -43,7 +43,8 @@ export interface PathwayMapNodeView {
 }
 
 export interface PathwayMapView {
-	documentId: string
+	/** No workspace id on a public page. Nodes link to its own section anchors. */
+	documentId: string | null
 	nodes: PathwayMapNodeView[]
 	edges: {
 		from: string
@@ -99,6 +100,9 @@ export interface DerivedView {
 	principles?: PrincipleAddresses | null
 	/** The blocks a cross-reference lands on (P-5), by id: each draws an anchor. */
 	anchors?: readonly string[]
+	/** A section or step read on its own. Cross-references to other
+	 * sections open the complete reading with the same editions. */
+	partial?: { visible: readonly string[]; complete: string }
 	/** The document's glossary by term (V-5): where a term link goes, and what it says. */
 	glossary?: Record<string, { blockId: string | null; definition: string }>
 	/** In a pathway's workspace, where each guide timeframe box draws its words from (Q-2), by
@@ -230,7 +234,7 @@ export interface MapTopologyInput {
  * cards are the Principles document's principle sections.
  */
 export function pathwayMapView(input: {
-	documentId: string
+	documentId: string | null
 	topology: MapTopologyInput
 	sections: MapSectionInput[]
 	principles: {

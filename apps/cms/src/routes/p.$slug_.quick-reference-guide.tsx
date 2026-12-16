@@ -9,14 +9,15 @@
 
 import { Notice } from '@aicolab/ui-solid'
 import { createFileRoute, Link, redirect } from '@tanstack/solid-router'
-import { createMemo, For, Show } from 'solid-js'
+import { createMemo, Show } from 'solid-js'
 import { guideStepOf } from '#/api/published.ts'
 import { publishedGuide } from '#/api/server-fns.ts'
 import { Masthead } from '#/components/Masthead.tsx'
 import { imprintDate } from '#/lib/labels.ts'
-import { composedLink, guidePdfHref, libraryLink, publishedLink } from '#/lib/links.ts'
+import { guidePdfHref, libraryLink, publishedLink } from '#/lib/links.ts'
 import { ReadingDocument } from '#/published/ReadingDocument.tsx'
 import { CopyLink } from '#/published/ReadingFrame.tsx'
+import { ReadWith } from '#/published/ReadWith.tsx'
 import { printedEditionFor } from '#/server/legacy-fns.ts'
 import { QRG_PART } from '#/template/templates.ts'
 
@@ -121,23 +122,7 @@ function GuideReading(props: { guide: Guide }) {
 					<CopyLink />
 				</>
 			}
-			aside={
-				<Show when={props.guide.readWith.length > 0}>
-					<p class="ocp-imprint-note">
-						Read with:{' '}
-						<For each={props.guide.readWith}>
-							{(p, i) => (
-								<>
-									{i() > 0 ? ' · ' : ''}
-									<Link {...composedLink(doc().slug, [p.slug], { guide: true })}>
-										{p.title}’s guide
-									</Link>
-								</>
-							)}
-						</For>
-					</p>
-				</Show>
-			}
+			aside={<ReadWith cancer={doc().slug} populations={props.guide.readWith} guide />}
 		/>
 	)
 }

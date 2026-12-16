@@ -1,185 +1,428 @@
 /**
- * The layered reading (P-1, P-3, A-2; decisions 14, 197): a cancer pathway with any number of
- * population pathways, read as one, block by block. Pure: the operation (get_composed) and the
- * page read the published versions and hand them in.
- *
- *   - The cancer pathway is the spine: its sections in its order, each block labelled by its
- *     source (core's, or the cancer pathway's own).
- *   - Each population pathway's blocks, section by section in its order: a block whose words
- *     a block already in the reading has, word for word, is that block, shown once and marked
- *     as in that pathway too (core text both templates print, decision 197; and the text two
- *     pathways' own sections both hold). Any other stands after the block it follows (its
- *     anchor: the last of its section's blocks already in the reading), labelled by its
- *     pathway; one whose section has no block in the reading yet starts the section of the
- *     same address, or a section of its own after the spine.
- *   - A core block a population pathway left out (P-3) is noted on that block in the reading:
- *     not relevant for its group, with the pathway's words for why where it wrote them. Its
- *     own copy of a core block stands beside that block, noted as different for its group.
- *
- * Word for word means as normalWords compares (case, spacing, quotation marks aside); a block
- * with no words (a figure, a derived schematic) is never another block.
+ * A consolidated reading of published pathways (decisions 14, 197). The unit readers
+ * navigate is a heading. Within it, matching blocks divide runs of each pathway's own
+ * content. Never use a sentence somewhere else in the book as a place to insert text.
  */
 
+import { inlineText } from '#/content/derived.ts'
 import type { JsonNode } from '#/content/schema.ts'
-import { normalWords, textsOf } from '#/update/sentences.ts'
+import { lcs } from '#/export/align.ts'
+import { blockIdentity, sharedCitations } from './compose-match.ts'
 
-/** A section of one pathway's published version, as the reading reads it. */
-export interface ReadingSection {
+export interface ReadingHeading {
 	address: string
 	key: string | null
 	title: string | null
 	printedNumber: string | null
 	parentAddress: string | null
-	/** Its body as published (core's with the pathway's layers over it, or its own). */
+	titleCitations?: string[]
+}
+
+export interface ReadingSection extends ReadingHeading {
 	body: JsonNode | null
-	/** A section the pathway holds of its own: every block of it is the pathway's. */
 	owned: boolean
-	/** In a section shared with core, the pathway's own blocks: its copies and inserts. Every
-	 *  other block of such a section is core's. */
+	/** The pathway's copies and inserts, including changes inside a container. */
 	own: ReadonlySet<string>
-	/** Core blocks the pathway left out, as core prints them (the pathway's subject filled), with
-	 *  its words for why where it wrote them. */
 	leftOut: readonly { node: JsonNode; note: string | null }[]
-	/** Its own copies of core blocks: the copy's id → core's block it stands for (subject filled). */
 	copies: ReadonlyMap<string, JsonNode>
+	copyNotes?: Readonly<Record<string, string>>
 }
 
 export interface ReadingInput {
 	slug: string
-	/** Its group or cancer as a reader names it ("older people"). */
 	subject: string
 	sections: readonly ReadingSection[]
+}
+
+/** A contiguous range of blocks, or rows inside a table/checklist, in reading order.
+ * The names above this range are omitted when every selected pathway carries it. */
+export interface SourceGroup {
+	start: number
+	count: number
+	pathways: string[]
 }
 
 export type BlockSource = 'core' | 'pathway'
 
 export interface ComposedBlock {
 	node: JsonNode
-	/** Core's (the template's), or the pathway's own. */
 	source: BlockSource
-	/** The pathway it is read from. */
 	from: string
-	/** The other pathways that hold it, word for word. */
 	alsoIn: string[]
 	notes: { from: string; kind: 'not-relevant' | 'differs'; text: string | null }[]
+	/** Only present for a container assembled from different pathways' rows. */
+	rowGroups?: SourceGroup[]
 }
 
 export interface ComposedSection {
-	section: Omit<ReadingSection, 'body' | 'owned' | 'own' | 'leftOut' | 'copies'>
-	/** The pathway whose section it is: the cancer pathway's, or a population pathway's own. */
+	section: ReadingHeading
 	from: string
 	source: 'cancer' | 'population'
+	/** The original headings, including ones whose body is entirely shared. */
+	headings: (ReadingHeading & { from: string })[]
 	blocks: ComposedBlock[]
+	groups: SourceGroup[]
 }
 
-const idOf = (node: JsonNode): string | null =>
-	typeof node.attrs?.blockId === 'string' ? node.attrs.blockId : null
-
-/** A block's words as compared; null for a block with none, which is never another block. */
-function wordsOf(node: JsonNode): string | null {
-	const words = normalWords(textsOf(node).join('\n'))
-	return words ? `${node.type}:${words}` : null
-}
-
-const metaOf = (s: ReadingSection): ComposedSection['section'] => ({
+const headingOf = (s: ReadingSection): ReadingHeading => ({
 	address: s.address,
 	key: s.key,
 	title: s.title,
 	printedNumber: s.printedNumber,
 	parentAddress: s.parentAddress,
+	titleCitations: s.titleCitations ?? [],
 })
+
+const idOf = (n: JsonNode) => (typeof n.attrs?.blockId === 'string' ? n.attrs.blockId : null)
+
+type Identity = (n: JsonNode) => string | null
+type Contribution = { from: string; section: ReadingSection }
+// A merge keeps the original notes array on a shared block.
+type Variations = Map<ComposedBlock['notes'], ComposedBlock[]>
+
+/** Some unnumbered headings are implicit in the other template. For example its
+ * “Types” runs straight into “Using Optimal Care Pathways”. The *whole* missing
+ * sibling must be the identical tail of the preceding sibling, under the same parent. */
+function splitImplicitHeadings(
+	spine: readonly ReadingSection[],
+	sections: readonly ReadingSection[],
+	identity: Identity,
+): ReadingSection[] {
+	const present = new Set(sections.map((s) => s.address))
+	const next = new Map(spine.map((s, i) => [s.address, spine[i + 1]]))
+	return sections.flatMap((s) => {
+		const sibling = next.get(s.address)
+		if (
+			!sibling ||
+			sibling.printedNumber ||
+			present.has(sibling.address) ||
+			sibling.parentAddress !== s.parentAddress ||
+			!s.parentAddress
+		)
+			return [s]
+		const tail = sibling.body?.content ?? []
+		const nodes = s.body?.content ?? []
+		const cut = nodes.length - tail.length
+		if (
+			cut < 1 ||
+			tail.length < 2 ||
+			!tail.every((n, i) => {
+				const other = nodes[cut + i]
+				const key = identity(n)
+				return other && key && key === identity(other)
+			})
+		)
+			return [s]
+		return [
+			{ ...s, body: { type: 'doc', content: nodes.slice(0, cut) } },
+			{ ...s, ...headingOf(sibling), key: null, body: { type: 'doc', content: nodes.slice(cut) } },
+		]
+	})
+}
+
+/** Merge sibling lists under their parent. Each new heading goes before its next
+ * known sibling, or at the end of this parent's children. It keeps its own subtree. */
+function outline(cancer: ReadingInput, populations: readonly ReadingInput[], identity: Identity) {
+	const entries = new Map<string, Contribution[]>()
+	const children = new Map<string | null, string[]>()
+	for (const doc of [cancer, ...populations]) {
+		const sections =
+			doc === cancer ? doc.sections : splitImplicitHeadings(cancer.sections, doc.sections, identity)
+		const next = new Map<string | null, string>()
+		for (let i = sections.length - 1; i >= 0; i--) {
+			const s = sections[i]
+			if (!s) continue
+			const parent = s.parentAddress
+			const existing = entries.get(s.address)
+			const item = { from: doc.slug, section: s }
+			if (existing) existing.push(item)
+			else {
+				entries.set(s.address, [item])
+				const siblings = children.get(parent) ?? []
+				const before = next.get(parent)
+				const index = before ? siblings.indexOf(before) : -1
+				siblings.splice(index < 0 ? siblings.length : index, 0, s.address)
+				children.set(parent, siblings)
+			}
+			next.set(parent, s.address)
+		}
+	}
+	const ordered: Contribution[][] = []
+	function visit(address: string) {
+		const entry = entries.get(address)
+		if (!entry) return
+		entries.delete(address)
+		ordered.push(entry)
+		for (const child of children.get(address) ?? []) visit(child)
+	}
+	for (const root of children.get(null) ?? []) visit(root)
+	// A partial outline may not include every parent.
+	for (const address of entries.keys()) visit(address)
+	return ordered
+}
+
+/** Pair in sequence, once per occurrence. Gaps keep the complete first contribution,
+ * then the complete next contribution. No sorting of the individual paragraphs. */
+function combine<T>(
+	a: readonly T[],
+	b: readonly T[],
+	key: (item: T) => string | null,
+	join: (left: T, right: T) => T,
+): T[] {
+	const comparable = (item: T) => key(item) ?? Symbol()
+	const out: T[] = []
+	let i = 0
+	let j = 0
+	for (const [x, y] of lcs(a.map(comparable), b.map(comparable))) {
+		out.push(...a.slice(i, x), ...b.slice(j, y))
+		const left = a[x]
+		const right = b[y]
+		if (left && right) out.push(join(left, right))
+		i = x + 1
+		j = y + 1
+	}
+	return [...out, ...a.slice(i), ...b.slice(j)]
+}
+
+function groupsOf(sources: readonly string[][]): SourceGroup[] {
+	const groups: SourceGroup[] = []
+	sources.forEach((pathways, start) => {
+		const last = groups.at(-1)
+		if (
+			last &&
+			last.pathways.length === pathways.length &&
+			pathways.every((slug, i) => slug === last.pathways[i])
+		)
+			last.count++
+		else groups.push({ start, count: 1, pathways })
+	})
+	return groups
+}
+
+/** Only join rows that can stand on their own under the same heading. A rowspan
+ * ties rows together. A different heading or grid calls for separate whole tables. */
+function rowKey(n: JsonNode, identity: Identity): string | null {
+	const rows = n.content ?? []
+	const head = rows[0]
+	if (!head || rows.length < 2) return null
+	if (
+		n.type === 'box' &&
+		head.type === 'banner' &&
+		rows.some((r) => r.type === 'list' && r.attrs?.kind === 'check') &&
+		rows.every((r) => r.type === 'banner' || (r.type === 'list' && r.attrs?.kind === 'check'))
+	) {
+		const banners = rows.filter((r) => r.type === 'banner').map(identity)
+		return banners.every(Boolean) ? JSON.stringify(['checklist', n.attrs?.kind, banners]) : null
+	}
+	if (n.type !== 'table' || !head.content?.every((c) => c.type === 'tableHeaderCell')) return null
+	// A second header band can give different meanings to identical cells.
+	if (rows.slice(1).some((r) => r.content?.every((c) => c.type === 'tableHeaderCell'))) return null
+	const width = (row: JsonNode) =>
+		(row.content ?? []).reduce((total, c) => total + Number(c.attrs?.colspan ?? 1), 0)
+	const columns = width(head)
+	if (
+		!columns ||
+		rows.some(
+			(r) => width(r) !== columns || r.content?.some((c) => Number(c.attrs?.rowspan ?? 1) !== 1),
+		)
+	)
+		return null
+	const title = identity(head)
+	return title ? JSON.stringify(['table', columns, title]) : null
+}
+
+function mergeBlock(a: ComposedBlock, b: ComposedBlock, identity: Identity): ComposedBlock {
+	if (!a.rowGroups && identity(a.node) === identity(b.node))
+		return { ...a, alsoIn: [...a.alsoIn, b.from] }
+	// Each row remains a valid child of the original table or box. Source labels are
+	// presentation, separate from the published words and their durable block ids.
+	let band = 0
+	// Identical check items under two different subheadings have different
+	// meanings. Compare them only within the corresponding subheading.
+	const row = (node: JsonNode) => {
+		if (node.type === 'banner') band++
+		const key = identity(node)
+		return { node, key: key && `${band}:${key}` }
+	}
+	const left = (a.node.content ?? []).map((node, i) => ({
+		...row(node),
+		pathways: a.rowGroups?.find((g) => i >= g.start && i < g.start + g.count)?.pathways ?? [
+			a.from,
+			...a.alsoIn,
+		],
+	}))
+	band = 0
+	const right = (b.node.content ?? []).map((node) => ({ ...row(node), pathways: [b.from] }))
+	const rows = combine(
+		left,
+		right,
+		(r) => r.key,
+		(x, y) => ({
+			...x,
+			pathways: [...x.pathways, ...y.pathways],
+		}),
+	)
+	return {
+		...a,
+		node: { ...a.node, content: rows.map((r) => r.node) },
+		alsoIn: [],
+		rowGroups: groupsOf(rows.map((r) => r.pathways)),
+	}
+}
+
+function ownBlock(node: JsonNode, own: ReadonlySet<string>): boolean {
+	const id = idOf(node)
+	return (id !== null && own.has(id)) || !!node.content?.some((child) => ownBlock(child, own))
+}
+
+/**
+ * The flat list schema stores each bullet as a separate block. An ordinary
+ * list and its introductory sentence are one passage. Matching individual
+ * bullets across different statements would detach them from their context.
+ * Checklists intentionally support item-by-item comparison.
+ *
+ * A publication record is likewise a unit. An identical line (a date, an
+ * address) in the middle of two different records belongs with each record.
+ */
+function alignmentKeys(blocks: ComposedBlock[], identity: Identity, record: boolean) {
+	const keys = new Map<ComposedBlock, string | null>()
+	const bullet = (b?: ComposedBlock) => b?.node.type === 'list' && b.node.attrs?.kind !== 'check'
+	for (let i = 0; i < blocks.length; ) {
+		const first = blocks[i]
+		if (!first) break
+		let end = i + 1
+		if (record) {
+			while (blocks[end]?.from === first.from) end++
+		} else if (
+			bullet(first) ||
+			(first.node.type === 'paragraph' && inlineText(first.node).trimEnd().endsWith(':'))
+		) {
+			while (blocks[end]?.from === first.from && bullet(blocks[end])) end++
+		}
+		if (end === i + 1) keys.set(first, rowKey(first.node, identity) ?? identity(first.node))
+		else {
+			const unit = blocks.slice(i, end)
+			const words = unit.map((b) => identity(b.node))
+			const key = words.every(Boolean) ? JSON.stringify(words) : null
+			for (const [j, b] of unit.entries()) keys.set(b, key ? `${j}:${key}` : null)
+		}
+		i = end
+	}
+	return keys
+}
+
+function addContribution(
+	blocks: ComposedBlock[],
+	{ from, section }: Contribution,
+	identity: Identity,
+	variations: Variations,
+): ComposedBlock[] {
+	const record = section.address === 'preface/publication-details'
+	const incoming: ComposedBlock[] = []
+	const match = (n: JsonNode) => {
+		const key = identity(n)
+		return key ? blocks.find((b) => identity(b.node) === key) : undefined
+	}
+	for (const node of section.body?.content ?? []) {
+		const block: ComposedBlock = {
+			node,
+			from,
+			source: section.owned || ownBlock(node, section.own) ? 'pathway' : 'core',
+			alsoIn: [],
+			notes: [],
+		}
+		const id = idOf(node)
+		const original = id ? section.copies.get(id) : undefined
+		const base = original && match(original)
+		if (base && id && identity(base.node) !== identity(node)) {
+			base.notes.push({ from, kind: 'differs', text: section.copyNotes?.[id] ?? null })
+			if (!record) {
+				const copies = variations.get(base.notes) ?? []
+				const key = identity(node)
+				const same =
+					key &&
+					copies.find(
+						(b) => b.from !== from && !b.alsoIn.includes(from) && identity(b.node) === key,
+					)
+				if (same) same.alsoIn.push(from)
+				else copies.push(block)
+				variations.set(base.notes, copies)
+				continue
+			}
+		}
+		incoming.push(block)
+	}
+	if (!blocks.length) return incoming
+	const left = alignmentKeys(blocks, identity, record)
+	const right = alignmentKeys(incoming, identity, record)
+	const result = combine(
+		blocks,
+		incoming,
+		(b) => left.get(b) ?? right.get(b) ?? null,
+		(a, b) => mergeBlock(a, b, identity),
+	)
+	// Migrations sometimes replace a deleted block with an identical insertion.
+	// Only call it omitted if this edition actually lacks the words.
+	for (const leftOut of section.leftOut) {
+		const key = identity(leftOut.node)
+		if (!key || incoming.some((b) => identity(b.node) === key)) continue
+		const base = result.find(
+			(b) =>
+				identity(b.node) === key &&
+				!b.notes.some((n) => n.from === from && n.kind === 'not-relevant'),
+		)
+		base?.notes.push({ from, kind: 'not-relevant', text: leftOut.note })
+	}
+	return result
+}
 
 export function composeReading(
 	cancer: ReadingInput,
 	populations: readonly ReadingInput[],
+	references: ReadonlyMap<string, string> = new Map(),
 ): ComposedSection[] {
-	const reading: ComposedSection[] = cancer.sections.map((s) => ({
-		section: metaOf(s),
-		from: cancer.slug,
-		source: 'cancer',
-		blocks: (s.body?.content ?? []).map((node) => {
-			const id = idOf(node)
-			return {
-				node,
-				source: s.owned || (id && s.own.has(id)) ? 'pathway' : 'core',
-				from: cancer.slug,
-				alsoIn: [],
-				notes: [],
-			}
-		}),
-	}))
-	// Every block in the reading by its words, and the section it stands in.
-	const byWords = new Map<string, { section: ComposedSection; block: ComposedBlock }>()
-	const remember = (section: ComposedSection, block: ComposedBlock) => {
-		const words = wordsOf(block.node)
-		if (words && !byWords.has(words)) byWords.set(words, { section, block })
+	const cache = new WeakMap<JsonNode, string | null>()
+	const sections = new Map<string, string>()
+	for (const input of [cancer, ...populations])
+		for (const s of input.sections) if (s.key) sections.set(s.key, s.address)
+	const identity = (n: JsonNode) => {
+		if (!cache.has(n)) cache.set(n, blockIdentity(n, references, sections))
+		return cache.get(n) ?? null
 	}
-	for (const section of reading) for (const block of section.blocks) remember(section, block)
-	const byAddress = new Map(reading.map((s) => [s.section.address, s]))
-
-	for (const population of populations) {
-		for (const s of population.sections) {
-			// Where this section's next block goes: after `anchor` in `at`, or at the start of `at`.
-			let at: ComposedSection | null = null
-			let anchor: ComposedBlock | null = null
-			const place = (block: ComposedBlock) => {
-				let into: ComposedSection | null = at
-				if (!into) {
-					// Nothing of this section in the reading yet: after the words of the section of
-					// its address, or a section of its own after the spine.
-					into = byAddress.get(s.address) ?? null
-					if (into) anchor = into.blocks.at(-1) ?? null
-					else {
-						into = { section: metaOf(s), from: population.slug, source: 'population', blocks: [] }
-						reading.push(into)
-						byAddress.set(s.address, into)
-					}
-				}
-				at = into
-				const after = anchor ? into.blocks.indexOf(anchor) : -1
-				into.blocks.splice(after + 1, 0, block)
-				anchor = block
-				remember(into, block)
-			}
-			for (const node of s.body?.content ?? []) {
-				const id = idOf(node)
-				const own = s.owned || (id !== null && s.own.has(id))
-				// Its own copy of a core block stands beside that block, noted as different.
-				const of = id ? s.copies.get(id) : undefined
-				const ofWords = of ? wordsOf(of) : null
-				const base = ofWords ? byWords.get(ofWords) : undefined
-				if (base) {
-					base.block.notes.push({ from: population.slug, kind: 'differs', text: null })
-					at = base.section
-					anchor = base.block
-					place({ node, source: 'pathway', from: population.slug, alsoIn: [], notes: [] })
-					continue
-				}
-				const words = wordsOf(node)
-				const same = words ? byWords.get(words) : undefined
-				if (same) {
-					if (same.block.from !== population.slug && !same.block.alsoIn.includes(population.slug))
-						same.block.alsoIn.push(population.slug)
-					at = same.section
-					anchor = same.block
-					continue
-				}
-				place({
-					node,
-					source: own ? 'pathway' : 'core',
-					from: population.slug,
-					alsoIn: [],
-					notes: [],
-				})
-			}
-			// What it left out of core: noted on the block, where the reading has it.
-			for (const left of s.leftOut) {
-				const words = wordsOf(left.node)
-				const hit = words ? byWords.get(words) : undefined
-				if (hit)
-					hit.block.notes.push({ from: population.slug, kind: 'not-relevant', text: left.note })
-			}
-		}
+	const reading: ComposedSection[] = []
+	for (const entries of outline(cancer, populations, identity)) {
+		const first = entries[0]
+		if (!first) continue
+		const headings = entries.map(({ section, from }) => ({
+			...headingOf(section),
+			from,
+			titleCitations: [
+				...new Set((section.titleCitations ?? []).map((id) => references.get(id) ?? id)),
+			],
+		}))
+		const variations: Variations = new Map()
+		let aligned: ComposedBlock[] = []
+		for (const entry of entries) aligned = addContribution(aligned, entry, identity, variations)
+		// Keep explicit replacements next to the block their note qualifies (P-3).
+		const blocks = aligned.flatMap((b) => [b, ...(variations.get(b.notes) ?? [])])
+		for (const b of blocks) b.node = sharedCitations(b.node, references)
+		const groups = groupsOf(
+			blocks.map((b) =>
+				b.rowGroups
+					? headings
+							.filter((h) => b.rowGroups?.some((g) => g.pathways.includes(h.from)))
+							.map((h) => h.from)
+					: [b.from, ...b.alsoIn],
+			),
+		)
+		reading.push({
+			section: headingOf(first.section),
+			from: first.from,
+			source: first.from === cancer.slug ? 'cancer' : 'population',
+			headings,
+			blocks,
+			groups,
+		})
 	}
 	return reading
 }

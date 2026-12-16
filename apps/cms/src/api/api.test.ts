@@ -138,6 +138,11 @@ beforeAll(async () => {
 			type: 'citation',
 			attrs: { referenceId: REF },
 		}),
+		{
+			type: 'box',
+			attrs: { kind: 'developer', icon: 'pen', blockId: 'blk_author_box' },
+			content: [{ ...paragraph(text('Examples to add:')), attrs: { blockId: 'blk_examples' } }],
+		},
 	)
 	await d.insert(schema.sections).values([
 		{
@@ -152,6 +157,14 @@ beforeAll(async () => {
 			ownership: 'owned',
 			pathwayOwnership: 'shared',
 			bodyJson: sharedBody,
+			notesJson: [
+				{
+					id: 'author-instruction',
+					anchor: 'blk_examples',
+					at: 'after',
+					content: [paragraph(text('Complete the box'))],
+				},
+			],
 		},
 		{
 			id: S_OWNED,
@@ -325,7 +338,31 @@ describe('the operation table', () => {
 		)
 	})
 
-	it('reads a cancer pathway with a population pathway block by block, shared content once (P-1, A-2)', async () => {
+	it('keeps the pen and its instruction in the template and out of reader formats', async () => {
+		const core = await callOperation(
+			getDocumentFull,
+			{ slug: `core-${run}`, format: 'json' },
+			ctx(),
+		)
+		expect(plain(core.sections[0]?.content)).toContain('Examples to add:')
+		expect(core.sections[0]?.notes?.[0]?.anchor).toBe('blk_examples')
+		for (const format of ['json', 'html', 'markdown'] as const) {
+			const one = await callOperation(getDocumentFull, { slug: PARTNER_SLUG, format }, ctx())
+			const both = await callOperation(
+				getComposed,
+				{ cancer: PARTNER_SLUG, population: POPULATION_SLUG, format },
+				ctx(),
+			)
+			for (const s of [one.sections[0], both.sections[0]]) {
+				expect(JSON.stringify(s?.content)).toContain('Multidisciplinary care')
+				expect(JSON.stringify(s?.content)).not.toMatch(
+					/Examples to add|Complete the box|developer|✎/,
+				)
+			}
+		}
+	})
+
+	it('reads a cancer pathway with a population pathway, shared content once (P-1, A-2)', async () => {
 		const composed = await callOperation(
 			getComposed,
 			{ cancer: PARTNER_SLUG, population: POPULATION_SLUG },
@@ -347,6 +384,17 @@ describe('the operation table', () => {
 		])
 		expect(composed.references.map((r) => r.number)).toEqual([1])
 		expect(composed.format).toBe('markdown')
+		expect(composed.sections[0]?.groups).toEqual([
+			{ start: 0, count: 1, pathways: [PARTNER_SLUG, POPULATION_SLUG] },
+		])
+		expect(composed.sections[0]?.content).not.toMatch(/\*\*(Breast cancer|Older people)\*\*/)
+		expect(composed.sections[1]?.content).toMatch(
+			/\*\*Breast cancer\*\*[\s\S]+breast surgeon[\s\S]+\*\*Older people\*\*[\s\S]+frailty/,
+		)
+		expect(composed.sections[1]?.headings.map((h) => h.from)).toEqual([
+			PARTNER_SLUG,
+			POPULATION_SLUG,
+		])
 		const step2 = await callOperation(
 			getComposed,
 			{ cancer: PARTNER_SLUG, population: POPULATION_SLUG, part: '2', format: 'json' },
@@ -355,7 +403,30 @@ describe('the operation table', () => {
 		expect(step2.sections.map((s) => [s.address, s.source])).toEqual([['2', 'cancer']])
 		expect(plain(step2.sections[0]?.content)).toContain('breast surgeon')
 		expect(plain(step2.sections[0]?.content)).toContain('frailty')
+		expect(step2.sections[0]?.groups).toEqual([
+			{ start: 0, count: 1, pathways: [PARTNER_SLUG] },
+			{ start: 1, count: 1, pathways: [POPULATION_SLUG] },
+		])
+		// Labels stay outside JSON so indexes address the original published blocks.
+		expect(plain(step2.sections[0]?.content)).not.toContain('Older people')
 		expect(step2.references).toEqual([])
+	})
+
+	it('requires one cancer and at least one distinct published population pathway', async () => {
+		for (const [cancer, population] of [
+			[PARTNER_SLUG, ', ,'],
+			[POPULATION_SLUG, PARTNER_SLUG],
+			[CANCER_SLUG, PARTNER_SLUG],
+		] as const)
+			await expect(callOperation(getComposed, { cancer, population }, ctx())).rejects.toThrow(
+				/cancer pathway/,
+			)
+		const result = await callOperation(
+			getComposed,
+			{ cancer: CANCER_SLUG, population: ` ${POPULATION_SLUG},${POPULATION_SLUG}` },
+			ctx(),
+		)
+		expect(result.populations.map((p) => p.slug)).toEqual([POPULATION_SLUG])
 	})
 
 	it('searches published text (stemmed, ranked, marked) and fetches an item by id', async () => {
@@ -379,6 +450,35 @@ describe('the operation table', () => {
 describe('REST through chanfana', () => {
 	const app = createApiApp()
 	const call = (path: string) => app.fetch(new Request(`${ORIGIN}${path}`), env)
+
+	it('returns only the requested combined section and the references it uses', async () => {
+		const url = `/api/v1/composed/${PARTNER_SLUG}/${POPULATION_SLUG}?section=`
+		const response = await call(`${url}1`)
+		expect(response.status).toBe(200)
+		const result = getComposed.output.parse(await response.json())
+		expect(result.sections.map((s) => s.address)).toEqual(['1'])
+		expect(result.references.map((r) => r.number)).toEqual([1])
+		expect((await call(`${url}1&part=2`)).status).toBe(404)
+		expect((await call(`${url}1.5`)).status).toBe(404)
+	})
+
+	it('serves the same ordered groups in the REST representations', async () => {
+		for (const format of ['json', 'html', 'markdown']) {
+			const response = await call(
+				`/api/v1/composed/${PARTNER_SLUG}/${POPULATION_SLUG}?part=2&format=${format}`,
+			)
+			expect(response.status).toBe(200)
+			const result = getComposed.output.parse(await response.json())
+			expect(result.sections[0]?.groups.map((g) => g.pathways)).toEqual([
+				[PARTNER_SLUG],
+				[POPULATION_SLUG],
+			])
+			if (format !== 'json')
+				expect(result.sections[0]?.content).toMatch(
+					/Breast cancer[\s\S]+breast surgeon[\s\S]+Older people[\s\S]+frailty/,
+				)
+		}
+	})
 
 	it('serves JSON from the same handlers, with 404s for missing things', async () => {
 		const list = await call('/api/v1/documents')

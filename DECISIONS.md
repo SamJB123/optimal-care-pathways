@@ -1141,6 +1141,28 @@ PDFs. Where a decision below changes an earlier one, the earlier entry says so.
     pictures are left. An icon row draws no bullet marker over its glyph. The published
     compass names the part in the document's legible ink, not its fill colour.
 
+## Combined reading implementation (16 December 2026)
+
+Following the 15 December walkthrough, the following updates the November
+implementation of P-1, P-3, A-2 and Q-4. The underlying editions stay separate.
+
+- Read by heading, including the front matter and unnumbered sections. The
+  cancer pathway supplies the outline. Keep extra headings near their siblings.
+  Compare in order within each heading. Print shared wording once without a
+  source caption. Place each distinct contribution under its pathway name,
+  cancer first and then populations in selection order. Keep reader notes for
+  omissions and variations. The API retains block provenance.
+- A compatible checklist or simple table can share individual items. Keep
+  nested lists with their item. Preserve separate blocks where the structures,
+  links, references or wording cannot safely be aligned.
+- Readers can focus on a section, or read a quick guide step one pathway at
+  a time. The guide also offers all selected pathways together. Print includes
+  every selected guide for the chosen step or for all steps.
+- In a pathway reading, template writing boxes lose their pen styling.
+  Suppress an unchanged, unfilled prompt only when the corresponding template
+  and guidance identify it. Keep answers, including drawn timeframes. Drafting,
+  review and publication checks still use the original content.
+
 ## How the owner wants the work done
 
 - Questions come as MCQs with the practical context INSIDE the question/option text

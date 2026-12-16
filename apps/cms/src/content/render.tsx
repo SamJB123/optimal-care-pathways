@@ -46,7 +46,7 @@ import {
 	type JsonMark,
 	type JsonNode,
 } from './schema.ts'
-import { linkHref, sectionLinkTarget } from './typed-links.ts'
+import { linkHref, readingHref, sectionLinkTarget } from './typed-links.ts'
 // The body's own styles travel with the renderer: a page that renders a body (the
 // review page, the hub) gets them without mounting an editor. The list sheet is the
 // one the editor uses (prosekit's, which draws the bullet itself), never the flat-list
@@ -536,7 +536,7 @@ function Marked(props: {
 	const pathway = () => derived().pathway ?? null
 	const hrefOf = (href: string) => {
 		const p = pathway()
-		return p ? withReadingPathway(href, p) : href
+		return readingHref(p ? withReadingPathway(href, p) : href, derived())
 	}
 	return (
 		<Show when={mark()} fallback={props.text}>
@@ -604,7 +604,10 @@ function Marked(props: {
 								<a
 									data-ocp="term"
 									class="ocp-term"
-									href={entry().blockId ? `#${entry().blockId}` : '#glossary'}
+									href={readingHref(
+										entry().blockId ? `#${entry().blockId}` : '#glossary',
+										derived(),
+									)}
 									title={entry().definition}
 								>
 									{inner()}
@@ -633,7 +636,7 @@ function Marked(props: {
 						<a
 							data-ocp="section"
 							data-address={sectionLinkTarget(m(), derived().sections).address}
-							href={sectionLinkTarget(m(), derived().sections).href}
+							href={readingHref(sectionLinkTarget(m(), derived().sections).href, derived())}
 						>
 							{inner()}
 						</a>

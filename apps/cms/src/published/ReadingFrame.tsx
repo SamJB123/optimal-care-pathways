@@ -15,7 +15,7 @@
 
 import { type DocsNavItem, DocsShell, Eyebrow } from '@aicolab/ui-solid'
 import type { JSX } from '@solidjs/web'
-import { children, createSignal, Show } from 'solid-js'
+import { children, createSignal, onSettled, Show } from 'solid-js'
 import { familyStyle } from '#/lib/family.ts'
 import '#/routes/print.css'
 import './reading.css'
@@ -44,8 +44,25 @@ export function ReadingFrame(props: {
 	// Element props are getters: resolved once, or hydration claims their nodes twice.
 	const links = children(() => props.links)
 	const aside = children(() => props.aside)
+	let frame: HTMLDivElement | undefined
+	// The pinned RichList renders a native link when it has an href. That
+	// branch doesn't invoke the compass's onSelect handler, so close the
+	// phone contents on a same-page jump without cancelling navigation.
+	onSettled(() => {
+		const menu = frame?.querySelector<HTMLElement>('.docs-compass-pop')
+		if (!menu) return
+		const close = (event: MouseEvent) => {
+			if (event.target instanceof Element && event.target.closest('a[href^="#"]'))
+				menu.hidePopover()
+		}
+		menu.addEventListener('click', close)
+		return () => menu.removeEventListener('click', close)
+	})
 	return (
 		<div
+			ref={(el) => {
+				frame = el
+			}}
 			class={['ocp-reading', props.class]}
 			style={familyStyle(props.accent)}
 			data-draft={props.draft ? '' : undefined}

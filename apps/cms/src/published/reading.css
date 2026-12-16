@@ -39,6 +39,10 @@
 .ocp-reading .ui-rich-list[data-navigation] {
 	--ui-color: color-mix(in oklab, var(--family, var(--color-primary)) 14%, transparent);
 }
+.ocp-reading .ui-rich-list[data-navigation] .ui-rich-list-item {
+	--ui-ink-selected: var(--color-base-content);
+	--ui-ink-hover: var(--color-base-content);
+}
 
 .ocp-reading .ui-rich-list[data-navigation] .ui-rich-list-item[data-selected] {
 	--ui-surface: color-mix(in oklab, var(--family, var(--color-primary)) 14%, transparent);
@@ -200,12 +204,12 @@
 	.ocp-reading .ocp-body {
 		font-size: var(--t-md);
 	}
-	.ocp-reading .ocp-published-section[data-depth="0"] > .ocp-published-title {
-		font-size: var(--t-2xl);
-	}
 	.ocp-reading .ocp-published-title {
 		/* Below the masthead and the compass. */
 		scroll-margin-block-start: calc(var(--ocp-mast) + 4rem);
+	}
+	.ocp-reading .ocp-published-section[data-depth="0"] > .ocp-published-title {
+		font-size: var(--t-2xl);
 	}
 }
 
@@ -227,5 +231,34 @@
 	}
 	.ocp-reading .ocp-published {
 		max-width: none;
+	}
+}
+
+.ocp-read-with summary {
+	cursor: pointer;
+	font-weight: 600;
+}
+.ocp-read-with fieldset {
+	border: none;
+	padding: 0;
+	margin: 0.75rem 0;
+}
+.ocp-read-with legend {
+	margin-bottom: 0.25rem;
+	color: var(--color-base-content-muted);
+}
+.ocp-read-with label {
+	display: flex;
+	align-items: baseline;
+	gap: 0.6rem;
+	padding-block: 0.25rem;
+	cursor: pointer;
+}
+.ocp-read-with input {
+	accent-color: var(--family-ink, var(--color-primary));
+}
+@media print {
+	.ocp-read-with {
+		display: none;
 	}
 }

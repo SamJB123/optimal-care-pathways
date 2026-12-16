@@ -6,7 +6,7 @@
 
 /** Pairs in a longest common subsequence of two sequences; none when the table would be
  *  too large to build. */
-function lcs<T>(a: readonly T[], b: readonly T[]): [number, number][] {
+export function lcs<T>(a: readonly T[], b: readonly T[]): [number, number][] {
 	const n = a.length
 	const m = b.length
 	const pairs: [number, number][] = []

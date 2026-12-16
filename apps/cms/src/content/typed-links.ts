@@ -9,7 +9,7 @@
  */
 
 import { publishedSectionHref } from '#/lib/hrefs.ts'
-import type { SectionLabels } from './derived.ts'
+import type { DerivedView, SectionLabels } from './derived.ts'
 import type { JsonMark, JsonNode } from './schema.ts'
 
 /** The Principles' sections by key, as their published edition has them, and the page they
@@ -20,6 +20,14 @@ export interface PrincipleAddresses {
 }
 
 const str = (value: unknown): string => (typeof value === 'string' ? value : '')
+
+/** Leave links within this part local. The complete reading uses the same
+ * path and a different query, so this also works at a partner slug. */
+export function readingHref(href: string, { partial }: Pick<DerivedView, 'partial'>): string {
+	return partial && href.startsWith('#') && !partial.visible.includes(href.slice(1))
+		? partial.complete + href
+		: href
+}
 
 /** Where a link goes: a Principle's section by its key as the Principles stand, else the
  *  address it was written with. */

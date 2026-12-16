@@ -20,17 +20,17 @@ export const homeLink = () => linkOptions({ to: '/' })
 export const libraryLink = () => linkOptions({ to: '/library' })
 export const adminLink = () => linkOptions({ to: '/admin' })
 export const publishedLink = (slug: string) => linkOptions({ to: '/p/$slug', params: { slug } })
-/** A cancer pathway read with population pathways, block by block (P-1). */
+/** A cancer pathway read with population pathways, heading by heading (P-1). */
 export const composedLink = (
 	slug: string,
 	populations: readonly string[],
-	options: { guide?: boolean } = {},
+	options: { guide?: boolean; step?: number; section?: string } = {},
 ) =>
 	linkOptions({
 		to: '/p/$slug/with/$population',
 		params: { slug, population: populations.join(',') },
 		// The pathways' guides read together (Q-4).
-		search: options.guide ? { guide: true } : {},
+		search: options.guide ? { guide: true, step: options.step } : { section: options.section },
 	})
 export const editionLink = (slug: string, versionNo: number) =>
 	linkOptions({ to: '/p/$slug/v/$version', params: { slug, version: String(versionNo) } })

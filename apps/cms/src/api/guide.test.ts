@@ -14,7 +14,7 @@ import type { JsonNode } from '#/content/schema.ts'
 import { db, schema } from '#/db/index.ts'
 import * as lc from '#/server/lifecycle.ts'
 import { getComposed, getDocumentFull, getQuickReferenceGuide } from './operations.ts'
-import type { ApiContext } from './published.ts'
+import { type ApiContext, alignedGuide, sectionsOfVersion, versionOf } from './published.ts'
 
 const CENTRAL = 'central'
 const run = crypto.randomUUID().slice(0, 8)
@@ -202,6 +202,41 @@ describe('the quick reference guide from its part (Q-4)', () => {
 			'Steps of the Optimal Care Pathway',
 			'Presentation and referral',
 			'Timeframes',
+		])
+	})
+
+	it('keeps the cover, edition and main guide as separate roots when all three occur', async () => {
+		const d = db(env.DB)
+		const all = await sectionsOfVersion(d, await versionOf(d, CANCER.slug))
+		const title = all.find((s) => s.parentAddress === 'quick-reference-guide')
+		if (!title) throw new Error('Guide title missing')
+		const extra = ['cover-title', 'x-edition'].map((id) => ({
+			...title,
+			sectionId: id,
+			address: `quick-reference-guide/${id}`,
+			title: id,
+		}))
+		const mapped = alignedGuide([...extra, ...all])
+		expect(mapped.filter((s) => !s.parentAddress).map((s) => s.address)).toEqual([
+			'quick-reference-guide/cover',
+			'quick-reference-guide/x-edition',
+			'quick-reference-guide',
+		])
+		expect(new Set(mapped.map((s) => s.address)).size).toBe(mapped.length)
+		expect(mapped.some((s) => s.parentAddress === s.address)).toBe(false)
+	})
+
+	it('can supply a single combined guide step with its own subheadings', async () => {
+		const section = 'quick-reference-guide/steps-of-the-optimal-care-pathway/step-2'
+		const composed = await callOperation(
+			getComposed,
+			{ cancer: CANCER.slug, population: POPULATION.slug, part: 'guide', section },
+			ctx(),
+		)
+		expect(composed.sections.map((s) => s.address)).toEqual([section, `${section}/timeframes`])
+		expect(composed.sections[1]?.headings.map((h) => h.from)).toEqual([
+			CANCER.slug,
+			POPULATION.slug,
 		])
 	})
 

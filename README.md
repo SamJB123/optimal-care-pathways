@@ -32,6 +32,48 @@ pnpm test
 Cloning: `git clone --recurse-submodules`. After a pull that moves a submodule pointer:
 `git submodule update`.
 
+## Reading pathways together
+
+Open a cancer pathway in **Published library**. Under **Read with population
+pathways**, tick the populations in reading order and choose **Read together**.
+With one eligible population, follow its link directly. Each pathway needs an
+edition published in the CMS template. An imported print edition alone cannot
+be combined.
+
+Shared text appears once. A name above a passage, checklist item or table row
+identifies whose wording follows. The cancer pathway sets the heading order.
+Additional headings stay under their parent.
+
+- Choose a step and **Read one section** to focus on that heading, its
+  subsections and their references. **Copy the link** keeps this selection.
+  **Full pathways** returns to the corresponding heading.
+- Open a step’s **Quick guide** and switch between pathways or **All pathways**.
+  Tabs change the screen. Printing includes all selected pathways for the
+  current step or for **All steps**.
+- On a small screen, open the contents bar to navigate by step or heading.
+
+### Links and partner API
+
+The page is `/p/{cancer}/with/{population}`. Use a comma-separated list of
+population slugs for multiple selections. Append `?section=1.1` for one
+pathway section or `?guide=true&step=1` for one step of the guides.
+
+`GET /api/v1/composed/{cancer}/{population}` (also `get_composed`) accepts
+`part=front`, a step from `1` to `7`, `back` or `guide`. Omit `part` for the
+full reading without the guides. Use `section` with an address from that
+outline to include the heading and its descendants. For example,
+`?part=1&section=1.1&format=json` selects Prevention in a pathway with that
+address. References keep their numbers within the full reading or guide.
+
+Markdown and HTML include source labels. For `format=json`, read `headings`
+for the contributors’ headings and `groups` for runs of blocks. Each group has
+a zero-based `start`, a `count` and the contributing `pathways` in selection
+order. These ranges index both `blocks` and `content.content`. A block’s
+optional `rowGroups` index its own `content` array, including header rows.
+Show the pathway names above a contribution when it belongs to only some
+of the selection. `alsoIn` records whole-block matches. Check `notes` for
+omissions and variations.
+
 ## Dependencies follow the monorepo
 
 The packages under `packages/` are the aicolab-portal monorepo's, pinned to the commits it

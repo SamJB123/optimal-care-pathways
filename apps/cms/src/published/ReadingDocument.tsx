@@ -63,7 +63,7 @@ export interface ReadingModel {
 }
 
 /** How many ancestors a section has, by its parent's address. */
-function depthOf(address: string, parentOf: Map<string, string | null>): number {
+export function depthOf(address: string, parentOf: Map<string, string | null>): number {
 	let depth = 0
 	let parent = parentOf.get(address) ?? null
 	while (parent !== null && depth < 6) {
@@ -75,8 +75,8 @@ function depthOf(address: string, parentOf: Map<string, string | null>): number 
 
 /** A top-level part's spine entry: its step number, or a quiet rule (the References part's
  *  pilcrow), and its words. */
-function spineEntry(
-	s: ReadingSection,
+export function spineEntry(
+	s: Pick<ReadingSection, 'address' | 'key' | 'title'>,
 	stepOf: (address: string) => number | null = stepNumberOfAddress,
 ): DocsNavItem {
 	const step = stepOf(s.address)

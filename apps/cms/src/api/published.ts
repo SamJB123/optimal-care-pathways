@@ -34,6 +34,7 @@ import {
 	printedSourceOf,
 	printedVersionId,
 } from './printed.ts'
+import { forPathwayReaders } from './reader-sections.ts'
 
 export interface ApiContext {
 	d: Db
@@ -309,12 +310,14 @@ export type FrozenSection = typeof schema.versionSections.$inferSelect & {
 	printed?: { part: Part; render: (form: 'html' | 'markdown') => string | null }
 }
 
-type Read = Pick<PublishedVersion, 'versionId' | 'printed'>
+type Read = Pick<PublishedVersion, 'versionId' | 'printed' | 'kind' | 'subject'>
 
 /** A version's sections in reading order: as it published them, or, for a printed edition,
  *  as the layout reader read them. */
 export async function sectionsOfVersion(d: Db, v: Read): Promise<FrozenSection[]> {
-	return v.printed ? printedSections(d, v.printed) : sectionsOf(d, v.versionId)
+	if (v.printed) return printedSections(d, v.printed)
+	const rows = await sectionsOf(d, v.versionId)
+	return v.kind === 'pathway' ? forPathwayReaders(d, v, rows) : rows
 }
 
 /**
@@ -346,6 +349,31 @@ export const commonGuideAddress = (address: string): string =>
 	address
 		.replace(/^quick-reference-guide\/[^/]+/, QRG_PART.address)
 		.replace(/(^|\/)step-(\d+)-[^/]*/g, '$1step-$2')
+
+/** A guide can have several top-level sections (cover, edition, then the
+ * guide proper). Only remove the title prefix of the section containing the steps.
+ * Otherwise every front heading gets the same address and becomes its own parent. */
+export function alignedGuide(all: FrozenSection[]): FrozenSection[] {
+	const sections = sectionsInPart(all, 'guide')
+	const roots = sections.filter((s) => s.parentAddress === QRG_PART.address)
+	const firstStep = sections.find((s) => guideStepOf(s.address) !== null)
+	const main = roots.find((s) => firstStep?.address.startsWith(`${s.address}/`)) ?? roots.at(-1)
+	const addresses = new Map<string, string>()
+	for (const s of sections) {
+		const address =
+			s === main || (main && s.address.startsWith(`${main.address}/`))
+				? commonGuideAddress(s.address)
+				: s === roots[0] && !s.printedNumber && s.address !== `${QRG_PART.address}/x-edition`
+					? `${QRG_PART.address}/cover`
+					: s.address
+		addresses.set(s.address, address)
+	}
+	return sections.map((s) => ({
+		...s,
+		address: addresses.get(s.address) ?? s.address,
+		parentAddress: s.parentAddress ? (addresses.get(s.parentAddress) ?? null) : null,
+	}))
+}
 
 /** The step of the pathway a guide section belongs to, by its address: the guide's step
  *  headings are Word's "Step N" numbering, which their addresses carry (`step-N-…`); a

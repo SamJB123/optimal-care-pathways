@@ -11,29 +11,25 @@
 import { NotFound, operationsFor } from '@aicolab/app-kit/api'
 import { desc, eq } from 'drizzle-orm'
 import { z } from 'zod'
-import {
-	citationNumbers,
-	citedBody,
-	type DerivedView,
-	sectionLabels,
-	stepNumberOfAddress,
-	timeframeRows,
-} from '#/content/derived.ts'
+import { citationNumbers, citedBody, type DerivedView, sectionLabels } from '#/content/derived.ts'
 import { bodyToMarkdown } from '#/content/markdown.ts'
 import { parseNotes } from '#/content/notes.ts'
 import { renderBodyHtml } from '#/content/render-html.tsx'
 import type { JsonNode } from '#/content/schema.ts'
 import { schema } from '#/db/index.ts'
+import { documentName } from '#/lib/labels.ts'
 import { glossaryEntriesOf, holdsGlossary } from '#/template/glossary.ts'
 import { PRINCIPLE_PANELS } from '#/template/principle-panels.ts'
 import { composeReading } from './compose.ts'
+import { labelledBody, readingMap, subtreeAddresses } from './compose-display.ts'
+import { referenceAliases } from './compose-match.ts'
 import { readingOf } from './compose-read.ts'
 import { principleAddresses } from './principle-addresses.ts'
 import { populationPanels } from './principle-panels.ts'
 import { PRINTED_VERSION_NO } from './printed.ts'
 import {
 	type ApiContext,
-	commonGuideAddress,
+	alignedGuide,
 	documentSectionsOf,
 	documentUrl,
 	type FrozenSection,
@@ -55,6 +51,7 @@ import {
 	sectionUrl,
 	versionOf,
 } from './published.ts'
+import { derivedFor } from './reader-sections.ts'
 
 // ---------------------------------------------------------------------------
 // Shapes
@@ -306,25 +303,6 @@ const sectionOf = (
 			: {}),
 	}
 }
-
-/** What rendering a body of a published version needs beyond the body: the document's
- *  citation numbers and its timeframe boxes, as the publisher derived them. */
-const derivedFor = (all: FrozenSection[]): DerivedView => ({
-	referenceNumbers: citationNumbers(
-		all.map((s) => citedBody(s.titleCitations, s.bodyJson ?? null)),
-	),
-	timeframes: timeframeRows(
-		all.map((s) => ({
-			stepNumber: stepNumberOfAddress(s.address),
-			address: s.address,
-			printedNumber: s.printedNumber,
-			title: s.title,
-			body: s.bodyJson ?? null,
-		})),
-	),
-	map: null,
-	sections: sectionLabels(all),
-})
 
 /** The references a set of sections cites, numbered as the WHOLE document numbers them:
  *  a part or a section keeps the numbers a reader sees in the full document. */
@@ -601,7 +579,27 @@ export const listVersions = define({
 	},
 })
 
+const sourceGroup = z.object({
+	start: z
+		.number()
+		.int()
+		.nonnegative()
+		.describe('Zero-based index of the first block or row in this group'),
+	count: z.number().int().positive(),
+	pathways: z
+		.array(z.string())
+		.describe(
+			'Pathway slugs in selection order. Show their names above the group unless every selected pathway is listed.',
+		),
+})
+
 const composedBlock = z.object({
+	rowGroups: z
+		.array(sourceGroup)
+		.optional()
+		.describe(
+			'For a combined checklist or table, source ranges within this block’s content. Includes banner and header rows.',
+		),
 	blockId: z.string().nullable().describe('The block’s id in the pathway it is read from'),
 	source: z
 		.enum(['core', 'pathway'])
@@ -617,7 +615,7 @@ const composedBlock = z.object({
 				kind: z
 					.enum(['not-relevant', 'differs'])
 					.describe(
-						'not-relevant = that pathway leaves the block out; differs = it has its own words for it (the next block)',
+						'not-relevant = that pathway leaves the block out; differs = its own version is labelled in this section',
 					),
 				text: z
 					.string()
@@ -629,6 +627,22 @@ const composedBlock = z.object({
 })
 
 const composedSection = section.extend({
+	headings: z
+		.array(
+			z.object({
+				from: z.string(),
+				key: z.string().nullable(),
+				title: z.string().nullable(),
+				printedNumber: z.string().nullable(),
+				titleCitations: z.array(z.string()),
+			}),
+		)
+		.describe('Each contributing pathway’s original heading, including headings with no body'),
+	groups: z
+		.array(sourceGroup)
+		.describe(
+			'Contiguous runs of top-level blocks. In JSON these index both blocks and content.content.',
+		),
 	source: z
 		.enum(['cancer', 'population'])
 		.describe(
@@ -642,9 +656,9 @@ const composedSection = section.extend({
 
 export const getComposed = define({
 	name: 'get_composed',
-	summary: 'Read a cancer pathway with population pathways, block by block',
+	summary: 'Read a cancer pathway with population pathways, heading by heading',
 	description:
-		'A cancer-type pathway read with one or more population-group pathways (decisions 14, 197; P-1): the cancer pathway’s sections in order, each block labelled by its source. A population pathway’s block the reading already has word for word is shown once, marked as in that pathway too; any other stands after the block it follows, labelled by its pathway. A core block a population pathway leaves out carries a "not relevant" note, its own copy of a core block stands beside it with a "differs" note. Population sections the cancer pathway has no counterpart of come last. References are numbered once across the whole reading. Pass several population slugs separated by commas. Bodies come in one form (Markdown unless `format` says html or json); pass `part` for one part, omit it for everything.',
+		'A cancer pathway with one or more population pathways. Matching headings are read together. Shared content appears once, followed by each pathway’s own material in selection order. A differing checklist or table row can have its own source. Additional headings stay with their parent. Markdown and HTML include source labels above the relevant material. JSON keeps the content separate from its source groups. Notes identify omissions and variations. References retain their numbers across parts. Use part "guide" for the quick reference guides.',
 	tags: ['documents'],
 	input: z.object({
 		cancer: slug.describe('The cancer-type pathway’s slug'),
@@ -655,6 +669,14 @@ export const getComposed = define({
 			.describe('The population-group pathways’ slugs, separated by commas'),
 		format,
 		part,
+		section: z
+			.string()
+			.min(1)
+			.max(300)
+			.optional()
+			.describe(
+				'One heading and its descendants, by address in the combined outline, e.g. "1.1" or "1/supportive-care". Use with part "guide" for a combined guide address.',
+			),
 	}),
 	output: z.object({
 		cancer: documentSummary,
@@ -665,7 +687,7 @@ export const getComposed = define({
 		references: z.array(reference),
 	}),
 	rest: { method: 'GET', path: '/composed/{cancer}/{population}' },
-	handler: async ({ cancer, population, format: form, part: partValue }, ctx) => {
+	handler: async ({ cancer, population, format: form, part: partValue, section }, ctx) => {
 		const slugs = [
 			...new Set(
 				population
@@ -675,7 +697,9 @@ export const getComposed = define({
 			),
 		]
 		const c = await versionOf(ctx.d, cancer)
-		const ps = await Promise.all(slugs.map((s) => versionOf(ctx.d, s)))
+		const selected = await Promise.all(slugs.map((s) => versionOf(ctx.d, s)))
+		// A partner slug and the CMS slug can both name one edition.
+		const ps = [...new Map(selected.map((p) => [p.documentId, p])).values()]
 		// The reading is laid block over block of the template, which a printed edition has
 		// none of (decision 198).
 		const stillPrinted = [c, ...ps].filter((v) => v.printed)
@@ -683,93 +707,113 @@ export const getComposed = define({
 			throw new NotFound(
 				`The composed reading needs every pathway published in the template. Still its printed edition: ${stillPrinted.map((v) => `"${v.slug}" (${v.title})`).join(', ')}.`,
 			)
-		// The documents without their guides; or, for "guide", the guides alone, each section
-		// at its common address so the guides meet step by step (Q-4).
+		if (
+			c.audience !== 'cancer' ||
+			c.kind !== 'pathway' ||
+			!ps.length ||
+			ps.some((p) => p.audience !== 'population' || p.kind !== 'pathway')
+		)
+			throw new NotFound('Choose one cancer pathway and at least one population pathway.')
 		const guide = partValue === 'guide'
-		const readable = (all: FrozenSection[]): FrozenSection[] =>
-			guide
-				? sectionsInPart(all, 'guide').map((s) => ({
-						...s,
-						address: commonGuideAddress(s.address),
-						parentAddress: s.parentAddress ? commonGuideAddress(s.parentAddress) : null,
-					}))
-				: sectionsInPart(all, undefined)
-		const cAll = readable(await sectionsOfVersion(ctx.d, c))
-		const pAlls = await Promise.all(
-			ps.map(async (p) => readable(await sectionsOfVersion(ctx.d, p))),
+		const documents = [c, ...ps]
+		const names = new Map(documents.map((v) => [v.slug, documentName(v)]))
+		const inputs = await Promise.all(
+			documents.map(async (version) => {
+				const all = await sectionsOfVersion(ctx.d, version)
+				const rows = guide ? alignedGuide(all) : sectionsInPart(all, undefined)
+				return { rows, input: await readingOf(ctx.d, version, rows) }
+			}),
 		)
-		// The whole reading is composed, so its citations are numbered once across it; the part
-		// asked for is what is returned.
+		const [primary, ...populations] = inputs
+		if (!primary) throw new NotFound('The cancer pathway has no published edition.')
+		const rows = inputs.flatMap((d) => d.rows)
+		// Two templates can cite the same publication under different reference ids.
+		// Compare the actual references before eliding a duplicate paragraph.
+		const references = await referencesFor(ctx.d, rows)
+		const byId = new Map(references.map((r) => [r.id, r]))
 		const reading = composeReading(
-			await readingOf(ctx.d, c, cAll),
-			await Promise.all(ps.map((p, i) => readingOf(ctx.d, p, pAlls[i] ?? []))),
+			primary.input,
+			populations.map((p) => p.input),
+			referenceAliases(references),
 		)
+		const frozen = new Map<string, FrozenSection>()
+		const inPart = new Set<string>()
+		for (const { rows, input } of inputs) {
+			for (const s of rows) frozen.set(`${input.slug} ${s.address}`, s)
+			for (const s of guide ? rows : sectionsInPart(rows, partValue))
+				inPart.add(`${input.slug} ${s.address}`)
+		}
 		const bodies = reading.map((s) => ({
-			titleCitations: [] as string[],
+			s,
+			titleCitations: [...new Set(s.headings.flatMap((h) => h.titleCitations ?? []))],
 			bodyJson: { type: 'doc', content: s.blocks.map((b) => b.node) } as JsonNode,
 		}))
+		const cited = (b: (typeof bodies)[number]) => citedBody(b.titleCitations, b.bodyJson)
 		const derived: DerivedView = {
-			...derivedFor(cAll),
-			referenceNumbers: citationNumbers(bodies.map((b) => citedBody([], b.bodyJson))),
+			...derivedFor(primary.rows),
+			sections: sectionLabels([...rows, ...primary.rows]),
+			map: readingMap(bodies.map(({ s, bodyJson }) => ({ ...s.section, body: bodyJson }))),
+			referenceNumbers: citationNumbers(bodies.map(cited)),
 			principles: await principleAddresses(ctx.d),
 		}
-		const frozen = new Map<string, FrozenSection>()
-		for (const s of cAll) frozen.set(`${c.slug} ${s.address}`, s)
-		ps.forEach((p, i) => {
-			for (const s of pAlls[i] ?? []) frozen.set(`${p.slug} ${s.address}`, s)
+		const within =
+			section &&
+			subtreeAddresses(
+				reading.map((s) => s.section),
+				section,
+			)
+		const chosen = bodies.filter(
+			({ s }) =>
+				(!within || within.has(s.section.address)) && inPart.has(`${s.from} ${s.section.address}`),
+		)
+		if (section && !chosen.length) throw new NotFound(`No section "${section}" in this reading.`)
+		const ids = new Set(Object.keys(citationNumbers(chosen.map(cited))))
+		const numbered = Object.entries(derived.referenceNumbers).flatMap(([id, number]) => {
+			const ref = byId.get(id)
+			return ref && ids.has(id) ? [{ ...ref, number }] : []
 		})
-		// The sections read are the guide's already; any other part is taken from them.
-		const inPart = new Set(
-			[
-				...(guide ? cAll : sectionsInPart(cAll, partValue)).map((s) => `${c.slug} ${s.address}`),
-			].concat(
-				ps.flatMap((p, i) =>
-					(guide ? (pAlls[i] ?? []) : sectionsInPart(pAlls[i] ?? [], partValue)).map(
-						(s) => `${p.slug} ${s.address}`,
-					),
-				),
-			),
-		)
-		const chosen = reading
-			.map((s, i) => ({ s, body: bodies[i]?.bodyJson ?? null }))
-			.filter(({ s }) => inPart.has(`${s.from} ${s.section.address}`))
-		const contentOf = (body: JsonNode) =>
-			form === 'json'
-				? wireBody(body)
-				: form === 'html'
-					? renderBodyHtml(body, derived)
-					: bodyToMarkdown(body, derived)
-		const numbered = wireReferences(await referencesFor(ctx.d, bodies))
-		const cited = new Set(
-			Object.keys(citationNumbers(chosen.map(({ body }) => citedBody([], body)))),
-		)
 		return {
 			cancer: summaryOf(ctx, c),
 			populations: ps.map((p) => summaryOf(ctx, p)),
 			format: form,
 			part: partValue ?? null,
-			sections: chosen.flatMap(({ s, body }) => {
+			sections: chosen.flatMap(({ s, bodyJson, titleCitations }) => {
 				const row = frozen.get(`${s.from} ${s.section.address}`)
-				if (!row || !body) return []
+				if (!row) return []
+				const content =
+					form === 'json'
+						? wireBody(bodyJson)
+						: form === 'html'
+							? renderBodyHtml(labelledBody(s, names), derived)
+							: bodyToMarkdown(labelledBody(s, names), derived)
 				return [
 					{
 						...outlineOf(ctx, s.from, row),
-						// A guide's section is read on its guide's page.
 						...(guide ? { url: guideUrl(ctx.origin, s.from) } : {}),
-						content: contentOf(body),
+						titleCitations,
+						content,
 						source: s.source,
 						from: s.from,
+						headings: s.headings.map(({ from, key, title, printedNumber, titleCitations }) => ({
+							from,
+							key,
+							title,
+							printedNumber,
+							titleCitations: titleCitations ?? [],
+						})),
+						groups: s.groups,
 						blocks: s.blocks.map((b) => ({
 							blockId: typeof b.node.attrs?.blockId === 'string' ? b.node.attrs.blockId : null,
 							source: b.source,
 							from: b.from,
 							alsoIn: b.alsoIn,
 							notes: b.notes,
+							...(b.rowGroups ? { rowGroups: b.rowGroups } : {}),
 						})),
 					},
 				]
 			}),
-			references: numbered.filter((r) => cited.has(r.id)),
+			references: wireReferences(numbered),
 		}
 	},
 })
