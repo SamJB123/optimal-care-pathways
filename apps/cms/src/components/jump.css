@@ -45,9 +45,17 @@
 	@media (width < 40rem) {
 		:scope {
 			min-inline-size: 0;
+			min-block-size: 2.5rem;
 		}
 		.ui-command-palette-trigger-shortcut {
 			display: none;
 		}
+	}
+}
+
+@media (width < 40rem) {
+	#ocp-jump .ui-command-palette-item {
+		min-block-size: 2.75rem;
+		align-content: center;
 	}
 }

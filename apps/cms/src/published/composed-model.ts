@@ -127,13 +127,20 @@ export function composedModel(r: Reading, step?: number, focus?: string) {
 		// On a pathway cover the title alone is already in the imprint.
 		if (
 			!s.parentAddress &&
+			!s.printedNumber &&
+			s.headings.length > 0 &&
 			!s.titleCitations.length &&
-			!s.blocks.some((b) => hasBody(b.node)) &&
-			s.title?.trim().toLowerCase() ===
-				documents
-					.find((d) => d.slug === s.from)
-					?.title.trim()
-					.toLowerCase()
+			!s.blocks.some((b) => hasBody(b.node) || b.notes.length) &&
+			!r.sections.some((child) => child.parentAddress === s.address) &&
+			s.headings.every(
+				(h) =>
+					!h.printedNumber &&
+					h.title?.trim().toLowerCase() ===
+						documents
+							.find((d) => d.slug === h.from)
+							?.title.trim()
+							.toLowerCase(),
+			)
 		) {
 			covers.set(s.from, s)
 			return false

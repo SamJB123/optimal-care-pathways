@@ -46,6 +46,7 @@ import {
 	type JsonMark,
 	type JsonNode,
 } from './schema.ts'
+import { TableViewport } from './TableViewport.tsx'
 import { linkHref, readingHref, sectionLinkTarget } from './typed-links.ts'
 // The body's own styles travel with the renderer: a page that renders a body (the
 // review page, the hub) gets them without mounting an editor. The list sheet is the
@@ -241,22 +242,24 @@ function Block(props: { node: JsonNode; next?: JsonNode }) {
 				<ListBlock node={props.node} />
 			</Match>
 			<Match when={props.node.type === 'table'}>
-				<table>
-					<colgroup>
-						<For each={columnWidths(props.node)}>
-							{(width) => <col style={width ? { width: `${width}px` } : undefined} />}
-						</For>
-					</colgroup>
-					<tbody>
-						<For each={children()}>
-							{(row) => (
-								<tr>
-									<For each={row.content ?? []}>{(cell) => <Cell node={cell} />}</For>
-								</tr>
-							)}
-						</For>
-					</tbody>
-				</table>
+				<TableViewport>
+					<table>
+						<colgroup>
+							<For each={columnWidths(props.node)}>
+								{(width) => <col style={width ? { width: `${width}px` } : undefined} />}
+							</For>
+						</colgroup>
+						<tbody>
+							<For each={children()}>
+								{(row) => (
+									<tr>
+										<For each={row.content ?? []}>{(cell) => <Cell node={cell} />}</For>
+									</tr>
+								)}
+							</For>
+						</tbody>
+					</table>
+				</TableViewport>
 			</Match>
 			<Match when={props.node.type === 'box'}>
 				<BoxBlock attrs={boxAttrsOf(attrs())}>

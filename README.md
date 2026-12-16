@@ -51,7 +51,9 @@ the heading order. Additional headings stay under their parent.
 - Open a step’s **Quick guide** and switch between pathways or **All pathways**.
   Tabs change the screen. Printing includes all selected pathways for the
   current step or for **All steps**.
-- On a small screen, open the contents bar to navigate by step or heading.
+- On a phone or tablet, tap **Contents** to jump to a step or heading.
+  If a table says **Scroll sideways to see all columns**, swipe across the
+  table. With a keyboard, tab to the table and use the left and right arrows.
 
 ### Links and partner API
 

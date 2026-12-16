@@ -6,6 +6,7 @@ import { createMemo, Show } from 'solid-js'
 import { z } from 'zod'
 import { composedReading } from '#/api/server-fns.ts'
 import { Masthead } from '#/components/Masthead.tsx'
+import { publishedName } from '#/lib/labels.ts'
 import { libraryLink, publishedLink } from '#/lib/links.ts'
 import { ComposedReading } from '#/published/ComposedReading.tsx'
 
@@ -54,14 +55,12 @@ function ComposedPage() {
 				crumbs={[
 					{ label: 'Published library', link: libraryLink() },
 					{
-						label: data().reading?.cancer.title ?? 'Not found',
+						label: publishedName(data().reading?.cancer),
 						link: publishedLink(params().slug),
 						accent: data().reading?.accents[data().reading?.cancer.slug ?? ''] ?? null,
 					},
 					{
-						label: data().reading?.guide
-							? 'Guides read with population pathways'
-							: 'Read with population pathways',
+						label: data().reading?.guide ? 'Combined guides' : 'Combined pathways',
 					},
 				]}
 			/>

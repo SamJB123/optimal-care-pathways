@@ -17,11 +17,13 @@ export const changeSize = (size: { inserted: number; deleted: number }): string 
 /** What a document is called where space is short (the atlas, the masthead, the jump):
  *  a pathway by its subject ("Breast cancer"), a core document by what it is. The full
  *  title stays the document's own heading. */
-export function documentName(document: {
+interface NamedDocument {
 	kind: 'core' | 'pathway'
 	audience: 'cancer' | 'population' | 'principles'
 	subject: string
-}): string {
+}
+
+export function documentName(document: NamedDocument): string {
 	if (document.kind === 'core')
 		return document.audience === 'principles'
 			? 'Principles for Optimal Cancer Care'
@@ -30,6 +32,34 @@ export function documentName(document: {
 				: 'Population template'
 	const subject = document.subject.trim()
 	return subject.charAt(0).toUpperCase() + subject.slice(1)
+}
+
+/** Use the subject in the public masthead, even on the guide and older editions. */
+export const publishedName = (doc: NamedDocument | undefined) =>
+	doc ? documentName(doc) : 'Not found'
+
+/** Older guides have a subject field in the heading itself. Use the
+ * edition's full title for a template title (e.g. "for men with ..."),
+ * and fill only the matching subject field in other guide headings. */
+export function guideHeading(
+	title: string | null,
+	doc?: NamedDocument & { title: string },
+): string | null {
+	if (!title || doc?.kind !== 'pathway' || !doc.subject.trim()) return title
+	if (doc.audience === 'cancer') {
+		if (/^optimal care pathway for people with \[(?:insert )?cancer type\]$/i.test(title))
+			return doc.title
+		return title.replace(/\[(?:insert )?cancer type\]/gi, () => doc.subject)
+	}
+	if (doc.audience === 'population') {
+		if (/^optimal care pathway for \[(?:insert )?population group\] with cancer$/i.test(title))
+			return doc.title
+		const field = /with cancer$/i.test(doc.subject)
+			? /\[(?:insert )?population group\](?: with cancer)?/gi
+			: /\[(?:insert )?population group\]/gi
+		return title.replace(field, () => doc.subject)
+	}
+	return title
 }
 
 /** Dates read in Australian time wherever they are rendered, so the server's text and the

@@ -1167,6 +1167,18 @@ implementation of P-1, P-3, A-2 and Q-4. The underlying editions stay separate.
   and guidance identify it. Keep answers, including drawn timeframes. Drafting,
   review and publication checks still use the original content.
 
+## Published reading on small screens (16 December 2026)
+
+- Use the same reading column and table behaviour for single pathways,
+  combined readings and guides. Size small tables to the space inside
+  their box. Keep a wider table intact and let it scroll independently.
+  Only tables with more columns off screen get a hint and a tab stop.
+- The masthead uses the pathway subject. The Contents bar shows one
+  current heading and updates after jumps. If an empty cover repeats the
+  published title, retain its address on the imprint. Fill guide heading
+  subject fields from the relevant pathway in the reader. Stored editions
+  and the public API keep their original headings.
+
 ## How the owner wants the work done
 
 - Questions come as MCQs with the practical context INSIDE the question/option text

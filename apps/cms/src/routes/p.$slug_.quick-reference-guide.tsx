@@ -13,7 +13,7 @@ import { createMemo, Show } from 'solid-js'
 import { guideStepOf } from '#/api/published.ts'
 import { publishedGuide } from '#/api/server-fns.ts'
 import { Masthead } from '#/components/Masthead.tsx'
-import { imprintDate } from '#/lib/labels.ts'
+import { imprintDate, publishedName } from '#/lib/labels.ts'
 import { guidePdfHref, libraryLink, publishedLink } from '#/lib/links.ts'
 import { ReadingDocument } from '#/published/ReadingDocument.tsx'
 import { CopyLink } from '#/published/ReadingFrame.tsx'
@@ -51,7 +51,7 @@ function GuidePage() {
 				crumbs={[
 					{ label: 'Published library', link: libraryLink() },
 					{
-						label: data().guide?.document.title ?? 'Not found',
+						label: publishedName(data().guide?.document),
 						link: data().guide ? publishedLink(data().guide?.document.slug ?? '') : undefined,
 						accent: data().guide?.accent ?? null,
 					},

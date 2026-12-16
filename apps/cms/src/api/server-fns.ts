@@ -10,6 +10,7 @@ import { z } from 'zod'
 import { parseNotes } from '#/content/notes.ts'
 import { contentNode } from '#/content/schema.ts'
 import { schema } from '#/db/index.ts'
+import { guideHeading } from '#/lib/labels.ts'
 import { citationStyleOf } from '#/server/citation-style.ts'
 import { envOf } from '#/server/env.ts'
 import {
@@ -71,6 +72,7 @@ export const publishedGuide = createServerFn({ method: 'GET' })
 			// A pathway's guide prints no template notes.
 			sections: guide.sections.map(({ content, notes: _notes, ...section }) => ({
 				...section,
+				title: guideHeading(section.title, guide.document),
 				body: contentNode(content),
 			})),
 			references: typedReferences(guide.references),
@@ -161,7 +163,7 @@ export const composedReading = createServerFn({ method: 'GET' })
 			},
 			ctx,
 		)
-		const slugs = [composed.cancer.slug, ...composed.populations.map((p) => p.slug)]
+		const sources = new Map([composed.cancer, ...composed.populations].map((d) => [d.slug, d]))
 		const rows = await ctx.d
 			.select({
 				slug: schema.documents.slug,
@@ -182,11 +184,18 @@ export const composedReading = createServerFn({ method: 'GET' })
 				.map((d) => ({ slug: d.slug, title: d.title })),
 			guide: data.guide === true,
 			populations: composed.populations,
-			accents: Object.fromEntries(slugs.map((s) => [s, accentOf.get(s) ?? null])),
+			accents: Object.fromEntries([...sources.keys()].map((s) => [s, accentOf.get(s) ?? null])),
 			sections: composed.sections.map(({ content, notes: _notes, ...section }) => {
 				const body = contentNode(content)
 				return {
 					...section,
+					...(data.guide && {
+						title: guideHeading(section.title, sources.get(section.from)),
+						headings: section.headings.map((h) => ({
+							...h,
+							title: guideHeading(h.title, sources.get(h.from)),
+						})),
+					}),
 					// Each block beside its source, in order.
 					blocks: section.blocks.map((b, i) => ({ ...b, node: body?.content?.[i] ?? null })),
 				}

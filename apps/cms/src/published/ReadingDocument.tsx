@@ -11,6 +11,7 @@
 import type { DocsNavItem } from '@aicolab/ui-solid'
 import type { JSX } from '@solidjs/web'
 import { createMemo, For, Show, useContext } from 'solid-js'
+import { hasBody } from '#/api/compose-display.ts'
 import type { NumberedReference } from '#/api/published.ts'
 import { CitationInline, DerivedContext } from '#/content/blocks.tsx'
 import {
@@ -146,8 +147,37 @@ export function ReadingDocument(props: {
 				?.address ?? null,
 	)
 	const listAtEnd = () => listPart() === null && props.document.references.length > 0
+	// Imported covers often repeat the title over an empty paragraph. Keep
+	// the original address on the imprint, without an empty chapter in the
+	// text and contents. Leave any content or linked block in place.
+	const cover = createMemo(() => {
+		const { title, sections } = props.document
+		const first = sections[0]
+		if (
+			!first ||
+			first.parentAddress !== null ||
+			first.title?.trim().toLowerCase() !== title.trim().toLowerCase() ||
+			first.printedNumber ||
+			first.titleCitations.length ||
+			first.notes?.length ||
+			holdsReferences(first.key) ||
+			sections.some((s) => s.parentAddress === first.address) ||
+			(first.body && first.body.type !== 'doc') ||
+			first.body?.content?.some(
+				(block) =>
+					hasBody(block) ||
+					(typeof block.attrs?.blockId === 'string' &&
+						derived().anchors?.includes(block.attrs.blockId)),
+			)
+		)
+			return undefined
+		return first.address
+	})
+	const chapters = createMemo(() =>
+		cover() ? props.document.sections.slice(1) : props.document.sections,
+	)
 	const spine = createMemo((): DocsNavItem[] => [
-		...props.document.sections
+		...chapters()
 			.filter((s) => s.parentAddress === null)
 			.map((s) => spineEntry(s, props.stepOf)),
 		...(listAtEnd() ? [{ href: '#references', mark: '¶', label: 'References' }] : []),
@@ -160,6 +190,7 @@ export function ReadingDocument(props: {
 			navLabel="The pathway"
 			kicker={props.document.kicker}
 			title={props.document.title}
+			titleId={cover()}
 			editionLine={props.document.editionLine}
 			note={props.document.releaseNotes}
 			links={props.links}
@@ -167,7 +198,7 @@ export function ReadingDocument(props: {
 			draft={props.draft}
 		>
 			<DerivedContext value={derived}>
-				<For each={props.document.sections}>
+				<For each={chapters()}>
 					{(section) => (
 						<ReadingSectionView
 							section={section}

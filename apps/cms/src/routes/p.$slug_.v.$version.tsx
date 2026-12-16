@@ -9,6 +9,7 @@ import { createFileRoute, redirect } from '@tanstack/solid-router'
 import { Show } from 'solid-js'
 import { publishedDocumentFull } from '#/api/server-fns.ts'
 import { Masthead } from '#/components/Masthead.tsx'
+import { publishedName } from '#/lib/labels.ts'
 import { libraryLink, publishedLink } from '#/lib/links.ts'
 import { PublishedEdition } from '#/published/PublishedEdition.tsx'
 import { printedEditionFor } from '#/server/legacy-fns.ts'
@@ -44,7 +45,7 @@ function EditionPage() {
 				crumbs={[
 					{ label: 'Published library', link: libraryLink() },
 					{
-						label: data().document?.document.title ?? 'Not found',
+						label: publishedName(data().document?.document),
 						link: publishedLink(params().slug),
 						accent: data().document?.accent ?? null,
 					},

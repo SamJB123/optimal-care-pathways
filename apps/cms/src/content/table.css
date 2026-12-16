@@ -1,0 +1,112 @@
+/* A vertical label can span many rows. Let the cell measure that full
+   height before laying out the paragraph vertically. Otherwise Firefox
+   wraps it to the height of the first row, across neighbouring cells. */
+.ocp-body .ocp-table-scroll :is(th, td)[data-text-direction]:has(> p:only-child) {
+	writing-mode: horizontal-tb;
+	> p {
+		writing-mode: vertical-rl;
+		margin: 0 auto;
+	}
+}
+
+/* A table measures the space available to it, including inside a callout.
+   Do not turn its whole section into a horizontal scroller. */
+@media screen {
+	.ocp-body .ocp-table {
+		container: ocp-table / inline-size;
+		min-inline-size: 0;
+		margin-block: 0.8em;
+	}
+	.ocp-body .ocp-table-scroll {
+		overflow-x: auto;
+		overscroll-behavior-inline: contain;
+	}
+	.ocp-body .ocp-table-scroll:focus-visible {
+		outline: 2px solid var(--family-ink, var(--color-primary));
+		outline-offset: 2px;
+	}
+	.ocp-body .ocp-table-scroll > table {
+		margin: 0;
+	}
+	.ocp-body .ocp-table-hint {
+		display: flex;
+		align-items: center;
+		gap: 0.45em;
+		margin: 0 0 0.4rem;
+		font-size: var(--t-sm);
+		color: var(--color-base-content-muted);
+	}
+	.ocp-table-hint span {
+		color: var(--family-ink, var(--color-primary));
+		font-size: 1.4em;
+		line-height: 1;
+	}
+	/* Word stores widths in pixels. In a small grid, let the cell contents
+	   size the columns. A label spanning two columns needn't take up two
+	   thirds of a checklist. Keep the proportions of a wide matrix. */
+	@container ocp-table (width < 43rem) {
+		.ocp-table-scroll > table:not(.ocp-snapshot, :has(> colgroup > col:nth-child(4))) {
+			table-layout: auto;
+			overflow-wrap: break-word;
+			> colgroup {
+				display: none;
+			}
+			a {
+				overflow-wrap: anywhere;
+			}
+			img {
+				min-inline-size: 3em;
+			}
+		}
+		.ocp-table-scroll > table:is(.ocp-snapshot, :has(> colgroup > col:nth-child(4))) {
+			min-inline-size: 38rem;
+			overflow-wrap: anywhere;
+		}
+		.ocp-body .ocp-table-scroll :is(th, td) {
+			padding: 0.35em 0.45em;
+		}
+	}
+	@container ocp-table (width < 18rem) {
+		.ocp-table-scroll :is(th, td) {
+			hyphens: auto;
+		}
+	}
+}
+
+@media print {
+	.ocp-table-hint {
+		display: none;
+	}
+	.ocp-table,
+	.ocp-table-scroll {
+		display: contents;
+	}
+	/* A grid callout clips rows when a table continues on the next sheet.
+	   Inside the box there is also less than the imported page width. */
+	.ocp-body .ocp-box:has(.ocp-table) {
+		display: block;
+		overflow: visible;
+	}
+	.ocp-box .ocp-table-scroll > table:not(.ocp-snapshot, :has(> colgroup > col:nth-child(4))) {
+		table-layout: auto;
+		overflow-wrap: break-word;
+		> colgroup {
+			display: none;
+		}
+	}
+	/* The timeframe grid has labels spanning whole groups of steps.
+	   Keep the side labels with the rows they describe on A4. */
+	.ocp-body .ocp-table-scroll > table:has([data-text-direction]) {
+		break-inside: avoid-page;
+		margin-block: 0.25rem;
+		font-size: 9pt;
+		line-height: 1.2;
+		:is(th, td) {
+			padding: 0.1em 0.25em;
+			overflow-wrap: break-word;
+		}
+		p {
+			margin-block: 0;
+		}
+	}
+}

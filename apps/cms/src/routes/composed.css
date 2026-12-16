@@ -8,9 +8,6 @@
 	padding-inline-start: 0.8rem;
 	border-inline-start: 3px solid var(--family, var(--color-primary));
 }
-.ocp-composed .ocp-published {
-	overflow-wrap: anywhere;
-}
 .ocp-composed-anchor {
 	display: block;
 	scroll-margin-block-start: calc(var(--ocp-mast) + 4rem);
@@ -108,25 +105,6 @@
 		border: none;
 		padding: 0;
 	}
-}
-/* Word's column widths are fixed in pixels. Let the common two- and
-   three-column grids fit their reading column. A wide matrix with merged
-   cells has to scroll locally to keep the relationships between cells. */
-@media screen {
-	.ocp-composed .ocp-body:has(table) {
-		container-type: inline-size;
-		overflow-x: auto;
-		overscroll-behavior-inline: contain;
-	}
-	@container (width < 43rem) {
-		.ocp-composed .ocp-body table:not(:has(col:nth-child(4))) colgroup {
-			display: none;
-		}
-		.ocp-composed .ocp-body table:not(:has(col:nth-child(4))) :is(th, td) {
-			padding: 0.35em 0.45em;
-			overflow-wrap: anywhere;
-		}
-	}
 	.ocp-composed-actions .seg {
 		anchor-scope: --seg-active;
 		flex-wrap: wrap;
@@ -138,6 +116,13 @@
 		max-inline-size: 100%;
 	}
 	@media (width < 40rem) {
+		.ocp-composed-actions {
+			gap: 0 0.75rem;
+		}
+		.ocp-composed-parts summary,
+		.ocp-composed-actions a {
+			padding-block: 0.75rem;
+		}
 		.ocp-composed-actions .seg-btn {
 			flex-basis: 5.5rem;
 			min-block-size: 2.75rem;

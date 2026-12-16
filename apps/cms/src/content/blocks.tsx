@@ -49,6 +49,7 @@ import {
 	type JsonNode,
 	type ResourceAttrs,
 } from './schema.ts'
+import { TableViewport } from './TableViewport.tsx'
 import { readingHref, resourceHref } from './typed-links.ts'
 
 /** What a rendered body needs beyond its own JSON (decisions 15, 50); the page provides
@@ -514,62 +515,64 @@ export function TimeframeSnapshotBlock() {
 			data-ocp="timeframeSnapshot"
 			{...colorTreatmentData({ colorBase: 'error', variant: 'outline' })}
 		>
-			<table class="ocp-snapshot">
-				{/* The step and care-point columns keep a width of their own (blocks.css); the
+			<TableViewport>
+				<table class="ocp-snapshot">
+					{/* The step and care-point columns keep a width of their own (blocks.css); the
 				    statements take the rest. Under automatic layout the long statements squeezed
 				    the first two columns to a word's width. */}
-				<colgroup>
-					<col class="ocp-snapshot-step" />
-					<col class="ocp-snapshot-point" />
-					<col />
-				</colgroup>
-				<caption>
-					{rows().length > 0
-						? 'Snapshot of optimal timeframes — generated from the timeframe boxes of this document.'
-						: 'Snapshot of optimal timeframes — no timeframe boxes yet.'}
-				</caption>
-				<thead>
-					<tr>
-						<th>Pathway step</th>
-						<th>Care point</th>
-						<th>Timeframe</th>
-					</tr>
-				</thead>
-				<tbody>
-					<For each={rows()}>
-						{(row, i) => (
-							<tr>
-								<td>
-									{i() > 0 && stepLabel(rows()[i() - 1] ?? row) === stepLabel(row)
-										? ''
-										: stepLabel(row)}
-								</td>
-								<td>{row.carePoint}</td>
-								<td>
-									{/* Each statement on a line of its own; "or" only between a
+					<colgroup>
+						<col class="ocp-snapshot-step" />
+						<col class="ocp-snapshot-point" />
+						<col />
+					</colgroup>
+					<caption>
+						{rows().length > 0
+							? 'Snapshot of optimal timeframes — generated from the timeframe boxes of this document.'
+							: 'Snapshot of optimal timeframes — no timeframe boxes yet.'}
+					</caption>
+					<thead>
+						<tr>
+							<th>Pathway step</th>
+							<th>Care point</th>
+							<th>Timeframe</th>
+						</tr>
+					</thead>
+					<tbody>
+						<For each={rows()}>
+							{(row, i) => (
+								<tr>
+									<td>
+										{i() > 0 && stepLabel(rows()[i() - 1] ?? row) === stepLabel(row)
+											? ''
+											: stepLabel(row)}
+									</td>
+									<td>{row.carePoint}</td>
+									<td>
+										{/* Each statement on a line of its own; "or" only between a
 									    statement's alternatives. */}
-									<For each={row.statements}>
-										{(alternatives) => (
-											<p>
-												<For each={alternatives}>
-													{(alternative, j) => (
-														<>
-															<Show when={j() > 0}>
-																<em> or </em>
-															</Show>
-															{alternative}
-														</>
-													)}
-												</For>
-											</p>
-										)}
-									</For>
-								</td>
-							</tr>
-						)}
-					</For>
-				</tbody>
-			</table>
+										<For each={row.statements}>
+											{(alternatives) => (
+												<p>
+													<For each={alternatives}>
+														{(alternative, j) => (
+															<>
+																<Show when={j() > 0}>
+																	<em> or </em>
+																</Show>
+																{alternative}
+															</>
+														)}
+													</For>
+												</p>
+											)}
+										</For>
+									</td>
+								</tr>
+							)}
+						</For>
+					</tbody>
+				</table>
+			</TableViewport>
 		</div>
 	)
 }

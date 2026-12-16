@@ -201,7 +201,7 @@ describe('renderBodyHtml', () => {
 		expect(html).toMatch(/<p[^>]*data-caption[^>]*>Figure 2/)
 	})
 
-	it('carries a table’s dragged column widths as a colgroup', () => {
+	it('keeps column widths and confines scrolling to each table, including inside a box', () => {
 		const cell = (text: string, colwidth: number[] | null): JsonNode => ({
 			type: 'tableCell',
 			attrs: { colspan: 1, rowspan: 1, colwidth },
@@ -219,8 +219,34 @@ describe('renderBodyHtml', () => {
 				},
 			],
 		}
-		const html = renderBodyHtml(table, derived)
+		const html = renderBodyHtml(
+			{
+				type: 'doc',
+				content: [
+					...(table.content ?? []),
+					{
+						type: 'box',
+						attrs: { kind: 'actions' },
+						content: [
+							{ type: 'banner', content: [{ type: 'text', text: 'Key actions' }] },
+							...(table.content ?? []),
+						],
+					},
+				],
+			},
+			derived,
+		)
+		expect(html.match(/class="ocp-table-scroll"[^>]*><table>/g)).toHaveLength(2)
+		expect(html).not.toContain('Scroll sideways')
+		expect(html).not.toContain('tabindex="0"')
 		expect(html).toMatch(/<colgroup><col style="width:\s*160px"><col[^>]*><\/colgroup>/)
+	})
+
+	it('puts the generated snapshot in the same viewport and keeps its native caption', () => {
+		const html = renderBodyHtml({ type: 'doc', content: [{ type: 'timeframeSnapshot' }] }, derived)
+		expect(html).toMatch(/class="ocp-table-scroll"[^>]*><table class="ocp-snapshot"/)
+		expect(html).toContain('<caption>')
+		expect(html).toContain('<th>Timeframe</th>')
 	})
 })
 

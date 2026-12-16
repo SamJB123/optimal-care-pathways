@@ -28,6 +28,8 @@ export function ReadingFrame(props: {
 	/** What the page is: "Cancer-specific pathway", "Quick reference guide". */
 	kicker: string
 	title: string
+	/** The address of a cover whose only text is the title. */
+	titleId?: string | undefined
 	/** "Second edition · 1 June 2021". */
 	editionLine: string
 	/** What changed in this edition, or what the page is. */
@@ -76,7 +78,7 @@ export function ReadingFrame(props: {
 				<main class="ocp-published">
 					<header class="ocp-imprint-head">
 						<Eyebrow>{props.kicker}</Eyebrow>
-						<h1>{props.title}</h1>
+						<h1 id={props.titleId}>{props.title}</h1>
 						<p class="ocp-imprint-edition">{props.editionLine}</p>
 						<Show when={props.note}>{(note) => <p class="ocp-imprint-changed">{note()}</p>}</Show>
 						<Show when={links()}>

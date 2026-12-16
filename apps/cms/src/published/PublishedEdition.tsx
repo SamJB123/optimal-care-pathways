@@ -2,8 +2,8 @@
  * A published edition in the reading frame: the current one (/p/{slug}) or an earlier one
  * (/p/{slug}/v/{n}), the same page either way. The imprint names the edition, its date
  * and what changed; the quick reference guide and the PDFs are one link away (the PDFs
- * are the current edition's), the page's own address can be copied, and every edition is
- * listed, the one being read marked. An earlier edition says so and links the current.
+ * are the current edition's), the page's own address can be copied, and each other
+ * edition is linked. An earlier edition says so and links the current.
  */
 
 import { Link } from '@tanstack/solid-router'
@@ -88,6 +88,8 @@ export function PublishedEdition(props: {
 	const doc = () => props.data.document
 	const current = () => props.data.editions.find((e) => e.status === 'published') ?? null
 	const earlier = () => current() !== null && current()?.version !== doc().version
+	const others = () =>
+		props.data.editions.filter((e) => e.version !== doc().version && e.status === 'archived')
 	return (
 		<ReadingDocument
 			pathway={doc().kind === 'pathway' ? doc().slug : (props.from ?? null)}
@@ -95,7 +97,11 @@ export function PublishedEdition(props: {
 			document={{
 				title: doc().title,
 				kicker: kickerOf(doc().kind, doc().audience),
-				editionLine: [editionName(doc()), dated(doc().publishedAt)]
+				editionLine: [
+					editionName(doc()),
+					dated(doc().publishedAt),
+					current()?.version === doc().version && props.data.editions.length > 1 ? 'current' : null,
+				]
 					.filter((part) => part)
 					.join(' · '),
 				releaseNotes: doc().releaseNotes,
@@ -111,7 +117,7 @@ export function PublishedEdition(props: {
 						<Link {...guideLink(doc().slug)}>Quick reference guide</Link>
 					</Show>
 					<Show when={!earlier()}>
-						<a href={pdfHref(doc().slug)}>PDF</a>
+						<a href={pdfHref(doc().slug)}>{doc().kind === 'pathway' ? 'Pathway PDF' : 'PDF'}</a>
 						<Show when={doc().kind === 'pathway'}>
 							<a href={guidePdfHref(doc().slug)}>Guide PDF</a>
 						</Show>
@@ -133,25 +139,16 @@ export function PublishedEdition(props: {
 							</p>
 						)}
 					</Show>
-					<Show when={props.data.editions.length > 1}>
-						<ul class="ocp-imprint-editions" aria-label="Editions">
-							<For each={props.data.editions}>
+					<Show when={others().length}>
+						<ul class="ocp-imprint-editions" aria-label="Earlier editions">
+							<For each={others()}>
 								{(e) => (
-									<li aria-current={e.version === doc().version ? 'page' : undefined}>
-										<Show
-											when={e.version !== doc().version}
-											fallback={<span>{editionName(e)}</span>}
-										>
-											<Link
-												{...(e.status === 'published'
-													? publishedLink(doc().slug)
-													: editionLink(doc().slug, e.version))}
-											>
-												{editionName(e)}
-											</Link>
-										</Show>
-										{e.publishedAt ? ` · ${dated(e.publishedAt)}` : ''}
-										{e.status === 'published' ? ' · current' : ''}
+									<li>
+										Earlier edition ·{' '}
+										<Link {...editionLink(doc().slug, e.version)}>
+											{editionName(e)}
+											{e.publishedAt ? ` · ${dated(e.publishedAt)}` : ''}
+										</Link>
 									</li>
 								)}
 							</For>

@@ -16,17 +16,36 @@
 	max-width: 48rem;
 	margin-inline: auto;
 	padding: 0 0 5rem;
+	overflow-wrap: anywhere;
 }
 
 /* On a phone the compass stands above the imprint: a breath between them. */
 .ocp-reading .docs-compass {
 	margin-block-end: 1.5rem;
+	padding-block: 0.225rem;
+	background: var(--color-base-100);
+	backdrop-filter: none;
+}
+.ocp-reading .docs-compass-btn {
+	min-block-size: 2.75rem;
 }
 
-/* The compass names the part in the document's colour as text: its legible ink per scheme
-   (the progress ink is the colour itself, a fill; a navy document's would sink into night). */
-.ocp-reading .docs-compass-chapter {
+/* At chapter boundaries the shell puts the same heading in both slots.
+   Keep one label, with room for the section number and a visible menu name. */
+.ocp-reading .docs-compass-btn:has(.docs-compass-section) .docs-compass-chapter,
+.ocp-reading .docs-compass-sep {
+	display: none;
+}
+.ocp-reading :is(.docs-compass-chapter, .docs-compass-section) {
 	color: var(--family-ink, var(--color-primary));
+	font-weight: 600;
+}
+.ocp-reading .docs-compass-glyph::before {
+	content: "Contents";
+	margin-inline-end: 0.5em;
+}
+.ocp-reading .docs-compass-pop .ui-rich-list-item {
+	min-block-size: 2.75rem;
 }
 
 /* The spine's marks: step numbers in the document's colour. */
@@ -53,6 +72,7 @@
 /* ── The imprint ── */
 .ocp-imprint-head {
 	display: grid;
+	grid-template-columns: minmax(0, 1fr);
 	gap: 0.55rem;
 	margin-block-end: 2.5rem;
 	padding-block-end: 1.75rem;
@@ -124,11 +144,6 @@
 	color: var(--family-ink, var(--color-primary));
 }
 
-.ocp-imprint-editions [aria-current] {
-	font-weight: 600;
-	color: var(--color-base-content);
-}
-
 .ocp-imprint-note {
 	margin: 0.4rem 0 0;
 	padding: 0.6rem 0.8rem;
@@ -146,8 +161,11 @@
 	margin-block: 1.5rem;
 }
 
-.ocp-reading .ocp-published-title {
+.ocp-reading :is(.ocp-published-title, .ocp-imprint-head h1, .ocp-block-anchor) {
 	scroll-margin-block-start: calc(var(--ocp-mast) + 1.5rem);
+}
+
+.ocp-reading .ocp-published-title {
 	font-weight: 600;
 	line-height: 1.25;
 	text-wrap: balance;
@@ -200,13 +218,62 @@
 	line-height: 1.6;
 }
 
-@media (width < 40rem) {
+/* The compass remains pinned on tablets until the side navigation fits. */
+@container docs (width < 64rem) {
+	.ocp-reading :is(.ocp-published-title, .ocp-imprint-head h1, .ocp-block-anchor) {
+		scroll-margin-block-start: calc(var(--ocp-mast) + 4rem);
+	}
+}
+
+@media screen and (width < 40rem) {
+	.ocp-reading .docs-shell {
+		--_ui-docs-pad-inline: 1rem;
+	}
 	.ocp-reading .ocp-body {
+		font-size: 1rem;
+		line-height: 1.55;
+	}
+	/* When the icon is already in the band, its gutter is free below it. */
+	.ocp-reading
+		.ocp-box:not([data-glyph=""])
+		.ui-callout-body:has(> p[data-ocp="banner"]:first-child) {
+		padding-left: var(--_ui-callout-pad, 0.8rem);
+		> p[data-ocp="banner"] {
+			margin-left: calc(-1 * var(--_ui-callout-pad, 0.8rem));
+		}
+	}
+	.ocp-imprint-head {
+		padding-block-end: 1rem;
+		margin-block-end: 1.5rem;
+	}
+	.ocp-imprint-links {
+		gap: 0 1rem;
+		margin: 0;
 		font-size: var(--t-md);
 	}
-	.ocp-reading .ocp-published-title {
-		/* Below the masthead and the compass. */
-		scroll-margin-block-start: calc(var(--ocp-mast) + 4rem);
+	.ocp-imprint-links:has(> :nth-child(4)) {
+		display: grid;
+		grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+	}
+	.ocp-imprint-links :is(a, button) {
+		display: inline-flex;
+		align-items: center;
+		min-block-size: 2.75rem;
+		border: none;
+		text-decoration: underline;
+		text-decoration-color: color-mix(in oklab, currentColor 50%, transparent);
+		text-underline-offset: 0.25em;
+	}
+	.ocp-imprint-editions {
+		font-size: var(--t-md);
+	}
+	.ocp-imprint-editions:not(.ocp-composed-editions) a {
+		display: inline-block;
+		padding-block: 0.4rem;
+	}
+	.ocp-reading .ocp-published-section[data-depth="0"] {
+		margin-block-start: 2rem;
+		padding-block-start: 0.85rem;
 	}
 	.ocp-reading .ocp-published-section[data-depth="0"] > .ocp-published-title {
 		font-size: var(--t-2xl);
@@ -239,6 +306,7 @@
 	font-weight: 600;
 }
 .ocp-read-with fieldset {
+	min-inline-size: 0;
 	border: none;
 	padding: 0;
 	margin: 0.75rem 0;
@@ -256,6 +324,42 @@
 }
 .ocp-read-with input {
 	accent-color: var(--family-ink, var(--color-primary));
+}
+@media screen and (width < 40rem) {
+	.ocp-read-with {
+		font-size: var(--t-md);
+		margin: 0;
+		padding-block: 0;
+	}
+	.ocp-read-with summary {
+		padding-block: 0.75rem;
+	}
+	.ocp-read-with fieldset {
+		margin-block: 0 0.4rem;
+	}
+	.ocp-read-with label {
+		align-items: flex-start;
+		padding-block: 0.5rem;
+		min-block-size: 2.75rem;
+	}
+	.ocp-read-with input {
+		flex: none;
+		inline-size: 1.125rem;
+		block-size: 1.125rem;
+		margin: 0.15em 0 0;
+	}
+	.ocp-read-with > a {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		min-block-size: 2.75rem;
+		margin-block-end: 0.8rem;
+		border-radius: 0.4rem;
+		background: var(--family-ink, var(--color-primary));
+		color: var(--color-base-100);
+		font-weight: 600;
+		text-decoration: none;
+	}
 }
 @media print {
 	.ocp-read-with {
