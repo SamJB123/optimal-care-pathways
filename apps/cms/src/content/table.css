@@ -6,6 +6,11 @@
 	> p {
 		writing-mode: vertical-rl;
 		margin: 0 auto;
+		/* A short landscape viewport can otherwise wrap the label into
+		   the next column even when the spanning cell is tall enough. */
+		@media screen {
+			inline-size: max-content;
+		}
 	}
 }
 
