@@ -161,6 +161,11 @@ const checklist = (...rows: JsonNode[]): JsonNode => ({
 	content: [banner('Checklist'), ...rows],
 })
 const check = (text: string): JsonNode => bullet(text, 'check')
+const considerations = (...rows: JsonNode[]): JsonNode => ({
+	type: 'box',
+	attrs: { kind: 'considerations', icon: 'care' },
+	content: [banner('Supportive care when investigating symptoms'), ...rows],
+})
 const row = (a: string, b: string, head = false): JsonNode => ({
 	type: 'tableRow',
 	content: [a, b].map((word) => ({
@@ -326,6 +331,216 @@ describe('grouping under headings', () => {
 })
 
 describe('what can safely appear once', () => {
+	it('shares the four Step 2 considerations and labels the two complete final bullets', () => {
+		const opening = bullet('Shared opening')
+		opening.content?.push(bullet('First detail'), bullet('Second detail'))
+		const shared = [opening, bullet('Two'), bullet('Three'), bullet('Four')]
+		const cancer = bullet('Cancer-specific considerations')
+		cancer.content?.push(bullet('One detail'))
+		const population = bullet('Population-specific considerations')
+		population.content?.push(bullet('Another detail'), bullet('Last detail'))
+		const first = considerations(...shared, cancer)
+		const other = considerations(...structuredClone(shared), population)
+		const s = reading([first], [other])
+		expect(s.blocks).toHaveLength(1)
+		const b = s.blocks[0]
+		expect(b?.rowGroups).toEqual([
+			{ start: 0, count: 5, pathways: ['0', '1'] },
+			{ start: 5, count: 1, pathways: ['0'] },
+			{ start: 6, count: 1, pathways: ['1'] },
+		])
+		expect(displayRows(b?.node ?? blank(), b?.rowGroups, names, '0')).toEqual(first)
+		expect(displayRows(b?.node ?? blank(), b?.rowGroups, names, '1')).toEqual(other)
+		expect(sectionRuns(s)).toHaveLength(1)
+		const rendered = labelledBody(s, names)
+		expect(() => parseBody(rendered)).not.toThrow()
+		for (const text of [
+			renderBodyHtml(rendered, emptyDerived()),
+			bodyToMarkdown(rendered, emptyDerived()),
+		]) {
+			for (const item of [
+				'Supportive care when investigating symptoms',
+				'Shared opening',
+				'First detail',
+				'Second detail',
+				'Four',
+			])
+				expect(text.split(item)).toHaveLength(2)
+			expect(text).toMatch(
+				/Four[\s\S]+First pathway[\s\S]+Cancer-specific[\s\S]+One detail[\s\S]+Second pathway[\s\S]+Population-specific[\s\S]+Last detail/,
+			)
+		}
+	})
+
+	it('shares See also links by destination and keeps intervening links beside their source', () => {
+		const link = (href: string): JsonNode => ({
+			type: 'paragraph',
+			content: [{ type: 'text', text: 'Topic', marks: [{ type: 'link', attrs: { href } }] }],
+		})
+		const links = (...items: JsonNode[]): JsonNode => ({
+			type: 'box',
+			attrs: { kind: 'seeAlso' },
+			content: [banner('See also'), ...items],
+		})
+		const s = reading(
+			[links(link('/a'), link('/different'), link('/b'))],
+			[links(link('/a'), link('/b'), link('/extra'))],
+		)
+		expect(s.blocks).toHaveLength(1)
+		const rendered = labelledBody(s, names)
+		expect(() => parseBody(rendered)).not.toThrow()
+		for (const text of [
+			renderBodyHtml(rendered, emptyDerived()),
+			bodyToMarkdown(rendered, emptyDerived()),
+		]) {
+			expect(text.match(/Topic/g)).toHaveLength(4)
+			expect(text).toMatch(
+				/\/a\b[\s\S]+First pathway[\s\S]+\/different[\s\S]+\/b\b[\s\S]+Second pathway[\s\S]+\/extra/,
+			)
+		}
+		expect(reading([links(plain('One'))], [links(plain('Two'))]).blocks).toHaveLength(2)
+	})
+
+	it('shares complete resources including their descriptions, retaining each guide’s links in order', () => {
+		const entry = (path: string, detail: string): JsonNode => ({
+			type: 'resource',
+			attrs: { title: 'Contact', url: `https://example.org/${path}` },
+			content: [plain(detail)],
+		})
+		const resources = (...items: JsonNode[]): JsonNode => ({
+			type: 'box',
+			attrs: { kind: 'resources' },
+			content: [banner('Find out more'), { type: 'resourceList', content: items }],
+		})
+		const opening = [entry('a', 'First line'), entry('b', 'Second line')]
+		const first = resources(
+			...opening,
+			entry('c', 'Different'),
+			entry('d', 'Last line'),
+			entry('e', 'One'),
+		)
+		const other = resources(
+			...opening,
+			entry('c', 'Details'),
+			entry('d', 'Last line'),
+			entry('f', 'One'),
+		)
+		const original = structuredClone([first, other])
+		const s = reading([first], [other], [structuredClone(first)])
+		expect(s.blocks).toHaveLength(1)
+		const b = s.blocks[0]
+		expect(b?.rowGroups?.[0]).toEqual({ start: 0, count: 2, pathways: ['0', '1', '2'] })
+		expect(b?.node.content?.[1]?.content).toEqual(opening)
+		const all = new Map([...names, ['2', 'Third pathway'] as const])
+		for (const [i, expected] of [first, other, first].entries()) {
+			expect(displayRows(b?.node ?? blank(), b?.rowGroups, all, String(i))).toEqual(expected)
+		}
+		const rendered = labelledBody(s, all)
+		expect(() => parseBody(rendered)).not.toThrow()
+		expect(() => parseBody({ type: 'doc', content: [b?.node ?? blank()] })).not.toThrow()
+		for (const text of [
+			renderBodyHtml(rendered, emptyDerived()),
+			bodyToMarkdown(rendered, emptyDerived()),
+		]) {
+			expect(text.match(/Find out more/g)).toHaveLength(1)
+			// The HTML also carries the title in a data attribute.
+			expect(text.match(/>Contact<|\[Contact\]/g)).toHaveLength(7)
+			expect(text).toMatch(
+				/First line[\s\S]+Second line[\s\S]+First pathway · Third pathway[\s\S]+Different[\s\S]+Second pathway[\s\S]+Details[\s\S]+Last line/,
+			)
+		}
+		expect([first, other]).toEqual(original)
+	})
+
+	it('does not collapse separately authored lists or prose into a single list of resources', () => {
+		const entry: JsonNode = { type: 'resource', attrs: { title: 'Book' } }
+		const list: JsonNode = { type: 'resourceList', content: [entry] }
+		const box = (...rows: JsonNode[]): JsonNode => ({
+			type: 'box',
+			attrs: { kind: 'resources' },
+			content: [banner('Find out more'), ...rows],
+		})
+		for (const extra of [list, plain('A different topic'), banner('Second heading')])
+			expect(reading([box(list)], [box(list, extra)]).blocks).toHaveLength(2)
+	})
+
+	it('keeps a paragraph and its following bullets together when a list gives way to prose', () => {
+		const common = bullet('Opening')
+		const first = considerations(common, bullet('One'), plain('First topic'), bullet('Same words'))
+		const second = considerations(
+			common,
+			bullet('Two'),
+			plain('Second topic'),
+			bullet('Same words'),
+		)
+		const s = reading([first], [second])
+		expect(s.blocks).toHaveLength(1)
+		expect(s.blocks[0]?.rowGroups?.map((g) => g.count)).toEqual([2, 3, 3])
+		expect(labelledBody(s, names).content?.[0]?.content?.slice(2).map(inlineText)).toEqual([
+			'First pathway',
+			'One',
+			'First topic',
+			'Same words',
+			'Second pathway',
+			'Two',
+			'Second topic',
+			'Same words',
+		])
+	})
+
+	it('preserves extra referral subheadings after a common introduction and list', () => {
+		const first = considerations(plain('In both cases'), check('Shared'))
+		const extra = [banner('More information'), plain('Include:'), bullet('Item')]
+		const other = considerations(plain('In both cases'), check('Shared'), ...extra)
+		const s = reading([first], [other])
+		expect(s.blocks).toHaveLength(1)
+		expect(s.blocks[0]?.rowGroups?.map((g) => g.count)).toEqual([3, 3])
+		expect(labelledBody(s, names).content?.[0]?.content?.slice(-4).map(inlineText)).toEqual([
+			'Second pathway',
+			'More information',
+			'Include:',
+			'Item',
+		])
+	})
+
+	it('keeps the context of titled bullets and does not align unrelated or ordered lists', () => {
+		const base = considerations(bullet('Shared'))
+		for (const other of [
+			considerations(check('Shared')),
+			considerations(bullet('Shared', 'ordered')),
+			considerations(plain('Another context'), bullet('Shared')),
+			{ ...base, attrs: { kind: 'actions' } },
+			{ ...base, content: [banner('Another title'), bullet('Shared')] },
+			{ ...base, content: [bullet('Shared'), bullet('No title')] },
+		])
+			expect(reading([base], [other]).blocks).toHaveLength(2)
+		const topic = (heading: string) =>
+			considerations(bullet('First'), banner(heading), bullet('Same words'))
+		const s = reading([topic('A')], [topic('B')])
+		expect(inlineText(labelledBody(s, names)).match(/Same words/g)).toHaveLength(2)
+	})
+
+	it('compares nested content, citations and links as part of each bullet', () => {
+		const list = (id: string) => {
+			const nested = bullet('Same opening')
+			nested.content?.push(bullet(id))
+			const cite = bullet('Reference')
+			cite.content?.[0]?.content?.push({ type: 'citation', attrs: { referenceId: id } })
+			const link = bullet('Link')
+			const item = link.content?.[0]?.content?.[0]
+			if (item) item.marks = [{ type: 'link', attrs: { href: `https://example.org/${id}` } }]
+			return considerations(bullet('Start'), nested, cite, link, bullet('Finish'))
+		}
+		const s = reading([list('a')], [list('b')], [list('a')])
+		expect(s.blocks).toHaveLength(1)
+		expect(s.blocks[0]?.rowGroups).toEqual([
+			{ start: 0, count: 2, pathways: ['0', '1', '2'] },
+			{ start: 2, count: 3, pathways: ['0', '2'] },
+			{ start: 5, count: 3, pathways: ['1'] },
+			{ start: 8, count: 1, pathways: ['0', '1', '2'] },
+		])
+	})
+
 	it('shares a checklist, keeps the sublist with its item, and shows both names above the differing rows', () => {
 		const nested = check('Specific')
 		nested.content?.push(bullet('Detail'))
@@ -533,6 +748,41 @@ describe('what can safely appear once', () => {
 		expect(reading([formatted], [plain('First sentence.  Second sentence.')]).blocks).toHaveLength(
 			1,
 		)
+	})
+
+	it('recognises a link on “Section 4.2 for details” and a linked number only at the same printed target', () => {
+		const compare = (number: string, block?: string, target = '4.2', printedNumber = target) => {
+			const linked: JsonNode = {
+				type: 'paragraph',
+				content: [
+					{ type: 'text', text: 'See ' },
+					{
+						type: 'text',
+						text: `Section ${number} for details`,
+						marks: [
+							{ type: 'sectionLink', attrs: { key: 'a', address: '4.2', block: block ?? null } },
+						],
+					},
+					{ type: 'text', text: '.' },
+				],
+			}
+			const typed: JsonNode = {
+				type: 'paragraph',
+				content: [
+					{ type: 'text', text: 'See Section ' },
+					{ type: 'sectionRef', attrs: { key: 'b', address: '4.2', form: 'number' } },
+					{ type: 'text', text: ' for details.' },
+				],
+			}
+			const a = path('a', section('3', [linked]), section(target, [], { key: 'a', printedNumber }))
+			const b = path('b', section('3', [typed]), section('4.2', [], { key: 'b' }))
+			return composeReading(a, [b])[0]?.blocks
+		}
+		expect(compare('4.2')).toMatchObject([{ alsoIn: ['b'] }])
+		expect(compare('4.3')).toHaveLength(2)
+		expect(compare('4.2', 'blk_detail')).toHaveLength(2)
+		expect(compare('4.2', undefined, '4.3')).toHaveLength(2)
+		expect(compare('4.2', undefined, '4.2', '4.1')).toHaveLength(2)
 	})
 
 	it('compares a typed link at its destination, even if the section moved after writing it', () => {

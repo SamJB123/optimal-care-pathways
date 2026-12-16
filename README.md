@@ -40,9 +40,10 @@ With one eligible population, follow its link directly. Each pathway needs an
 edition published in the CMS template. An imported print edition alone cannot
 be combined.
 
-Shared text appears once. A name above a passage, checklist item or table row
-identifies whose wording follows. The cancer pathway sets the heading order.
-Additional headings stay under their parent.
+Shared text appears once, including matching bullets, checklist items and
+resources in boxes with the same heading and introduction. A name above or
+beside an item identifies the pathway it comes from. The cancer pathway sets
+the heading order. Additional headings stay under their parent.
 
 - Choose a step and **Read one section** to focus on that heading, its
   subsections and their references. **Copy the link** keeps this selection.

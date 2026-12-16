@@ -34,7 +34,7 @@ export interface ReadingInput {
 	sections: readonly ReadingSection[]
 }
 
-/** A contiguous range of blocks, or rows inside a table/checklist, in reading order.
+/** A contiguous range of blocks, or rows inside a table or list box, in reading order.
  * The names above this range are omitted when every selected pathway carries it. */
 export interface SourceGroup {
 	start: number
@@ -76,6 +76,7 @@ const headingOf = (s: ReadingSection): ReadingHeading => ({
 const idOf = (n: JsonNode) => (typeof n.attrs?.blockId === 'string' ? n.attrs.blockId : null)
 
 type Identity = (n: JsonNode) => string | null
+type Row = { node: JsonNode; key: string | null; pathways: string[] }
 type Contribution = { from: string; section: ReadingSection }
 // A merge keeps the original notes array on a shared block.
 type Variations = Map<ComposedBlock['notes'], ComposedBlock[]>
@@ -184,35 +185,69 @@ function combine<T>(
 	return [...out, ...a.slice(i), ...b.slice(j)]
 }
 
+const samePathways = (a: string[], b: string[]) =>
+	a.length === b.length && a.every((slug, i) => slug === b[i])
+
 function groupsOf(sources: readonly string[][]): SourceGroup[] {
 	const groups: SourceGroup[] = []
 	sources.forEach((pathways, start) => {
 		const last = groups.at(-1)
-		if (
-			last &&
-			last.pathways.length === pathways.length &&
-			pathways.every((slug, i) => slug === last.pathways[i])
-		)
-			last.count++
+		if (last && samePathways(last.pathways, pathways)) last.count++
 		else groups.push({ start, count: 1, pathways })
 	})
 	return groups
 }
 
+// Some See also boxes store the links as paragraphs, one per line.
+function linkRow(row: JsonNode) {
+	return (
+		row.type === 'paragraph' &&
+		row.content?.some(
+			(part) =>
+				part.type === 'sectionRef' ||
+				part.marks?.some(
+					(m) => m.type === 'link' || m.type === 'sectionLink' || m.type === 'pathwayLink',
+				),
+		)
+	)
+}
+
 /** Only join rows that can stand on their own under the same heading. A rowspan
  * ties rows together. A different heading or grid calls for separate whole tables. */
-function rowKey(n: JsonNode, identity: Identity): string | null {
+function rowKey({ node: n, rowGroups }: ComposedBlock, identity: Identity): string | null {
 	const rows = n.content ?? []
 	const head = rows[0]
 	if (!head || rows.length < 2) return null
-	if (
-		n.type === 'box' &&
-		head.type === 'banner' &&
-		rows.some((r) => r.type === 'list' && r.attrs?.kind === 'check') &&
-		rows.every((r) => r.type === 'banner' || (r.type === 'list' && r.attrs?.kind === 'check'))
-	) {
-		const banners = rows.filter((r) => r.type === 'banner').map(identity)
-		return banners.every(Boolean) ? JSON.stringify(['checklist', n.attrs?.kind, banners]) : null
+	if (n.type === 'box' && head.type === 'banner') {
+		const kind = n.attrs?.kind
+		if (kind === 'seeAlso' || kind === 'resources') {
+			const entries = rows.slice(1)
+			if (
+				(kind === 'seeAlso' && entries.every(linkRow)) ||
+				((entries.length === 1 || rowGroups) &&
+					entries.every((r) => r.type === 'resourceList' && r.content?.length))
+			) {
+				const title = identity(head)
+				return title ? JSON.stringify(['links', kind, entries[0]?.type, title]) : null
+			}
+		}
+		// Considerations use bullets, actions use checks. The title and any
+		// introduction must agree before comparing the items underneath.
+		const first = rows.findIndex((r) => r.type === 'list')
+		if (
+			first < 1 ||
+			!rows.every(
+				(r) =>
+					r.type === 'banner' ||
+					r.type === 'paragraph' ||
+					(r.type === 'list' && (r.attrs?.kind === 'check' || r.attrs?.kind === 'bullet')),
+			)
+		)
+			return null
+		const intro = rows.slice(0, first).map(identity)
+		return intro.every(Boolean)
+			? JSON.stringify(['list-box', kind, rows[first]?.attrs?.kind, intro])
+			: null
 	}
 	if (n.type !== 'table' || !head.content?.every((c) => c.type === 'tableHeaderCell')) return null
 	// A second header band can give different meanings to identical cells.
@@ -231,37 +266,67 @@ function rowKey(n: JsonNode, identity: Identity): string | null {
 	return title ? JSON.stringify(['table', columns, title]) : null
 }
 
+/** Each resource list was split into fresh one-entry lists for comparison.
+ * Put adjacent entries with the same sources back together before indexing
+ * direct children of the box for the reader and the JSON API. */
+function groupResources(rows: Row[]) {
+	const result: Row[] = []
+	for (const row of rows) {
+		const last = result.at(-1)
+		if (
+			row.node.type === 'resourceList' &&
+			last?.node.type === 'resourceList' &&
+			samePathways(row.pathways, last.pathways)
+		)
+			last.node.content?.push(...(row.node.content ?? []))
+		else result.push(row)
+	}
+	return result
+}
+
 function mergeBlock(a: ComposedBlock, b: ComposedBlock, identity: Identity): ComposedBlock {
 	if (!a.rowGroups && identity(a.node) === identity(b.node))
 		return { ...a, alsoIn: [...a.alsoIn, b.from] }
 	// Each row remains a valid child of the original table or box. Source labels are
 	// presentation, separate from the published words and their durable block ids.
-	let band = 0
-	// Identical check items under two different subheadings have different
-	// meanings. Compare them only within the corresponding subheading.
-	const row = (node: JsonNode) => {
-		if (node.type === 'banner') band++
-		const key = identity(node)
-		return { node, key: key && `${band}:${key}` }
+	const headings = a.node.content?.filter((n) => n.type === 'banner').map(identity) ?? []
+	function rowsOf(block: ComposedBlock) {
+		let band = 0
+		let inList = false
+		let tail = false
+		return (block.node.content ?? []).flatMap<Row>((node, i) => {
+			const group = block.rowGroups?.find((g) => i >= g.start && i < g.start + g.count)
+			const pathways = group?.pathways ?? [block.from, ...block.alsoIn]
+			// A resource and its description are one item. Split only its list
+			// wrapper for alignment, retaining the wrapper id on its first item.
+			if (node.type === 'resourceList')
+				return (node.content ?? []).map<Row>((item, j) => ({
+					node: { ...(j ? { type: 'resourceList' } : node), content: [item] },
+					key: identity(item),
+					pathways,
+				}))
+			const key = identity(node)
+			// Keep a new topic and everything it introduces with its source.
+			// This includes flat paragraphs after a list in older migrations.
+			if (node.type === 'banner') {
+				if (!key || headings[band] !== key) tail = true
+				band++
+			}
+			if (node.type === 'list') inList = true
+			if (node.type === 'paragraph' && inList) tail = true
+			return { node, key: !tail && key ? `${band}:${key}` : null, pathways }
+		})
 	}
-	const left = (a.node.content ?? []).map((node, i) => ({
-		...row(node),
-		pathways: a.rowGroups?.find((g) => i >= g.start && i < g.start + g.count)?.pathways ?? [
-			a.from,
-			...a.alsoIn,
-		],
-	}))
-	band = 0
-	const right = (b.node.content ?? []).map((node) => ({ ...row(node), pathways: [b.from] }))
-	const rows = combine(
-		left,
-		right,
+	const aligned = combine(
+		rowsOf(a),
+		rowsOf(b),
 		(r) => r.key,
 		(x, y) => ({
 			...x,
 			pathways: [...x.pathways, ...y.pathways],
 		}),
 	)
+	const rows = groupResources(aligned)
 	return {
 		...a,
 		node: { ...a.node, content: rows.map((r) => r.node) },
@@ -279,7 +344,7 @@ function ownBlock(node: JsonNode, own: ReadonlySet<string>): boolean {
  * The flat list schema stores each bullet as a separate block. An ordinary
  * list and its introductory sentence are one passage. Matching individual
  * bullets across different statements would detach them from their context.
- * Checklists intentionally support item-by-item comparison.
+ * Inside a labelled list box the shared heading provides that context.
  *
  * A publication record is likewise a unit. An identical line (a date, an
  * address) in the middle of two different records belongs with each record.
@@ -299,7 +364,7 @@ function alignmentKeys(blocks: ComposedBlock[], identity: Identity, record: bool
 		) {
 			while (blocks[end]?.from === first.from && bullet(blocks[end])) end++
 		}
-		if (end === i + 1) keys.set(first, rowKey(first.node, identity) ?? identity(first.node))
+		if (end === i + 1) keys.set(first, rowKey(first, identity) ?? identity(first.node))
 		else {
 			const unit = blocks.slice(i, end)
 			const words = unit.map((b) => identity(b.node))
@@ -383,10 +448,16 @@ export function composeReading(
 ): ComposedSection[] {
 	const cache = new WeakMap<JsonNode, string | null>()
 	const sections = new Map<string, string>()
-	for (const input of [cancer, ...populations])
-		for (const s of input.sections) if (s.key) sections.set(s.key, s.address)
+	const numbers = new Map<string, string | null>()
+	for (const input of [cancer, ...populations]) {
+		for (const { key, address, printedNumber } of input.sections) {
+			if (key) sections.set(key, address)
+			if (!numbers.has(address)) numbers.set(address, printedNumber)
+			else if (numbers.get(address) !== printedNumber) numbers.set(address, null)
+		}
+	}
 	const identity = (n: JsonNode) => {
-		if (!cache.has(n)) cache.set(n, blockIdentity(n, references, sections))
+		if (!cache.has(n)) cache.set(n, blockIdentity(n, references, sections, numbers))
 		return cache.get(n) ?? null
 	}
 	const reading: ComposedSection[] = []

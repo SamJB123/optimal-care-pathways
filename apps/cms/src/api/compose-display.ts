@@ -57,6 +57,13 @@ const paragraph = (text: string): JsonNode => ({ type: 'paragraph', content: [la
 // When shared items resume after a different row, put the name inside
 // that item. A band over it would make all the later rows look like its own.
 function namedRow(row: JsonNode, label: string): JsonNode {
+	if (row.type === 'paragraph')
+		return {
+			...row,
+			content: [labelText(label), { type: 'text', text: ' · ' }, ...(row.content ?? [])],
+		}
+	if (row.type === 'resourceList')
+		return { type: 'box', attrs: { kind: 'callout' }, content: [paragraph(label), row] }
 	const [first, ...rest] = row.content ?? []
 	if (row.type === 'tableRow' && first)
 		return {
@@ -66,7 +73,7 @@ function namedRow(row: JsonNode, label: string): JsonNode {
 	return { ...row, content: [paragraph(label), ...(row.content ?? [])] }
 }
 
-/** Show row sources within a table or checklist. On a guide tab use only
+/** Show row sources within a table or titled list. On a guide tab use only
  * that pathway's rows. A label on the box already covers its common rows. */
 export function displayRows(
 	node: JsonNode,
@@ -99,6 +106,14 @@ export function displayRows(
 			} else content.push({ type: 'banner', attrs: { tone: 'sub' }, content: [labelText(label)] })
 		}
 		content.push(...items)
+	}
+	// A single guide has no source breaks. Put its resources back in one list.
+	if (only && content[1]?.type === 'resourceList' && content.length > 2) {
+		const [heading, first, ...rest] = content
+		if (heading && first && rest.every((r) => r.type === 'resourceList')) {
+			const resources = [first, ...rest].flatMap((r) => r.content ?? [])
+			return { ...node, content: [heading, { ...first, content: resources }] }
+		}
 	}
 	return { ...node, content }
 }

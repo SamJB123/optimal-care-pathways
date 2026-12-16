@@ -87,6 +87,7 @@ export function blockIdentity(
 	node: JsonNode,
 	references: ReadonlyMap<string, string>,
 	sections: ReadonlyMap<string, string>,
+	numbers?: ReadonlyMap<string, string | null>,
 ): string | null {
 	const details: unknown[] = []
 	let hasContent = node.type === 'pathwayMap'
@@ -112,6 +113,21 @@ export function blockIdentity(
 		if (n.type !== 'text') flush()
 		switch (n.type) {
 			case 'text': {
+				// One edition can link the whole phrase “Section 4.2 for details”
+				// where another inserts a numbered reference. Compare the same
+				// words around the same target. Keep block links and stale numbers.
+				const link = n.marks?.length === 1 ? n.marks[0] : undefined
+				if (link?.type === 'sectionLink' && !link.attrs?.block) {
+					const target = address(link.attrs)
+					const parts = /^(section\s+)(\d+(?:\.\d+)*)(\b\D*)$/i.exec(n.text ?? '')
+					if (parts && typeof target === 'string' && numbers?.get(target) === parts[2]) {
+						words += parts[1]
+						flush()
+						details.push(['sectionRef', target, 'number'])
+						words += parts[3]
+						return
+					}
+				}
 				const marks: unknown[] = []
 				for (const m of n.marks ?? []) {
 					if (m.type === 'link' || m.type === 'pathwayLink')

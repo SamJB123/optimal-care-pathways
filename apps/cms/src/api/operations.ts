@@ -598,7 +598,7 @@ const composedBlock = z.object({
 		.array(sourceGroup)
 		.optional()
 		.describe(
-			'For a combined checklist or table, source ranges within this block’s content. Includes banner and header rows.',
+			'Source ranges within a combined box or table, counting its direct children including banners and header rows. Each resource list within a range belongs to the same sources.',
 		),
 	blockId: z.string().nullable().describe('The block’s id in the pathway it is read from'),
 	source: z
@@ -658,7 +658,7 @@ export const getComposed = define({
 	name: 'get_composed',
 	summary: 'Read a cancer pathway with population pathways, heading by heading',
 	description:
-		'A cancer pathway with one or more population pathways. Matching headings are read together. Shared content appears once, followed by each pathway’s own material in selection order. A differing checklist or table row can have its own source. Additional headings stay with their parent. Markdown and HTML include source labels above the relevant material. JSON keeps the content separate from its source groups. Notes identify omissions and variations. References retain their numbers across parts. Use part "guide" for the quick reference guides.',
+		'A cancer pathway with one or more population pathways. Matching headings are read together. Shared content appears once, followed by each pathway’s own material in selection order. Bullets, checklist items, resources and table rows can have their own sources. Additional headings stay with their parent. Markdown and HTML include source labels above or beside the relevant material. JSON keeps the content separate from its source groups. Notes identify omissions and variations. References retain their numbers across parts. Use part "guide" for the quick reference guides.',
 	tags: ['documents'],
 	input: z.object({
 		cancer: slug.describe('The cancer-type pathway’s slug'),

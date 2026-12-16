@@ -1152,8 +1152,12 @@ implementation of P-1, P-3, A-2 and Q-4. The underlying editions stay separate.
   source caption. Place each distinct contribution under its pathway name,
   cancer first and then populations in selection order. Keep reader notes for
   omissions and variations. The API retains block provenance.
-- A compatible checklist or simple table can share individual items. Keep
-  nested lists with their item. Preserve separate blocks where the structures,
+- Compare bullets and checks within boxes of the same kind, under the same
+  heading and introduction. Keep nested lists with their parent item and
+  additional topics with their pathway. Compare a resource with its link
+  and description. A numbered cross-reference can match a link on the same
+  words only when the printed number and destination agree. Simple tables
+  can share rows. Preserve separate contributions where the structures,
   links, references or wording cannot safely be aligned.
 - Readers can focus on a section, or read a quick guide step one pathway at
   a time. The guide also offers all selected pathways together. Print includes
