@@ -51,6 +51,7 @@ function PublishedPage() {
 						accent: data().document?.accent ?? null,
 					},
 				]}
+				editSlug={data().document?.document.slug}
 			/>
 			<Show
 				when={data().document}

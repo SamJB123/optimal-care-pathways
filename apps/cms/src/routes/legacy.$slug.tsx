@@ -45,6 +45,7 @@ function LegacyPage() {
 					},
 					{ label: 'As printed' },
 				]}
+				editSlug={data().legacy?.pathway?.slug}
 			/>
 			<Show
 				when={data().legacy}

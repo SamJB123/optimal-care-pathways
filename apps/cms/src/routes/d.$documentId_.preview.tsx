@@ -13,12 +13,14 @@ import { z } from 'zod'
 import { Masthead } from '#/components/Masthead.tsx'
 import { imprintDate } from '#/lib/labels.ts'
 import { draftDocxHref, draftPdfHref, homeLink, workspaceLink } from '#/lib/links.ts'
+import { requireSession } from '#/lib/require-session.ts'
 import { kickerOf } from '#/published/PublishedEdition.tsx'
 import { ReadingDocument } from '#/published/ReadingDocument.tsx'
 import { draftReading } from '#/server/preview-fns.ts'
 
 export const Route = createFileRoute('/d/$documentId_/preview')({
 	validateSearch: z.object({ print: z.coerce.boolean().optional() }),
+	beforeLoad: requireSession,
 	loader: async ({ params }) => {
 		try {
 			return {

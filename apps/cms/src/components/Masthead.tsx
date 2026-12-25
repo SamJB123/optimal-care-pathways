@@ -16,6 +16,7 @@ import { children, createSignal, For, onSettled, Show } from 'solid-js'
 import { useAuthSession } from '#/lib/auth-client.ts'
 import { familyStyle } from '#/lib/family.ts'
 import { type AppLink, adminLink, homeLink } from '#/lib/links.ts'
+import { EditLink } from './EditLink.tsx'
 import { Jump, type JumpContribution } from './Jump.tsx'
 import './masthead.css'
 
@@ -31,6 +32,8 @@ export interface MastheadProps extends JumpContribution {
 	crumbs?: readonly Crumb[]
 	/** Links at the masthead's end: the published view, the draft preview. */
 	links?: readonly { label: string; link: AppLink; title?: string }[]
+	/** A published page's document, by slug: a reader who may edit it gets the link. */
+	editSlug?: string | null
 	/** Who else is here (the document's presence). */
 	presence?: JSX.Element
 	/** Central members get the administration door in their account menu. */
@@ -100,6 +103,7 @@ export function Masthead(props: MastheadProps) {
 						</Link>
 					)}
 				</For>
+				<Show when={props.editSlug}>{(slug) => <EditLink slug={slug()} />}</Show>
 				<Show when={presence()}>
 					<div class="ocp-mast-presence">{presence()}</div>
 				</Show>

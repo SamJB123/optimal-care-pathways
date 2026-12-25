@@ -13,6 +13,7 @@ import { monthDate, shortDate } from '#/lib/labels.ts'
 import { guideLink, guidePdfHref, libraryLink, pdfHref, publishedLink } from '#/lib/links.ts'
 import type { LibraryEntry } from '#/server/atlas.ts'
 import { SpineGlyph } from './Masthead.tsx'
+import { TeamDoor } from './TeamDoor.tsx'
 import './library.css'
 
 const GROUPS: { key: 'cancer' | 'population'; label: string }[] = [
@@ -75,6 +76,7 @@ export function Library(props: {
 					group, what good care looks like at each of seven steps, from prevention to the end of
 					life. Published by Cancer Australia.
 				</p>
+				<TeamDoor />
 			</header>
 
 			<Show when={principles()}>

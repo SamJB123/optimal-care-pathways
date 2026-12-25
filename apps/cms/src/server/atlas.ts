@@ -17,7 +17,7 @@ import { inGroups, schema } from '#/db/index.ts'
 import { documentName } from '#/lib/labels.ts'
 import { type SpineBand, spineOf } from '#/lib/outline.ts'
 import { type PrintedEdition, printedAt } from '#/lib/printed-edition.ts'
-import type { Role } from '#/lib/roles.ts'
+import { type Role, tierForRole } from '#/lib/roles.ts'
 import * as access from './access.ts'
 import { envOf, requireUser } from './env.ts'
 import { printedEditions } from './printed-editions.ts'
@@ -518,6 +518,21 @@ export const publicLibrary = createServerFn({ method: 'GET' }).handler(
 		return [...inCms, ...asPrinted]
 	},
 )
+
+/** The document behind a published page, for a caller who may edit it; null for anyone
+ *  else, signed out included, so the page reads the same for them. */
+export const editableDocument = createServerFn({ method: 'GET' })
+	.inputValidator(z.object({ slug: z.string().min(1).max(120) }))
+	.handler(async ({ data, context }): Promise<{ id: string; kind: 'core' | 'pathway' } | null> => {
+		if (!context.userId) return null
+		const { env, d } = await envOf()
+		const document = (
+			await d.select().from(schema.documents).where(eq(schema.documents.slug, data.slug)).limit(1)
+		)[0]
+		if (!document) return null
+		const role = await access.documentRoleOf(env.AUTH, d, context.userId, document.orgId)
+		return tierForRole(role) === 'editor' ? { id: document.id, kind: document.kind } : null
+	})
 
 export interface JumpDocument {
 	id: string | null

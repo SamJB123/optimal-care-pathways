@@ -52,6 +52,7 @@ import type { SectionWireRow } from '#/lib/live-topics.ts'
 import { type PathwayClient, pathwayClientFor } from '#/lib/ocp-client.ts'
 import { spineOf } from '#/lib/outline.ts'
 import { knownNames, learnNames, nameOf } from '#/lib/people.ts'
+import { requireSession } from '#/lib/require-session.ts'
 import { createRestingBodies } from '#/lifecycle/bodies.ts'
 import { Margin } from '#/lifecycle/Margin.tsx'
 import { ProofSheet } from '#/lifecycle/ProofSheet.tsx'
@@ -86,6 +87,7 @@ export {
 } from '#/lifecycle/workspace.ts'
 
 export const Route = createFileRoute('/d/$documentId')({
+	beforeLoad: requireSession,
 	loader: async ({ params }) => {
 		const data = { documentId: params.documentId }
 		const [snapshot, state, comments] = await Promise.all([

@@ -4,6 +4,7 @@
  */
 
 import { db } from '#/db/index.ts'
+import { SIGN_IN_REQUIRED } from '#/lib/sign-in.ts'
 
 export async function envOf() {
 	// biome-ignore lint/correctness/noUnresolvedImports: provided by the Workers runtime
@@ -13,6 +14,6 @@ export async function envOf() {
 
 /** The kit's auth middleware injects the verified user id; a missing one is a refusal. */
 export function requireUser(userId: string | null | undefined): string {
-	if (!userId) throw new Error('Sign in to continue.')
+	if (!userId) throw new Error(SIGN_IN_REQUIRED)
 	return userId
 }

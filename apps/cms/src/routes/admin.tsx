@@ -22,6 +22,7 @@ import {
 	suggestionsLink,
 	workspaceLink,
 } from '#/lib/links.ts'
+import { requireSession } from '#/lib/require-session.ts'
 import { adminSnapshot } from '#/server/admin.ts'
 import { bootstrapCentral } from '#/server/documents.ts'
 import { finaliseLegacyImports } from '#/server/legacy-fns.ts'
@@ -31,6 +32,7 @@ import { TERMS_TO_WRITE } from '#/template/glossary.ts'
 import './admin.css'
 
 export const Route = createFileRoute('/admin')({
+	beforeLoad: requireSession,
 	loader: async () => {
 		const admin = await adminSnapshot()
 		// The central team and its migration rules are the central organisation's own: shown

@@ -37,10 +37,12 @@ import { familyStyle } from '#/lib/family.ts'
 import { numberLabel } from '#/lib/labels.ts'
 import { homeLink, workspaceLink } from '#/lib/links.ts'
 import { bandLabel, spineOf } from '#/lib/outline.ts'
+import { requireSession } from '#/lib/require-session.ts'
 import { type ReviewSectionRow, reviewSnapshot } from '#/server/documents.ts'
 import './review.css'
 
 export const Route = createFileRoute('/review/$documentId')({
+	beforeLoad: requireSession,
 	loader: async ({ params }) => reviewSnapshot({ data: { documentId: params.documentId } }),
 	component: ReviewPage,
 })

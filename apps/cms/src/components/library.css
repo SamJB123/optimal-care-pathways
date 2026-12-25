@@ -27,6 +27,19 @@
 		color: var(--color-base-content-muted);
 		text-wrap: pretty;
 	}
+	.ocp-library-door {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.75rem 1.25rem;
+		margin-block-start: 1.5rem;
+	}
+	.ocp-library-door > p {
+		margin: 0;
+	}
+	.ocp-library-door-panel {
+		inline-size: min(100%, 24rem);
+	}
 	.ocp-library-foundation {
 		padding-block: 1.25rem;
 		border-block: 1px solid var(--hair-strong);

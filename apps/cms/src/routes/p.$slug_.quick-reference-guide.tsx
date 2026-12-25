@@ -57,6 +57,7 @@ function GuidePage() {
 					},
 					{ label: 'Quick reference guide' },
 				]}
+				editSlug={data().guide?.document.slug}
 			/>
 			<Show
 				when={data().guide}
